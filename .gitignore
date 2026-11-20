@@ -1,0 +1,51 @@
+# Secrets / local config (constitution Principle VI)
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+secrets.*
+credentials.*
+
+# Dependencies
+node_modules/
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# Build output
+dist/
+build/
+out/
+.next/
+*.egg-info/
+
+# Logs / coverage
+*.log
+logs/
+coverage/
+.coverage
+htmlcov/
+
+# Local databases / runtime data
+*.sqlite
+*.sqlite3
+*.db
+
+# PlantUML jar (PNG outputs in ./diagrams/ are kept)
+plantuml.jar
+
+# OS / editor
+.DS_Store
+Thumbs.db
+desktop.ini
+.idea/
+.vscode/
+*.swp
+
+# Course handout PDF (summary lives in docs/requirements.md)
+pdf/
+
+# Claude Code local settings
+.claude/settings.local.json
