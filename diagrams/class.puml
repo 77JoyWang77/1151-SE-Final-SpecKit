@@ -1,0 +1,94 @@
+@startuml class
+!pragma layout smetana
+skinparam defaultFontName "Microsoft JhengHei"
+skinparam classAttributeIconSize 0
+title 課堂搶答系統 - Class Diagram
+
+enum Phase {
+  NOT_STARTED  尚未開始
+  IN_PROGRESS  進行中
+  ENDED        已結束
+}
+
+enum Role {
+  TEACHER
+  STUDENT
+}
+
+class Session {
+  id
+  phase : Phase
+  groupCount : int {1..100}
+  createdAt
+  --
+  importQuestions(source)
+  start()
+  end()
+  isAcceptingSubmissions() : bool
+}
+
+class GuidedNotesSource {
+  sheetUrl
+  --
+  parseQuestions() : List<Question>
+  writeAnswers(results : List<QuestionResult>)
+}
+
+class Question {
+  number : int
+  blankLocation : BlankLocation
+}
+
+class BlankLocation {
+  sheetId
+  cellRef
+}
+
+class Group {
+  number : int {1..groupCount}
+}
+
+class Participant {
+  role : Role
+  group : Group [0..1]
+}
+
+class Submission {
+  answer : text
+  receivedSeq : long
+  receivedAt : timestamp
+}
+
+class QuestionResult {
+  winningSubmission : Submission [0..1]
+}
+
+class SubmissionPolicy <<service>> {
+  accept(group, question, answer) : Submission
+  ' 僅 IN_PROGRESS；同組同題僅第一筆；拒絕空白/過長
+}
+
+class VisibilityPolicy <<service>> {
+  viewFor(participant, session) : View
+  ' 學生於 ENDED 前看不到他組資料
+}
+
+Session "1" *-- "1" GuidedNotesSource
+Session "1" *-- "1..*" Question
+Session "1" o-- "0..*" Group
+Session "1" o-- "0..*" Participant
+Question "1" *-- "1" BlankLocation
+Group "1" o-- "1..*" Participant
+Group "1" --> "0..*" Submission
+Question "1" --> "0..*" Submission
+Question "1" --> "1" QuestionResult
+QuestionResult "1" --> "0..1" Submission
+note right of BlankLocation : 由解析器動態得到，不寫死儲存格
+note right of Submission : receivedSeq / receivedAt 皆由伺服器端產生，同組同題只接受第一筆
+note right of QuestionResult : 無人作答時沒有 winningSubmission
+Session ..> Phase
+Participant ..> Role
+SubmissionPolicy ..> Session
+SubmissionPolicy ..> Submission
+VisibilityPolicy ..> Session
+@enduml
