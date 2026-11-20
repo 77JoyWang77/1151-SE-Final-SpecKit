@@ -38,6 +38,10 @@
 ## 3. Guided Notes 格式規範
 
 - 以 Google Sheets 的形式儲存。
+- **補充說明（課程公告）**：系統須**直接串接自己雲端線上的 Google Sheets 進行讀寫**，而非下載成
+  `.xlsx` 檔在本地端離線處理。
+  - 因此需處理 Google API 授權（如 OAuth / service account）；憑證與金鑰**不得**進入 repo，
+    須以未追蹤的本機設定提供（見 constitution Principle VI）。
 - 課程提供「單題範本」與「題組+單題範本」，須自行複製使用。
 - 可自行修改範本以方便匯入/匯出（例如在填空格加上佔位符、在題目敘述加註記號）。
 - 如需自行設計 Guided Notes 做測試，一律設計為**簡答題**。
