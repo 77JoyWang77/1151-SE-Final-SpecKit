@@ -18,6 +18,7 @@ enum Role {
 class Session {
   id
   phase : Phase
+  teacherPasswordHash  /' 加鹽雜湊，不存明文 '/
   groupCount : int {1..100}
   createdAt
   --

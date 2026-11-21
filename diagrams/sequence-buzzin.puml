@@ -45,7 +45,7 @@ Vis --> SUI : 拒絕（結束前不可見他組資料）
 
 == 結束搶答 ==
 T -> TUI : 結束搶答
-TUI -> Access : 結束請求（老師）
+TUI -> Access : 結束請求（驗證老師密碼）
 Access -> Phase : end()
 Phase -> Store : 階段＝已結束
 Phase -> Sync : 階段變更
