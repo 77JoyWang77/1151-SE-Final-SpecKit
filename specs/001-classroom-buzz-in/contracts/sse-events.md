@@ -78,7 +78,7 @@ data: {"phase":"IN_PROGRESS","version":42}
 ```text
 id: 9
 event: questions
-data: {"questions":[{"number":1},{"number":2},{"number":3}],"version":9}
+data: {"questions":[{"number":1,"blankCount":1},{"number":2,"blankCount":3},{"number":3,"blankCount":1}],"version":9}
 ```
 
 ### `submission`（**僅老師**收到）
@@ -88,7 +88,7 @@ data: {"questions":[{"number":1},{"number":2},{"number":3}],"version":9}
 ```text
 id: 57
 event: submission
-data: {"question":3,"groupNumber":12,"answer":"CPU","seq":57,"receivedAt":1763712000123,"version":57}
+data: {"question":3,"groupNumber":12,"answers":["CPU"],"seq":57,"receivedAt":1763712000123,"version":57}
 ```
 
 ### `ack`（僅該提交者所屬組別的學生連線收到）

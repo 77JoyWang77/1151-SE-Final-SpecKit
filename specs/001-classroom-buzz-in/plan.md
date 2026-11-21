@@ -1,6 +1,6 @@
 # Implementation Plan: 課堂搶答系統
 
-**Branch**: `001-classroom-buzz-in` | **Date**: 2026-11-21 | **Spec**: [spec.md](spec.md)
+**Branch**: `001-classroom-buzz-in`（功能代號；實際分支見 tasks.md） | **Date**: 2026-11-21 | **Spec**: [spec.md](spec.md)
 
 **Input**: Feature specification from `/specs/001-classroom-buzz-in/spec.md`
 
@@ -39,7 +39,7 @@
 | I. Diagram First | 圖表位於 `diagrams/` 並已轉 PNG；plan 以圖為藍圖；implement 後驗證一致 | 通過 | 通過：見「元件對應表」與 research D13 |
 | II. GitHub 協作 | 功能分支＋PR，審查依 v1.1.0；小 PR、連結 issue | 通過 | 通過：見「分工與 PR 切分」 |
 | III. 子功能拆分 | A–E 各有獨立 story、分支與 PR | 通過 | 通過：見「子功能對應」 |
-| IV. 動態匯入匯出 | 解析器依表頭文字定位；匯出前重新解析；以兩份範本驗證 | 通過 | 通過：research D9、D10；quickstart V2–V4、V13 |
+| IV. 動態匯入匯出 | 解析器依表頭文字定位；匯出前重新解析；以單題範本、題組範本與單題變體驗證 | 通過 | 通過：research D9、D10；quickstart V2–V4、V13 |
 | V. 公平且安全的搶答語意 | 序號判定、伺服器端隔離、階段同步、角色強制 | 通過 | 通過：research D3、D5；contracts；data-model 可見性規則 |
 | VI. 機敏資料 | 金鑰僅在本機；`.env` 與金鑰路徑被忽略 | 通過 | 通過：`.gitignore` 已排除 `.env`、`.secrets/`、`service-account*.json`；SSE 不以長效 token 放網址 |
 | VII. 本機優先、簡單 | 單一行程、SQLite、單一 port；技術棧於本 plan 選定並說明理由 | 通過 | 通過：research D1–D4、D14；無額外複雜度（見 Complexity Tracking） |
@@ -119,7 +119,8 @@ backend/
     ├── unit/
     ├── integration/
     ├── contract/
-    └── load/
+    ├── load/
+    └── fixtures/                    # 範本快照（單題、題組、單題變體）與 50 題快照
 
 frontend/
 ├── package.json
@@ -127,7 +128,7 @@ frontend/
 ├── vite.config.ts
 ├── src/
 │   ├── main.tsx
-│   ├── api/                         # API client 與 SSE
+│   ├── api/                         # API client、SSE 同步（sync.ts）、身分恢復（session-store.ts）
 │   ├── pages/                       # Home、TeacherConsole、StudentBoard
 │   └── components/
 └── tests/
@@ -151,7 +152,7 @@ docs/
 
 ## 分工與 PR 切分
 
-**先決：共用基礎**（一個人先完成並 merge，之後才平行開發，避免互相衝突）
+**先決：共用基礎**（先完成並 merge，之後才平行開發，避免互相衝突；依 constitution Principle II 拆成 4 個小 PR：`feat/scaffold`、`feat/foundation-core`、`feat/foundation-frontend`、`feat/sync-channel`，其中後兩者可由兩人平行，詳見 tasks.md）
 
 - 專案骨架、設定、資料庫 migration、`GuidedNotesGateway` 介面與 `FakeGuidedNotesGateway`、API 路由與契約測試的骨架、`access.ts`（密碼雜湊與 token）、前端骨架與 API client。
 - 提供 `.env.example`；`.gitignore` 已排除 `.env`、`.secrets/`、`service-account*.json`，確保憑證不會被 commit。
@@ -170,7 +171,7 @@ docs/
 ## 風險與待辦
 
 - **Google 授權（issue #9）**：越早驗證越好；若 service account 無法寫入，需改用 OAuth（工作量增加，須提前通知 OpenSpec 組）。
-- **與 OpenSpec 組對齊（issue #8）**：技術棧不必相同，但功能行為須一致（尤其題組暫不支援、題目同時開放、老師密碼、持久化）。
+- **與 OpenSpec 組對齊（issue #8）**：技術棧不必相同，但功能行為須一致（尤其題組版面的處理（一題號多填空、同時送出）、題目同時開放、老師密碼、持久化）。
 - **`better-sqlite3` 安裝**：若 Windows 上失敗，改用 Node 內建 `node:sqlite`。
 
 ## Complexity Tracking
