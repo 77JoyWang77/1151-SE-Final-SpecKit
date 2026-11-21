@@ -29,13 +29,21 @@ function freePort(): Promise<number> {
   });
 }
 
-function killTree(child: ChildProcess): void {
-  if (child.pid === undefined) return;
+// 終止整個行程樹並等到直接子行程退出，避免殘留的伺服器占用連接埠。
+// POSIX 上子行程以獨立 process group 啟動（detached），改對整個 group 送訊號。
+async function killTree(child: ChildProcess): Promise<void> {
+  if (child.pid === undefined || child.exitCode !== null || child.signalCode !== null) return;
+  const exited = new Promise<void>((resolve) => child.once('exit', () => resolve()));
   if (process.platform === 'win32') {
     spawnSync('taskkill', ['/pid', String(child.pid), '/T', '/F']);
   } else {
-    child.kill('SIGKILL');
+    try {
+      process.kill(-child.pid, 'SIGKILL');
+    } catch {
+      child.kill('SIGKILL');
+    }
   }
+  await exited;
 }
 
 async function waitFor(url: string, timeoutMs: number): Promise<Response> {
@@ -88,8 +96,19 @@ describe('啟動位置驗證', () => {
       delete env.PORT;
 
       const child = c.npm
-        ? spawn('npm --prefix backend start', { cwd: c.cwd(), env, shell: true, stdio: 'ignore' })
-        : spawn(process.execPath, [tsxCli, serverTs], { cwd: c.cwd(), env, stdio: 'ignore' });
+        ? spawn('npm --prefix backend start', {
+            cwd: c.cwd(),
+            env,
+            shell: true,
+            stdio: 'ignore',
+            detached: process.platform !== 'win32',
+          })
+        : spawn(process.execPath, [tsxCli, serverTs], {
+            cwd: c.cwd(),
+            env,
+            stdio: 'ignore',
+            detached: process.platform !== 'win32',
+          });
       try {
         const health = await waitFor(`http://127.0.0.1:${port}/api/health`, 30_000);
         expect(health.status).toBe(200);
@@ -97,7 +116,7 @@ describe('啟動位置驗證', () => {
         expect(home.status).toBe(200);
         expect(await home.text()).toContain(createdIndex ? MARKER : '<');
       } finally {
-        killTree(child);
+        await killTree(child);
       }
     }, 45_000);
   }
