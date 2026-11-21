@@ -25,7 +25,7 @@ else 已結束
     Parser --> TUI : 明確告知，該題不寫入（不寫到錯誤的格子）
   end
   loop 每一題（有搶答成功者）
-    Writer -> Sheets : 以純文字寫入該題填空格
+    Writer -> Sheets : 以純文字依序寫入該題各個填空格（題組有多格）
   end
   note right of Writer
     無人作答的題目保持原狀

@@ -26,7 +26,8 @@
 | `session_id` | FK → Session | |
 | `number` | integer | 題號，與 Guided Notes 一致（FR-003） |
 | `sheet_gid` | integer | 該題所在工作表的識別 |
-| `answer_cell` | text | 匯入時解析出的作答儲存格錨點（A1 表示法，例：`G5`）；**僅作為快取**，匯出時會重新解析（D10） |
+| `blank_cells` | text (JSON 陣列) | 匯入時解析出的填空儲存格錨點，依由上到下的填空順序排列（A1 表示法，例：`["G5"]`；題組例：`["G5","G6","G7"]`）；至少 1 個；**僅作為快取**，匯出時會重新解析（D10） |
+| `blank_count` | integer | `blank_cells` 的長度，≥ 1；單題為 1，題組大於 1。學生提交的答案數量須等於此值 |
 
 主鍵：`(session_id, number)`。同一活動內題號不得重複。
 
@@ -52,7 +53,7 @@ Group（組別）不單獨建表：組別僅以 `1..group_count` 的編號表示
 | `session_id` | FK → Session | |
 | `question_number` | integer | 需存在於該活動的 Question |
 | `group_number` | integer | 1..`group_count` |
-| `answer` | text | 去除前後空白後 1–200 個字元（FR-018） |
+| `answers` | text (JSON 陣列) | 長度須等於該題的 `blank_count`，依填空順序排列；每個元素去除前後空白後 1–200 個字元（FR-018） |
 | `received_at` | integer | 伺服器收到時的毫秒時間，僅供顯示 |
 
 約束：`UNIQUE(session_id, question_number, group_number)`，保證同組同題只接受第一筆（FR-015）。
@@ -85,7 +86,8 @@ NOT_STARTED ──start()──▶ IN_PROGRESS ──end()──▶ ENDED
 | 老師密碼 6–64 字元、不得僅由空白組成 | FR-025 |
 | `group_count` 為 1–100 的整數 | FR-017 |
 | 學生選擇的組別編號須在 1..`group_count` | FR-017、邊界案例 |
-| 答案去除前後空白後須為 1–200 字元（以 Unicode 字元計） | FR-018 |
+| 每個填空答案去除前後空白後須為 1–200 字元（以 Unicode 字元計） | FR-018 |
+| 提交的答案數量須等於該題 `blank_count`（缺少或多出皆拒絕，整筆不接受） | FR-018 |
 | 僅 `IN_PROGRESS` 接受提交 | FR-014 |
 | 同組同題僅第一筆有效 | FR-015 |
 | 題號須存在於該活動 | FR-003 |
@@ -108,7 +110,7 @@ NOT_STARTED ──start()──▶ IN_PROGRESS ──end()──▶ ENDED
 | --- | --- |
 | `Session` | `sessions` |
 | `GuidedNotesSource` | `sessions.sheet_url` + `guided-notes/` gateway |
-| `Question` + `BlankLocation` | `questions`（`sheet_gid`、`answer_cell`） |
+| `Question` + `BlankLocation`（一對多） | `questions`（`sheet_gid`、`blank_cells`、`blank_count`） |
 | `Group` | `group_count` 與組別編號 |
 | `Participant`、`Role` | `auth_tokens` |
 | `Submission` | `submissions` |
