@@ -95,6 +95,7 @@ backend/
 │   │   ├── sessions.routes.ts
 │   │   ├── teacher.routes.ts
 │   │   ├── student.routes.ts
+│   │   ├── results.routes.ts        # GET /results（老師與學生共用單一路由）
 │   │   └── events.routes.ts         # SSE
 │   ├── domain/
 │   │   ├── session.ts               # 階段狀態機
@@ -112,6 +113,8 @@ backend/
 │       ├── parser.ts                # 純函式：grid + merges → 題目或錯誤
 │       ├── google-sheets-gateway.ts
 │       └── fake-gateway.ts          # 測試與開發用
+├── scripts/
+│   └── sheets-smoke.ts              # 真實 Google Sheets 讀寫冒煙測試（本機執行，npm run smoke）
 └── tests/
     ├── unit/
     ├── integration/
@@ -132,8 +135,6 @@ frontend/
 diagrams/                            # 既有 PlantUML 與 PNG
 docs/
 .env.example                         # 只放變數名稱與範例，不含任何真實憑證
-scripts/
-└── sheets-smoke.ts                  # 真實 Google Sheets 讀寫冒煙測試（本機執行）
 ```
 
 **Structure Decision**：採 web application 結構（`backend/` 與 `frontend/`），兩個套件各自 `npm`，不引入 monorepo 工具。`GuidedNotesGateway` 為唯一與 Google 接觸的邊界，其餘模組皆只依賴此介面。
