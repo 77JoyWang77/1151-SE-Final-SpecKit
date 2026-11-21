@@ -64,7 +64,7 @@
 
 - [ ] T013 [P] 建立 `backend/src/guided-notes/gateway.ts`：`GuidedNotesGateway` 介面（讀取儲存格值與合併範圍、批次寫入錨點儲存格），為唯一與 Google 接觸的邊界
 - [ ] T014 [P] 建立 `backend/src/guided-notes/fake-gateway.ts`：記憶體內的 `FakeGuidedNotesGateway`，可載入表格快照並記錄寫入，供 US1–US6 離線測試
-- [ ] T015 建立契約測試工具 `backend/tests/contract/helpers.ts`：載入 `contracts/openapi.yaml`，提供「以 `inject()` 發請求並驗證回應符合 schema」的函式；工具須記錄每一次「路徑＋方法＋狀態碼」已被驗證過，供契約覆蓋檢查使用
+- [ ] T015 建立契約測試工具 `backend/tests/contract/helpers.ts`：載入 `contracts/openapi.yaml`，提供「以 `inject()` 發請求並驗證回應符合 schema」的函式；工具把每一次「路徑＋方法＋狀態碼」的驗證結果以 append 方式寫成一行 JSON，存入 `backend/.contract-coverage/records.jsonl`（Vitest 預設讓各測試檔在隔離 worker 平行執行，記憶體內的模組狀態無法跨檔共用，所以改用檔案彙整）；並在 `backend/vitest.config.ts` 設 `globalSetup`，每次測試開始前清空該目錄；`.contract-coverage/` 加入 `.gitignore`
 - [ ] T016 建立 `backend/src/api/sessions.routes.ts`：`POST /api/sessions`（建立活動：驗證密碼與 `group_count` 1–100，回 `code` 與老師 token）、`POST /teacher-login`、`POST /join`（組別須在 1..`group_count`，回學生 token）；對應契約測試 `backend/tests/contract/sessions.contract.test.ts`（先寫、確認失敗），須涵蓋三個端點在契約中宣告的每一種狀態碼（成功、`401`、`404`、`422` 等）並驗證回應 schema
 - [ ] T017 [P] 建立 `frontend/src/api/client.ts`：封裝 contracts/openapi.yaml 全部端點與 `Authorization` 標頭；`frontend/src/pages/Home.tsx`：建立活動（密碼欄位遮蔽）與加入活動（活動代碼＋組別編號下拉）
 - [ ] T018 [P] 建立 `frontend/src/main.tsx` 與路由：`/`（Home）、`/teacher`（TeacherConsole 空殼）、`/student`（StudentBoard 空殼）
@@ -101,7 +101,7 @@
 - [ ] T031 [P] [US1] 建立範本快照 `backend/tests/fixtures/single-template.json`、`group-template.json`（儲存格值＋合併範圍；內容取自兩份課程範本的結構，不含任何個資或金鑰），以及 `single-template-variant.json`（**單題但版面不同**的變體：表頭列位置不同、題數不同、題與題之間有分隔列），用來證明解析與匯出不依賴固定位置（SC-005、constitution IV）；題組快照只用於驗證「被明確拒絕」
 - [ ] T032 [P] [US1] 解析器單元測試 `backend/tests/unit/parser.test.ts`：單題範本得 6 題且錨點為作答欄合併範圍左上角（例 `G5`）；表頭列位置移動、新增題目後仍正確（FR-002）；題號儲存格垂直合併或作答欄含「（1）」「（2）」→ `GROUP_LAYOUT_UNSUPPORTED`；無表頭或無題號 → `NO_QUESTIONS`；單題範本與 `single-template-variant.json` 都須正確解析出各自的題號與錨點
 - [ ] T033 [P] [US1] 效能測試 `backend/tests/integration/import-perf.test.ts`：以自行建立的 `backend/tests/fixtures/fifty-questions.json`（50 題的快照，供 US6 效能測試共用）經 `FakeGuidedNotesGateway` 匯入，斷言解析與寫入資料庫在 10 秒內（SC-001）；真實 Google Sheets 的 50 題耗時與 10 秒門檻由 T039 驗證
-- [ ] T034 [P] [US1] 契約與整合測試 `backend/tests/integration/import.test.ts`：`POST /import` 成功回題號清單、`version` +1 並對所有連線推送 `questions` 事件；階段非 `NOT_STARTED` 回 `409 INVALID_PHASE`；無效連結、無權存取、題組版面回明確錯誤且**不建立或變更活動**；學生 token 回 `403`；回應須符合 `contracts/openapi.yaml` 的 schema（使用 T015 的工具）
+- [ ] T034 [P] [US1] 契約與整合測試 `backend/tests/integration/import.test.ts`：`POST /import` 成功回題號清單、`version` +1 並對所有連線推送 `questions` 事件；階段非 `NOT_STARTED` 回 `409 INVALID_PHASE`；無效連結、無權存取回明確錯誤且不建立或變更活動；**題組版面**：以 `group-template.json` 快照（經 `FakeGuidedNotesGateway`）走完整 `POST /import`，須回「題組版面暫不支援」、不建立或變更活動、且 gateway 沒有收到任何寫入（SC-005、constitution IV：題組範本以「明確拒絕、零寫入」驗證）；學生 token 回 `403`；回應須符合 `contracts/openapi.yaml` 的 schema（使用 T015 的工具）
 
 ### Implementation
 
@@ -211,7 +211,7 @@
 
 ### Tests（先寫、確認失敗）
 
-- [ ] T064 [P] [US6] 單元測試 `backend/tests/unit/export-plan.test.ts`：以兩份快照產生寫入計畫，答案落在各題錨點儲存格且不含其他儲存格（SC-005）；無人作答的題不出現在請求；`=1+1`、`+SUM(A1)`、`-1`、`@x` 皆以 `RAW` 純文字寫入（FR-006）；寫入計畫須同時以 `single-template.json` 與 `single-template-variant.json` 兩份**版面不同**的快照驗證（題組快照不適用，因為匯入時即被拒絕）；**題組快照另驗證**：以 `group-template.json` 走完整匯入，須回「題組版面暫不支援」、不建立活動、且 gateway 沒有收到任何寫入（SC-005、constitution IV：單題與題組兩種範本皆已驗證）
+- [ ] T064 [P] [US6] 單元測試 `backend/tests/unit/export-plan.test.ts`：以兩份快照產生寫入計畫，答案落在各題錨點儲存格且不含其他儲存格（SC-005）；無人作答的題不出現在請求；`=1+1`、`+SUM(A1)`、`-1`、`@x` 皆以 `RAW` 純文字寫入（FR-006）；寫入計畫須同時以 `single-template.json` 與 `single-template-variant.json` 兩份**版面不同**的快照驗證（題組快照不適用，匯入時即被拒絕，該驗證在 T034）；本任務只測純函式，不涉及路由、資料庫或 gateway
 - [ ] T065 [P] [US6] 效能測試 `backend/tests/integration/export-perf.test.ts`：50 題皆有勝者時，匯出流程（重新讀取、解析、批次寫入）在 15 秒內完成（SC-008，使用 fake gateway）；真實 Google Sheets 的耗時與 15 秒門檻由 T070 驗證
 - [ ] T066 [P] [US6] 整合測試 `backend/tests/integration/export.test.ts`：`ENDED` 以外回 `409 INVALID_PHASE`；匯出前文件被改動（題目列被移動）時**重新解析**後仍寫入正確位置，無法定位的題目明確回報；重複匯出結果與一次相同（冪等）；gateway 失敗回明確錯誤且可重試；學生 token 回 `403`；回應須符合 `contracts/openapi.yaml` 的 schema（使用 T015 的工具）
 
@@ -230,7 +230,7 @@
 
 **Purpose**: 整合、驗證與繳交材料
 
-- [ ] T071 契約覆蓋檢查 `backend/tests/contract/coverage.test.ts`：解析 `contracts/openapi.yaml`，列出每個「路徑 × 方法 × 宣告的狀態碼」，斷言 T015 工具的記錄顯示每一項都至少被一個契約測試以符合 schema 的方式驗證過；有任何缺漏即失敗，並列出缺漏項目（SSE 端點由 T023 另行驗證）
+- [ ] T071 契約覆蓋檢查 `backend/scripts/check-contract-coverage.ts`：解析 `contracts/openapi.yaml`，列出每個「路徑 × 方法 × 宣告的狀態碼」，與 T015 寫入的 `records.jsonl` 比對，每一項都須至少被一個契約測試以符合 schema 的方式驗證過；有任何缺漏即以非零結束碼失敗並列出缺漏項目（SSE 端點由 T023 另行驗證）。`backend/package.json` 的 `test` 指令改為 `vitest run && tsx scripts/check-contract-coverage.ts`，使完整測試後必定執行此檢查（只跑部分測試時不執行）；另以 `backend/tests/unit/contract-coverage-check.test.ts` 對檢查器本身做單元測試（缺漏時失敗、齊全時通過）
 - [ ] T072 端到端串接真實 Google Sheets：以 quickstart 手動情境 V1–V16 全跑一次，結果記錄於 PR 或 issue
 - [ ] T073 第一次使用者驗證（SC-007）：找一位**未參與開發**的人，不給任何說明，計時其從「建立活動」到「匯入題目並開啟搶答」，須在 3 分鐘內；結果（人數、耗時、卡住的地方）記錄於 `docs/usability-check.md`
 - [ ] T074 [P] （選做）Playwright E2E `frontend/tests/e2e/flow.spec.ts`：老師＋兩個學生視窗完成「匯入→開啟→搶答→結束→檢視→匯出」（SC-006），支援 Demo 影片
