@@ -25,6 +25,10 @@ AI output; they are also a graded artifact.
   PR (as a review or a comment), before merging. The review MAY be performed with an AI review
   tool, but its findings MUST be confirmed by a human. Blocking findings MUST be resolved before
   merge, and the author MUST NOT merge a PR that has not been reviewed.
+- The PR author MAY act as the designated reviewer (including when the reviewer and author share
+  the same GitHub account and a formal approval is therefore impossible), provided that the
+  review is performed with an AI review tool, its findings are posted on the PR, and the author
+  confirms them as a human before merging.
 - Branch names MUST be descriptive (e.g. `feat/<sub-feature>`, `fix/<topic>`, `docs/<topic>`).
 - Commit messages MUST follow Conventional Commits (`feat:`, `fix:`, `docs:`, `chore:`, `test:`).
 - Work items SHOULD be tracked as GitHub Issues and linked from the PR that resolves them.
