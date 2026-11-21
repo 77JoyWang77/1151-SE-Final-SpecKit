@@ -21,7 +21,10 @@ AI output; they are also a graded artifact.
 ### II. GitHub Collaboration (NON-NEGOTIABLE)
 - Direct pushes to `main` are forbidden. Every change MUST go through a feature branch and a
   Pull Request.
-- A PR MUST be reviewed and approved by at least one other team member before merging.
+- A PR MUST be reviewed by the team's designated reviewer, and the review MUST be recorded on the
+  PR (as a review or a comment), before merging. The review MAY be performed with an AI review
+  tool, but its findings MUST be confirmed by a human. Blocking findings MUST be resolved before
+  merge, and the author MUST NOT merge a PR that has not been reviewed.
 - Branch names MUST be descriptive (e.g. `feat/<sub-feature>`, `fix/<topic>`, `docs/<topic>`).
 - Commit messages MUST follow Conventional Commits (`feat:`, `fix:`, `docs:`, `chore:`, `test:`).
 - Work items SHOULD be tracked as GitHub Issues and linked from the PR that resolves them.
@@ -111,15 +114,15 @@ awareness.
 5. `/speckit-implement` on feature branches; open a PR per sub-feature; review; merge.
 6. Verify code against diagrams, run tests, perform manual verification, then record the demo.
 
-Quality gates for every PR: passes tests, diagrams consistent with code, no secrets, reviewed
-by another member.
+Quality gates for every PR: passes tests, diagrams consistent with code, no secrets, and a
+review recorded on the PR per Principle II.
 
 ## Governance
 
 This constitution supersedes other practices for this project. Amendments MUST be proposed via
-PR, approved by at least one other member, and documented with a version bump. Versioning follows
+PR, reviewed per Principle II, and documented with a version bump. Versioning follows
 semantic versioning: MAJOR for incompatible principle removals or redefinitions, MINOR for new
 principles or materially expanded guidance, PATCH for clarifications. All PRs and reviews MUST
 verify compliance with this constitution; deviations MUST be justified in writing in the PR.
 
-**Version**: 1.0.0 | **Ratified**: 2026-11-20 | **Last Amended**: 2026-11-20
+**Version**: 1.1.0 | **Ratified**: 2026-11-20 | **Last Amended**: 2026-11-21
