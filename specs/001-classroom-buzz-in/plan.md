@@ -1,6 +1,6 @@
 # Implementation Plan: 課堂搶答系統
 
-**Branch**: `001-classroom-buzz-in` | **Date**: 2026-11-21 | **Spec**: [spec.md](spec.md)
+**Branch**: `001-classroom-buzz-in`（功能代號；實際分支見 tasks.md） | **Date**: 2026-11-21 | **Spec**: [spec.md](spec.md)
 
 **Input**: Feature specification from `/specs/001-classroom-buzz-in/spec.md`
 
@@ -119,7 +119,8 @@ backend/
     ├── unit/
     ├── integration/
     ├── contract/
-    └── load/
+    ├── load/
+    └── fixtures/                    # 範本快照（單題、題組、單題變體）與 50 題快照
 
 frontend/
 ├── package.json
@@ -127,7 +128,7 @@ frontend/
 ├── vite.config.ts
 ├── src/
 │   ├── main.tsx
-│   ├── api/                         # API client 與 SSE
+│   ├── api/                         # API client、SSE 同步（sync.ts）、身分恢復（session-store.ts）
 │   ├── pages/                       # Home、TeacherConsole、StudentBoard
 │   └── components/
 └── tests/
@@ -151,7 +152,7 @@ docs/
 
 ## 分工與 PR 切分
 
-**先決：共用基礎**（一個人先完成並 merge，之後才平行開發，避免互相衝突）
+**先決：共用基礎**（先完成並 merge，之後才平行開發，避免互相衝突；依 constitution Principle II 拆成 4 個小 PR：`feat/scaffold`、`feat/foundation-core`、`feat/foundation-frontend`、`feat/sync-channel`，其中後兩者可由兩人平行，詳見 tasks.md）
 
 - 專案骨架、設定、資料庫 migration、`GuidedNotesGateway` 介面與 `FakeGuidedNotesGateway`、API 路由與契約測試的骨架、`access.ts`（密碼雜湊與 token）、前端骨架與 API client。
 - 提供 `.env.example`；`.gitignore` 已排除 `.env`、`.secrets/`、`service-account*.json`，確保憑證不會被 commit。
