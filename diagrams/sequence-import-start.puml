@@ -13,8 +13,14 @@ participant "狀態同步通道" as Sync
 database "活動資料" as Store
 participant "線上 Google Sheets" as Sheets
 
-T -> TUI : 提供 Guided Notes 連結
-TUI -> Access : 匯入請求（老師）
+T -> TUI : 建立活動（設定老師密碼與組數）
+TUI -> Access : 建立活動
+Access -> Store : 儲存活動（密碼不以明文保存）
+Access --> TUI : 活動代碼
+
+T -> TUI : 輸入老師密碼，提供 Guided Notes 連結
+TUI -> Access : 匯入請求（驗證老師密碼）
+note right of Access : 老師密碼錯誤時，所有老師專屬操作一律拒絕
 Access -> Parser : 匯入
 Parser -> Sheets : 讀取文件
 alt 讀取失敗 / 無題號
@@ -33,7 +39,7 @@ Access -> Store : 登記組別
 Sync --> SUI : 目前階段＝尚未開始（等待）
 
 T -> TUI : 開啟搶答
-TUI -> Access : 開啟請求
+TUI -> Access : 開啟請求（驗證老師密碼）
 Access -> Phase : start()
 alt 尚未匯入題目
   Phase --> TUI : 拒絕

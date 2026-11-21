@@ -12,7 +12,7 @@ database "活動資料" as Store
 participant "線上 Google Sheets" as Sheets
 
 T -> TUI : 匯出
-TUI -> Access : 匯出請求（老師）
+TUI -> Access : 匯出請求（驗證老師密碼）
 Access -> Phase : 目前階段？
 alt 非「已結束」
   Phase --> TUI : 拒絕（需先結束搶答）
