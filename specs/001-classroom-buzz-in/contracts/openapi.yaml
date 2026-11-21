@@ -90,7 +90,10 @@ paths:
 
   /api/sessions/{code}/state:
     get:
-      summary: 取得目前階段與題號清單（老師、學生皆可；重新整理與 SSE 重連後使用，FR-011、FR-024）
+      summary: |
+        取得目前階段、題號清單與依角色過濾的提交（老師、學生皆可；重新整理與 SSE 連線／重連後的**唯一**快照端點，FR-011、FR-024）。
+        整份回應於單一資料庫交易內讀取，內容與 `version` 一致。老師 token 會附上全部提交（`submissions`），
+        學生 token 只會附上自己組別的提交（`mySubmissions`），不會包含他組資料（FR-021）。
       security: [{ bearer: [] }]
       parameters: [{ $ref: '#/components/parameters/Code' }]
       responses:
@@ -209,7 +212,7 @@ paths:
           content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } }
         '422': { $ref: '#/components/responses/ValidationError' }
     get:
-      summary: 老師檢視全部提交（FR-019）。僅限老師。
+      summary: 老師檢視全部提交（FR-019，依題號篩選、依順序排序）。僅限老師；僅供畫面檢視，**不是**同步快照（同步請用 `GET /state`）。
       security: [{ bearer: [] }]
       parameters:
         - { $ref: '#/components/parameters/Code' }
@@ -222,9 +225,8 @@ paths:
             application/json:
               schema:
                 type: object
-                required: [submissions, version]
+                required: [submissions]
                 properties:
-                  version: { type: integer, description: 快照當下的事件版本號 }
                   submissions:
                     type: array
                     items: { $ref: '#/components/schemas/SubmissionView' }
@@ -335,6 +337,14 @@ components:
         questions:
           type: array
           items: { type: object, required: [number], properties: { number: { type: integer } } }
+        submissions:
+          type: array
+          description: 僅老師 token 會出現；全部組別的提交
+          items: { $ref: '#/components/schemas/SubmissionView' }
+        mySubmissions:
+          type: array
+          description: 僅學生 token 會出現；只含自己組別的提交
+          items: { type: object, required: [question, answer], properties: { question: { type: integer }, answer: { type: string } } }
     SubmissionView:
       type: object
       required: [question, groupNumber, answer, seq, receivedAt]

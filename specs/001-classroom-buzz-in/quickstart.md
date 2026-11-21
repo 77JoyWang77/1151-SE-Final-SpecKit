@@ -28,30 +28,35 @@ API 與資料細節請參閱 [contracts/openapi.yaml](contracts/openapi.yaml)、
 
 ## 啟動
 
-`backend/` 與 `frontend/` 是兩個獨立的 npm 套件，指令都要在各自的資料夾內執行：
+`backend/` 與 `frontend/` 是兩個獨立的 npm 套件。以下所有指令都**從 repo 根目錄**執行，用 `--prefix` 指定套件，不需要 `cd`，也不會因為工作目錄改變而出錯：
 
 ```text
 # 安裝（各一次）
-cd backend  && npm install
-cd frontend && npm install
+npm --prefix backend install
+npm --prefix frontend install
 
-# 開發模式：開兩個終端機
-cd backend  && npm run dev     # API 與 SSE，http://localhost:3000
-cd frontend && npm run dev     # Vite，代理 /api 到 3000
+# 開發模式：開兩個終端機（各自從 repo 根目錄執行）
+npm --prefix backend run dev      # 終端機 1：API 與 SSE，http://localhost:3000
+npm --prefix frontend run dev     # 終端機 2：Vite 開發伺服器，http://localhost:5173（代理 /api 到 3000）
 
 # 展示模式：單一 port
-cd frontend && npm run build   # 產生 frontend/dist
-cd backend  && npm start       # 由 Fastify 提供 API 與 frontend/dist 靜態檔
+npm --prefix frontend run build   # 產生 frontend/dist
+npm --prefix backend start        # 由 Fastify 提供 API 與 frontend/dist 靜態檔
 ```
 
-預期：瀏覽器開啟 `http://localhost:3000` 可看到首頁（建立活動／加入活動）。
+預期的網址：
+
+| 模式 | 瀏覽器開啟 | 說明 |
+| --- | --- | --- |
+| 開發模式 | `http://localhost:5173` | 看到首頁（建立活動／加入活動）；API 由 Vite 代理到 3000 |
+| 展示模式 | `http://localhost:3000` | 同一個 port 同時提供畫面與 API |
 
 ## 自動化驗證
 
 ```text
-cd backend  && npm test            # 單元、整合、契約測試（不連網，使用 FakeGuidedNotesGateway）
-cd backend  && npm run test:load   # 100 組同時搶同一題；500 條 SSE 連線同步延遲
-cd frontend && npm test            # 前端單元測試（選做的 Playwright E2E 另行說明）
+npm --prefix backend test            # 單元、整合、契約測試（不連網，使用 FakeGuidedNotesGateway）
+npm --prefix backend run test:load   # 100 組同時搶同一題；500 條 SSE 連線同步延遲
+npm --prefix frontend test           # 前端單元測試（選做的 Playwright E2E 另行說明）
 ```
 
 預期：全部通過。
@@ -75,7 +80,8 @@ cd frontend && npm test            # 前端單元測試（選做的 Playwright E
 | V11 | 特殊字元答案 | 提交 `=1+1`、`+SUM(A1)` 後匯出 | 試算表顯示為純文字 | FR-006 |
 | V12 | 重啟恢復 | 進行中關閉並重啟伺服器 | 提交、順位與階段與重啟前一致 | FR-024、SC-010 |
 | V13 | 版面被修改後匯出 | 匯出前在試算表中移動題目列 | 系統重新定位後正確寫入；無法定位的題目明確告知 | 邊界案例 |
-| V14 | SSE 重連不漏事件 | 老師視窗中斷網路連線再恢復，期間學生持續送出答案 | 重連後老師端畫面與伺服器一致，無遺漏、無重複；網址與日誌中看不到長效 token | FR-024 |
+| V14 | SSE 重連不漏事件 | 老師視窗中斷網路連線再恢復，期間學生持續送出答案 | 客戶端先 `close()` 舊連線、取得新票券後重連（不是原生自動重連）；重連後老師端畫面與伺服器一致，無遺漏、無重複；網址與日誌中看不到長效 token | FR-024 |
+| V15 | 票券只能用一次 | 以同一個票券建立兩次 SSE 連線 | 第二次回 `401`；票券逾時 60 秒後也回 `401` | sse-events.md |
 
 ## Diagram First 驗證（constitution Principle I）
 
