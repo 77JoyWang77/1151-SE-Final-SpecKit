@@ -20,7 +20,7 @@ package "系統（本機運行）" {
   [狀態同步通道] as Sync
   [Guided Notes 解析器] as Parser
   [Guided Notes 回寫器] as Writer
-  database "活動資料（本機持久儲存）\n(活動/題目/組別/提交/老師密碼)" as Store
+  database "活動資料（本機持久儲存）\n(活動/題目/組別/提交/老師密碼雜湊)" as Store
 }
 
 cloud "線上 Google Sheets\n(老師的 Guided Notes)" as Sheets
