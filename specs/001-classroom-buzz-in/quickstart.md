@@ -22,7 +22,7 @@ API 與資料細節請參閱 [contracts/openapi.yaml](contracts/openapi.yaml)、
 2. 建立 service account，並下載金鑰 JSON 到專案目錄以外，或放在 `.secrets/`（`.gitignore` 已排除 `.secrets/` 與 `service-account*.json`）。
 3. 把兩份範本副本以「編輯者」身分分享給該 service account 的 email。
 4. 複製 `.env.example` 為 `.env`，填入 `GOOGLE_APPLICATION_CREDENTIALS`（金鑰檔路徑）。`.env` 已被忽略。
-5. 執行冒煙測試腳本，確認能**讀取**並**寫入**範本副本的作答儲存格。
+5. 從 repo 根目錄執行 `npm --prefix backend run smoke`（冒煙測試腳本），確認能**讀取**並**寫入**範本副本的作答儲存格。
 
 > 驗收：能寫入合併的作答儲存格，且以 `=1+1` 這類答案寫入後，試算表顯示為純文字而非計算結果。
 
