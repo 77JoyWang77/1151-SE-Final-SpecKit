@@ -37,7 +37,7 @@ class GuidedNotesSource {
 
 class Question {
   number : int
-  blankLocation : BlankLocation
+  blanks : List<BlankLocation> [1..*]
 }
 
 class BlankLocation {
@@ -55,7 +55,7 @@ class Participant {
 }
 
 class Submission {
-  answer : text
+  answers : List<text>
   receivedSeq : long
   receivedAt : timestamp
 }
@@ -65,8 +65,8 @@ class QuestionResult {
 }
 
 class SubmissionPolicy <<service>> {
-  accept(group, question, answer) : Submission
-  ' 僅 IN_PROGRESS；同組同題僅第一筆；拒絕空白/過長
+  accept(group, question, answers) : Submission
+  ' 僅 IN_PROGRESS；同組同題僅第一筆；答案數須等於填空數；拒絕空白/過長
 }
 
 class VisibilityPolicy <<service>> {
@@ -78,13 +78,13 @@ Session "1" *-- "1" GuidedNotesSource
 Session "1" *-- "1..*" Question
 Session "1" o-- "0..*" Group
 Session "1" o-- "0..*" Participant
-Question "1" *-- "1" BlankLocation
+Question "1" *-- "1..*" BlankLocation
 Group "1" o-- "0..*" Participant
 Group "1" --> "0..*" Submission
 Question "1" --> "0..*" Submission
 Question "1" --> "1" QuestionResult
 QuestionResult "1" --> "0..1" Submission
-note right of BlankLocation : 由解析器動態得到，不寫死儲存格
+note right of BlankLocation : 由解析器動態得到，不寫死儲存格；單題 1 格，題組多格
 note right of Submission : receivedSeq / receivedAt 皆由伺服器端產生，同組同題只接受第一筆
 note right of QuestionResult : 無人作答時沒有 winningSubmission
 Session ..> Phase
