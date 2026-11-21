@@ -17,6 +17,7 @@
 | `group_count` | integer | 1–100（FR-017） |
 | `sheet_url` | text, nullable | 匯入成功後保存的 Guided Notes 連結 |
 | `created_at` | integer | 伺服器時間（毫秒） |
+| `version` | integer | 事件版本號，初始 0；每次階段變更或接受提交時，於**同一個資料庫交易內** +1，供即時同步排序（見 `contracts/sse-events.md`） |
 
 ### Question（題目）
 
@@ -38,6 +39,8 @@
 | `role` | enum | `TEACHER` / `STUDENT` |
 | `group_number` | integer, nullable | 學生必填，且 1 ≤ 值 ≤ `group_count`（FR-017）；老師為空 |
 | `created_at` | integer | |
+
+SSE 連線票券（ticket）**不入庫**：僅存於伺服器記憶體，有效 60 秒、單次使用，綁定原 token 的角色與組別（見 `contracts/sse-events.md`）。伺服器重啟時票券自然失效，客戶端重新取得即可。
 
 Group（組別）不單獨建表：組別僅以 `1..group_count` 的編號表示，同一組別的多位成員各有各的 token，但提交一律歸屬於組別編號。
 

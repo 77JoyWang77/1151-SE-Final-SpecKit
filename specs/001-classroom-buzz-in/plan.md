@@ -41,7 +41,7 @@
 | III. 子功能拆分 | A–E 各有獨立 story、分支與 PR | 通過 | 通過：見「子功能對應」 |
 | IV. 動態匯入匯出 | 解析器依表頭文字定位；匯出前重新解析；以兩份範本驗證 | 通過 | 通過：research D9、D10；quickstart V2–V4、V13 |
 | V. 公平且安全的搶答語意 | 序號判定、伺服器端隔離、階段同步、角色強制 | 通過 | 通過：research D3、D5；contracts；data-model 可見性規則 |
-| VI. 機敏資料 | 金鑰僅在本機；`.env` 與金鑰路徑被忽略 | 通過 | 通過：quickstart 設定流程；須在 tasks 補強 `.gitignore`（見風險） |
+| VI. 機敏資料 | 金鑰僅在本機；`.env` 與金鑰路徑被忽略 | 通過 | 通過：`.gitignore` 已排除 `.env`、`.secrets/`、`service-account*.json`；SSE 不以長效 token 放網址 |
 | VII. 本機優先、簡單 | 單一行程、SQLite、單一 port；技術棧於本 plan 選定並說明理由 | 通過 | 通過：research D1–D4、D14；無額外複雜度（見 Complexity Tracking） |
 | VIII. 已驗證的 AI 輔助開發 | Spec Kit 流程；測試涵蓋 IV、V；人工驗證 | 通過 | 通過：research D12；quickstart 手動驗證情境 |
 
@@ -153,7 +153,7 @@ scripts/
 **先決：共用基礎**（一個人先完成並 merge，之後才平行開發，避免互相衝突）
 
 - 專案骨架、設定、資料庫 migration、`GuidedNotesGateway` 介面與 `FakeGuidedNotesGateway`、API 路由與契約測試的骨架、`access.ts`（密碼雜湊與 token）、前端骨架與 API client。
-- 以 `.env.example` 與擴充 `.gitignore`（`.secrets/`、`service-account*.json`）確保憑證不會被 commit。
+- 提供 `.env.example`；`.gitignore` 已排除 `.env`、`.secrets/`、`service-account*.json`，確保憑證不會被 commit。
 
 **平行開發**
 
@@ -169,7 +169,6 @@ scripts/
 ## 風險與待辦
 
 - **Google 授權（issue #9）**：越早驗證越好；若 service account 無法寫入，需改用 OAuth（工作量增加，須提前通知 OpenSpec 組）。
-- **`.gitignore` 補強**：目前未涵蓋 `.secrets/` 與 `service-account*.json`，須在共用基礎的第一個 PR 補上。
 - **與 OpenSpec 組對齊（issue #8）**：技術棧不必相同，但功能行為須一致（尤其題組暫不支援、題目同時開放、老師密碼、持久化）。
 - **`better-sqlite3` 安裝**：若 Windows 上失敗，改用 Node 內建 `node:sqlite`。
 

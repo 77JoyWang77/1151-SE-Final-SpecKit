@@ -47,7 +47,7 @@ paths:
               type: object
               required: [password]
               properties:
-                password: { type: string }
+                password: { type: string, minLength: 1, maxLength: 64, description: 長度上限避免超長輸入造成雜湊運算負擔 }
       responses:
         '200':
           description: 成功
@@ -102,6 +102,25 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '404': { $ref: '#/components/responses/NotFound' }
 
+  /api/sessions/{code}/events-ticket:
+    post:
+      summary: 取得 SSE 連線用的一次性短效票券（60 秒、僅能使用一次；詳見 sse-events.md）
+      security: [{ bearer: [] }]
+      parameters: [{ $ref: '#/components/parameters/Code' }]
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ticket, expiresInSeconds]
+                properties:
+                  ticket: { type: string }
+                  expiresInSeconds: { type: integer, const: 60 }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
   /api/sessions/{code}/import:
     post:
       summary: 老師匯入 Guided Notes（FR-001～FR-004）
@@ -115,7 +134,7 @@ paths:
               type: object
               required: [sheetUrl]
               properties:
-                sheetUrl: { type: string, format: uri }
+                sheetUrl: { type: string, format: uri, maxLength: 2048 }
       responses:
         '200':
           description: 匯入成功，回傳題號清單
@@ -203,8 +222,9 @@ paths:
             application/json:
               schema:
                 type: object
-                required: [submissions]
+                required: [submissions, version]
                 properties:
+                  version: { type: integer, description: 快照當下的事件版本號 }
                   submissions:
                     type: array
                     items: { $ref: '#/components/schemas/SubmissionView' }
@@ -306,9 +326,10 @@ components:
         message: { type: string, description: 給使用者的明確說明 }
     SessionState:
       type: object
-      required: [code, phase, groupCount, questions]
+      required: [code, phase, groupCount, questions, version]
       properties:
         code: { type: string }
+        version: { type: integer, description: 快照當下的事件版本號，供 SSE 重連時排序（見 sse-events.md） }
         phase: { type: string, enum: [NOT_STARTED, IN_PROGRESS, ENDED] }
         groupCount: { type: integer }
         questions:
@@ -325,12 +346,13 @@ components:
         receivedAt: { type: integer, description: 伺服器收到時間（毫秒） }
     QuestionResult:
       type: object
-      required: [question]
+      required: [question, winner]
       properties:
         question: { type: integer }
         winner:
           type: [object, 'null']
-          description: 無人作答時為 null
+          description: 必定出現；無人作答時為 null
+          required: [groupNumber, answer]
           properties:
             groupNumber: { type: integer }
             answer: { type: string }

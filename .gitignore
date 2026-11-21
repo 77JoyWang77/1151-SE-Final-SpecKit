@@ -6,6 +6,8 @@
 *.key
 secrets.*
 credentials.*
+.secrets/
+service-account*.json
 
 # Dependencies
 node_modules/

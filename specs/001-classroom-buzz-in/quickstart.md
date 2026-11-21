@@ -19,7 +19,7 @@ API 與資料細節請參閱 [contracts/openapi.yaml](contracts/openapi.yaml)、
 ## 設定 Google 授權（對應 issue #9）
 
 1. 在 Google Cloud Console 建立專案並啟用 Google Sheets API。
-2. 建立 service account，並下載金鑰 JSON 到**專案目錄以外**或已被忽略的路徑（例如 `.secrets/`）。
+2. 建立 service account，並下載金鑰 JSON 到專案目錄以外，或放在 `.secrets/`（`.gitignore` 已排除 `.secrets/` 與 `service-account*.json`）。
 3. 把兩份範本副本以「編輯者」身分分享給該 service account 的 email。
 4. 複製 `.env.example` 為 `.env`，填入 `GOOGLE_APPLICATION_CREDENTIALS`（金鑰檔路徑）。`.env` 已被忽略。
 5. 執行冒煙測試腳本，確認能**讀取**並**寫入**範本副本的作答儲存格。
@@ -28,10 +28,20 @@ API 與資料細節請參閱 [contracts/openapi.yaml](contracts/openapi.yaml)、
 
 ## 啟動
 
+`backend/` 與 `frontend/` 是兩個獨立的 npm 套件，指令都要在各自的資料夾內執行：
+
 ```text
-npm install            # backend 與 frontend 各一次
-npm run dev            # 開發模式（Vite 代理 /api）
-npm run build && npm start   # 展示模式，單一 port
+# 安裝（各一次）
+cd backend  && npm install
+cd frontend && npm install
+
+# 開發模式：開兩個終端機
+cd backend  && npm run dev     # API 與 SSE，http://localhost:3000
+cd frontend && npm run dev     # Vite，代理 /api 到 3000
+
+# 展示模式：單一 port
+cd frontend && npm run build   # 產生 frontend/dist
+cd backend  && npm start       # 由 Fastify 提供 API 與 frontend/dist 靜態檔
 ```
 
 預期：瀏覽器開啟 `http://localhost:3000` 可看到首頁（建立活動／加入活動）。
@@ -39,8 +49,9 @@ npm run build && npm start   # 展示模式，單一 port
 ## 自動化驗證
 
 ```text
-npm test               # 單元、整合、契約測試（不連網，使用 FakeGuidedNotesGateway）
-npm run test:load      # 100 組同時搶同一題；500 條 SSE 連線同步延遲
+cd backend  && npm test            # 單元、整合、契約測試（不連網，使用 FakeGuidedNotesGateway）
+cd backend  && npm run test:load   # 100 組同時搶同一題；500 條 SSE 連線同步延遲
+cd frontend && npm test            # 前端單元測試（選做的 Playwright E2E 另行說明）
 ```
 
 預期：全部通過。
@@ -64,6 +75,7 @@ npm run test:load      # 100 組同時搶同一題；500 條 SSE 連線同步延
 | V11 | 特殊字元答案 | 提交 `=1+1`、`+SUM(A1)` 後匯出 | 試算表顯示為純文字 | FR-006 |
 | V12 | 重啟恢復 | 進行中關閉並重啟伺服器 | 提交、順位與階段與重啟前一致 | FR-024、SC-010 |
 | V13 | 版面被修改後匯出 | 匯出前在試算表中移動題目列 | 系統重新定位後正確寫入；無法定位的題目明確告知 | 邊界案例 |
+| V14 | SSE 重連不漏事件 | 老師視窗中斷網路連線再恢復，期間學生持續送出答案 | 重連後老師端畫面與伺服器一致，無遺漏、無重複；網址與日誌中看不到長效 token | FR-024 |
 
 ## Diagram First 驗證（constitution Principle I）
 
