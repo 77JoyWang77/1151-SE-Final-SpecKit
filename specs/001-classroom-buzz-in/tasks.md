@@ -1,0 +1,307 @@
+# Tasks: 課堂搶答系統
+
+**Input**: `/specs/001-classroom-buzz-in/` 下的 plan.md、spec.md、research.md、data-model.md、contracts/、quickstart.md
+
+**Prerequisites**: plan.md、spec.md（皆已 merge）
+
+**Tests**: 納入。constitution Principle VIII 要求測試涵蓋動態匯入匯出（IV）與搶答語意（V），且 research D12 已定義測試策略。每個 story 先寫測試並確認失敗，再實作。
+
+**Organization**: 依 user story 分組。US1 與 US6 同屬子功能 A，US2–US5 依序對應 B、C、D、E。
+
+## 格式：`[ID] [P?] [Story] 描述（含檔案路徑）`
+
+- **[P]**：可平行（不同檔案、無未完成的相依）
+- **[Story]**：所屬 user story（US1–US6）；Setup、Foundational、Polish 不加
+- 路徑依 plan.md：後端 `backend/src/`、前端 `frontend/src/`、圖表 `diagrams/`
+
+## 子功能與分支對應
+
+| Story | 子功能 | 建議分支 | Issue | 負責（plan.md 分工） |
+| --- | --- | --- | --- | --- |
+| Phase 1–2 | 共用基礎 | `feat/foundation` | — | 一人先完成並 merge |
+| US1、US6 | A | `feat/guided-notes-sheets` | #3 | 成員 1 |
+| US2 | B | `feat/session-phase-sync` | #4 | 成員 2 |
+| US3 | C | `feat/student-buzz-in` | #5 | 成員 2 |
+| US4 | D | `feat/teacher-monitor` | #6 | 成員 1（畫面）、成員 2（後端查詢） |
+| US5 | E | `feat/student-results-isolation` | #7 | 成員 2 |
+
+每個 PR 描述寫 `Closes #N`，審查依 constitution v1.1.0。PR 的檢查表須含「程式模組與圖表一致」（research D13）。
+
+---
+
+## Phase 1: Setup（共用骨架）
+
+**Purpose**: 建立 `backend/` 與 `frontend/` 兩個套件與工具鏈（分支 `feat/foundation`）
+
+- [ ] T001 建立 `backend/package.json`、`backend/tsconfig.json`，安裝 fastify、zod、googleapis、better-sqlite3、dotenv 與開發用 typescript、tsx、vitest、@types/node（Node 24；`better-sqlite3` 在 Windows 安裝失敗時改用 `node:sqlite`，記錄於 research D4）
+- [ ] T002 [P] 建立 `frontend/package.json`、`frontend/tsconfig.json`、`frontend/vite.config.ts`、`frontend/index.html`：React＋Vite＋TypeScript，開發伺服器 5173，`/api` 代理到 `http://localhost:3000`
+- [ ] T003 [P] 建立 `backend/src/config.ts` 與根目錄 `.env.example`：讀取 `PORT`（預設 3000）、`DB_PATH`、`GOOGLE_APPLICATION_CREDENTIALS`；`.env.example` 只放變數名稱與範例，不含任何真實憑證
+- [ ] T004 [P] 設定 ESLint 與 Prettier（`backend/`、`frontend/`），並在兩個 `package.json` 加上 `dev`、`build`、`test`、`start` 指令，使 quickstart 的 `npm --prefix ... run ...` 皆可執行
+- [ ] T005 建立 `backend/src/server.ts`：組裝 Fastify、註冊路由樣板、提供 `frontend/dist` 靜態檔（展示模式單一 port），並暴露可供 `inject()` 使用的 `buildApp()`
+
+---
+
+## Phase 2: Foundational（阻擋所有 story）
+
+**Purpose**: 資料庫、身分、契約骨架與**同步機制**。**未完成前不得開始任何 story。**
+
+### 資料庫與身分
+
+- [ ] T006 建立 `backend/src/store/db.ts`：開啟 SQLite 並以 migration 建立 `sessions`、`questions`、`auth_tokens`、`submissions`，欄位與約束須逐字符合 data-model.md：`sessions.code` unique、`phase` 為 `NOT_STARTED`/`IN_PROGRESS`/`ENDED`、`teacher_password_hash`（不存明文）、`group_count` 1–100、`sheet_url` nullable、`version` 初始 0；`questions` 主鍵 `(session_id, number)`；`auth_tokens.token_hash` 為 PK（SHA-256，不存原始 token）；`submissions.seq` 為 `INTEGER PRIMARY KEY AUTOINCREMENT`、`UNIQUE(session_id, question_number, group_number)`
+- [ ] T007 建立 `backend/src/store/repositories.ts`：以資料表為單位的讀寫函式；提供「在單一交易內執行並 `version` +1」的 `withVersionBump(sessionId, fn)`，供匯入成功、階段變更、接受提交三處共用
+- [ ] T008 [P] 單元測試 `backend/tests/unit/access.test.ts`：密碼 6–64 字元且不得僅由空白組成（FR-025）；雜湊不等於明文；錯誤密碼驗證失敗；token 只存 SHA-256；先寫並確認失敗
+- [ ] T009 實作 `backend/src/domain/access.ts`：scrypt 加隨機 salt 雜湊與 `timingSafeEqual` 驗證、256 位元隨機 token 與其 SHA-256、角色檢查函式（FR-010、research D6）
+- [ ] T010 實作 API `preHandler`：解析 `Authorization: Bearer`，注入 `{ sessionId, role, groupNumber }`，並提供 `requireTeacher`、`requireStudent`，失敗回 `401`/`403`（SC-009）
+
+### 契約骨架與 Gateway
+
+- [ ] T011 [P] 建立 `backend/src/guided-notes/gateway.ts`：`GuidedNotesGateway` 介面（讀取儲存格值與合併範圍、批次寫入錨點儲存格），為唯一與 Google 接觸的邊界
+- [ ] T012 [P] 建立 `backend/src/guided-notes/fake-gateway.ts`：記憶體內的 `FakeGuidedNotesGateway`，可載入表格快照並記錄寫入，供 US1–US6 離線測試
+- [ ] T013 建立契約測試工具 `backend/tests/contract/helpers.ts`：載入 `contracts/openapi.yaml`，提供「以 `inject()` 發請求並驗證回應符合 schema」的函式
+- [ ] T014 建立 `backend/src/api/sessions.routes.ts`：`POST /api/sessions`（建立活動：驗證密碼與 `group_count` 1–100，回 `code` 與老師 token）、`POST /teacher-login`、`POST /join`（組別須在 1..`group_count`，回學生 token）；對應契約測試 `backend/tests/contract/sessions.contract.test.ts`（先寫、確認失敗）
+- [ ] T015 [P] 建立 `frontend/src/api/client.ts`：封裝 contracts/openapi.yaml 全部端點與 `Authorization` 標頭；`frontend/src/pages/Home.tsx`：建立活動（密碼欄位遮蔽）與加入活動（活動代碼＋組別編號下拉）
+- [ ] T016 [P] 建立 `frontend/src/main.tsx` 與路由：`/`（Home）、`/teacher`（TeacherConsole 空殼）、`/student`（StudentBoard 空殼）
+
+### 同步機制（SSE，須測試先行）
+
+**Purpose**: 這是 PR #14 三輪審查的核心，涉及 `version`、票券、快照與重連；先寫測試，再實作。
+
+- [ ] T017 [P] 單元測試 `backend/tests/unit/version.test.ts`：三種狀態變更（階段變更、匯入成功、接受提交）各使 `sessions.version` **恰好 +1**；失敗交易不遞增；同一次變更產生的事件共用同一個 `version`；先寫並確認失敗
+- [ ] T018 [P] 整合測試 `backend/tests/integration/events-ticket.test.ts`：票券 60 秒有效、僅能使用一次（第二次 `401`）、逾時 `401`、無效 `401`；票券綁定原 token 的角色與組別；日誌不含完整查詢字串；先寫並確認失敗（對應 quickstart V15）
+- [ ] T019 [P] 整合測試 `backend/tests/integration/sse-visibility.test.ts`：學生連線收不到 `submission` 事件，只收到自己組別的 `ack`；`phase`、`questions` 兩種事件老師與學生皆收到；先寫並確認失敗
+- [ ] T020 建立 `backend/src/sync/event-bus.ts`：事件型別 `phase`、`questions`、`submission`、`ack`，每個事件都帶 `version` 並以 `id:` 欄位送出
+- [ ] T021 建立 `backend/src/sync/sse-hub.ts`：管理連線、依角色與組別過濾、每 15 秒送 `: keep-alive`、移除斷線連線
+- [ ] T022 建立 `backend/src/api/events.routes.ts`：`POST /events-ticket`（Bearer 換取 60 秒單次票券，僅存記憶體）與 `GET /events?ticket=`（票券驗證後建立 SSE）；日誌序列化器不得記錄查詢字串
+- [ ] T023 建立 `GET /api/sessions/{code}/state`（放在 `backend/src/api/sessions.routes.ts`）：單一資料庫交易內讀取，回傳 `version`、階段、題號清單與組數；老師附 `submissions`、學生附 `mySubmissions`，其餘不得回傳（可見性細節在 US5 補測試）
+- [ ] T024 建立前端 `frontend/src/api/sync.ts`：依 sse-events.md 的「連線與同步流程」實作——先暫存事件、再抓 `GET /state`、取代本地狀態、只套用 `version > V` 者、之後僅套用大於本地最新 `version` 者；收到 `error` 一律 `close()`、重新取得票券並重連，退避 1→10 秒，同步成功後歸零，不依賴原生自動重連與 `Last-Event-ID`
+- [ ] T025 [P] 前端單元測試 `frontend/tests/sync.test.ts`：快照 `V` 之前的事件被丟棄、之後的被套用、亂序與重複被丟棄、`ack` 版本不連號仍可套用、重連前先 `close()`；以假 `EventSource` 與假 API 驗證
+
+**Checkpoint**: 共用基礎完成，開 PR（`feat/foundation`）並 merge 後，各 story 才能平行開發。
+
+---
+
+## Phase 3: US1 — 老師匯入 Guided Notes 題目（P1）🎯 MVP，子功能 A
+
+**Goal**: 直接讀取線上 Google Sheets，動態解析題號與填空位置，建立題目清單。
+
+**Independent Test**: 以兩份範本快照匯入，題號與題數與文件一致；題組版面被拒；quickstart V2–V4。
+
+### Tests（先寫、確認失敗）
+
+- [ ] T026 [P] [US1] 建立範本快照 `backend/tests/fixtures/single-template.json` 與 `group-template.json`（儲存格值＋合併範圍；內容取自兩份課程範本的結構，不含任何個資或金鑰）
+- [ ] T027 [P] [US1] 解析器單元測試 `backend/tests/unit/parser.test.ts`：單題範本得 6 題且錨點為作答欄合併範圍左上角（例 `G5`）；表頭列位置移動、新增題目後仍正確（FR-002）；題號儲存格垂直合併或作答欄含「（1）」「（2）」→ `GROUP_LAYOUT_UNSUPPORTED`；無表頭或無題號 → `NO_QUESTIONS`
+- [ ] T028 [P] [US1] 契約與整合測試 `backend/tests/integration/import.test.ts`：`POST /import` 成功回題號清單、`version` +1 並對所有連線推送 `questions` 事件；階段非 `NOT_STARTED` 回 `409 INVALID_PHASE`；無效連結、無權存取、題組版面回明確錯誤且**不建立或變更活動**；學生 token 回 `403`
+
+### Implementation
+
+- [ ] T029 [US1] 實作 `backend/src/guided-notes/parser.ts`：純函式 `parse(grid, merges)`；先在前 N 列找同時含「題號」與「作答」文字的表頭列決定欄位；其下題號欄為數字的列即一題，錨點為作答欄所屬合併範圍的左上角儲存格；不寫死欄位或列號（research D9）
+- [ ] T030 [US1] 實作 `backend/src/guided-notes/google-sheets-gateway.ts` 的讀取部分：以 service account 讀取試算表網址對應的儲存格值與合併範圍；錯誤分類為「無效連結」「無權存取」「讀取失敗」
+- [ ] T031 [US1] 實作 `POST /api/sessions/{code}/import`（`backend/src/api/teacher.routes.ts`）：`requireTeacher`、階段須為 `NOT_STARTED`、`sheetUrl` 最長 2048、呼叫 gateway 與 parser、成功時以 `withVersionBump` 在同一交易內寫入 `questions` 與 `sheet_url` 並推送 `questions` 事件；失敗不寫入任何資料
+- [ ] T032 [P] [US1] 老師端匯入畫面 `frontend/src/pages/TeacherConsole.tsx`：貼上連結、匯入、顯示題號清單與明確錯誤（含「題組版面暫不支援」）；重新匯入以新清單取代舊清單
+- [ ] T033 [P] [US1] 撰寫 `scripts/sheets-smoke.ts`：以真實憑證讀取與寫入範本副本的作答儲存格（含合併儲存格、`=1+1` 以純文字寫入），本機執行、不進自動化測試（對應 issue #9；**憑證由使用者本機提供，不得 commit**）
+
+**Checkpoint**: US1 可獨立驗證（V2–V4）。
+
+---
+
+## Phase 4: US2 — 開啟／結束搶答，全體階段同步（P1），子功能 B
+
+**Goal**: 老師控制階段，所有連線 2 秒內一致。
+
+**Independent Test**: 一個老師視窗＋兩個學生視窗，依序開啟、結束，階段同步；quickstart V1、V5、V6、V14、V16。
+
+### Tests（先寫、確認失敗）
+
+- [ ] T034 [P] [US2] 單元測試 `backend/tests/unit/session.test.ts`：狀態機 `NOT_STARTED → IN_PROGRESS → ENDED` 只能前進；`start()` 需至少一題（`409 NO_QUESTIONS_IMPORTED`）與階段正確（`409 INVALID_PHASE`）；`end()` 階段須為 `IN_PROGRESS`
+- [ ] T035 [P] [US2] 整合測試 `backend/tests/integration/phase.test.ts`：開啟與結束使 `version` +1 並推送 `phase` 事件；學生 token 或無 token 呼叫 `start`/`end` 回 `403`/`401` 且階段不變（SC-009、V6）；新連線與重新整理立即取得目前階段
+- [ ] T036 [P] [US2] 整合測試 `backend/tests/integration/reconnect.test.ts`：連線中斷期間發生階段變更與匯入，重連後依同步流程得到與伺服器一致的快照與 `version`，無遺漏無重複（V14、V16）
+- [ ] T037 [P] [US2] 負載測試 `backend/tests/load/sse-fanout.test.ts`：500 條 SSE 連線，量測階段變更到全部收到的延遲，斷言 ≤ 2 秒（SC-002）；以 `npm --prefix backend run test:load` 執行
+
+### Implementation
+
+- [ ] T038 [US2] 實作 `backend/src/domain/session.ts`：階段狀態機與前置條件，錯誤碼 `INVALID_PHASE`、`NO_QUESTIONS_IMPORTED`
+- [ ] T039 [US2] 實作 `POST /start`、`POST /end`（`backend/src/api/teacher.routes.ts`）：`requireTeacher`，以 `withVersionBump` 變更階段並透過 `event-bus` 推送 `phase`
+- [ ] T040 [P] [US2] 老師端 `frontend/src/pages/TeacherConsole.tsx` 加入開啟／結束按鈕與目前階段顯示（使用 `frontend/src/api/sync.ts`）
+- [ ] T041 [P] [US2] 學生端 `frontend/src/pages/StudentBoard.tsx`：階段為 `NOT_STARTED` 顯示等待畫面；題號清單由 `questions` 事件即時更新，不需重新整理（V16）
+
+**Checkpoint**: US1 與 US2 合起來可演示「匯入→開啟→結束」。
+
+---
+
+## Phase 5: US3 — 學生以組別搶答並送出答案（P1），子功能 C
+
+**Goal**: 以伺服器端序號判定順位；同組同題只收第一筆。
+
+**Independent Test**: 兩組對同一題送出，順位正確；同組重送被拒；quickstart V7。
+
+### Tests（先寫、確認失敗）
+
+- [ ] T042 [P] [US3] 單元測試 `backend/tests/unit/submission-policy.test.ts`：僅 `IN_PROGRESS` 接受（FR-014）；答案去除前後空白後須為「1–200 個字元（以 Unicode 字元計）」，空白與超長皆拒（FR-018）；題號須存在於該活動；同組同題第二筆回 `DUPLICATE`（FR-015）；每題勝者為 `seq` 最小者（FR-016）
+- [ ] T043 [P] [US3] 整合測試 `backend/tests/integration/submissions.test.ts`：被接受的提交使 `version` +1，老師收到 `submission`、該組學生收到 `ack`，兩者 `id` 與 `version` 相同；同組多位成員任一人送出皆代表整組；結束後送出被拒
+- [ ] T044 [P] [US3] 競爭測試 `backend/tests/load/race.test.ts`：100 組同時對同一題送出，勝者必為資料庫 `seq` 最小者，且與請求的客戶端時間無關（SC-003）
+- [ ] T045 [P] [US3] 重啟恢復測試 `backend/tests/integration/restart.test.ts`：寫入提交後關閉並重開資料庫，提交、`seq` 順位、階段與 `version` 完全一致（FR-024、SC-010、V12）
+
+### Implementation
+
+- [ ] T046 [US3] 實作 `backend/src/domain/submission-policy.ts`：驗證規則與錯誤碼（`INVALID_PHASE`、`EMPTY_ANSWER`、`ANSWER_TOO_LONG`、`UNKNOWN_QUESTION`、`DUPLICATE`）
+- [ ] T047 [US3] 實作 `POST /api/sessions/{code}/submissions`（`backend/src/api/student.routes.ts`）：`requireStudent`；以 `withVersionBump` 在同一交易寫入 `submissions`（依賴唯一約束處理重複）並推送 `submission`（老師）與 `ack`（該組）；記錄伺服器端 `received_at`
+- [ ] T048 [P] [US3] 學生端 `frontend/src/pages/StudentBoard.tsx` 加入搶答表單：選題、輸入答案（上限 200 字提示）、送出、已送出題目鎖定並顯示「已收到」、各種錯誤提示
+
+**Checkpoint**: US1–US3 為 P1 主流程，可演示「匯入→開啟→搶答→結束」。
+
+---
+
+## Phase 6: US4 — 老師端監看作答與結果（P2），子功能 D
+
+**Goal**: 老師即時看到各題各組提交，結束後看到勝者。
+
+**Independent Test**: 多筆提交下，依題號篩選與依順序排序正確；結束後顯示勝者與「無人作答」；quickstart V9。
+
+### Tests（先寫、確認失敗）
+
+- [ ] T049 [P] [US4] 整合測試 `backend/tests/integration/teacher-view.test.ts`：`GET /submissions` 可依題號篩選、依 `seq` 由小到大排序，100 組時只回該題提交；`GET /results` 每題 `winner` 欄位必填，無人作答時為 `null`；階段非 `ENDED` 時 `GET /results` 回 `409`；學生呼叫回 `403`
+
+### Implementation
+
+- [ ] T050 [US4] 實作 `backend/src/domain/visibility-policy.ts` 的老師部分：`ENDED` 後老師可見每題勝者；進行中老師可見全部提交
+- [ ] T051 [US4] 實作 `GET /submissions`（篩選與排序）與 `GET /results`（`backend/src/api/teacher.routes.ts`）
+- [ ] T052 [P] [US4] 老師端監看畫面 `frontend/src/pages/TeacherConsole.tsx`：每題各組提交狀況、題號篩選、搶答順序排序、`submission` 事件 2 秒內更新（FR-019）；結束後顯示每題勝者與「無人作答」（FR-020）；畫面資料以快照與事件為準，`GET /submissions` 僅供檢視
+
+**Checkpoint**: 老師端功能完整。
+
+---
+
+## Phase 7: US5 — 學生端結果檢視與資料隔離（P2），子功能 E
+
+**Goal**: 結束前學生取不到任何他組資料（SC-004）；結束後可看結果。
+
+**Independent Test**: 以學生 token 嘗試所有途徑取他組資料皆失敗；結束後可看結果；quickstart V8。
+
+### Tests（先寫、確認失敗）
+
+- [ ] T053 [P] [US5] 資料隔離測試 `backend/tests/integration/isolation.test.ts`：進行中以學生 token 呼叫**每一個**端點（`state`、`my-submissions`、`submissions`、`results`、SSE 事件流），斷言回應與事件中不含他組的組別、順序或答案；`GET /submissions` 與進行中的 `GET /results` 被拒；SSE 完全收不到 `submission`（SC-004）
+- [ ] T054 [P] [US5] 整合測試 `backend/tests/integration/student-results.test.ts`：`ENDED` 後學生可取得每題勝者組別與答案，以及自己組別各題提交；`ENDED` 前 `GET /results` 對學生回拒絕
+
+### Implementation
+
+- [ ] T055 [US5] 擴充 `backend/src/domain/visibility-policy.ts` 的學生部分，並讓 `GET /state` 與 SSE 事件過濾都通過同一個模組，符合 data-model「可見性規則」表；所有過濾在伺服器端完成
+- [ ] T056 [US5] 實作 `GET /my-submissions` 與學生可用的 `GET /results`（`backend/src/api/student.routes.ts`）
+- [ ] T057 [P] [US5] 學生端結果畫面 `frontend/src/pages/StudentBoard.tsx`：進行中只顯示自己組別的狀態；`ENDED` 顯示每題勝者與自己組別提交
+
+**Checkpoint**: 學生端與隔離完成。
+
+---
+
+## Phase 8: US6 — 匯出搶答成功答案至原 Guided Notes（P1），子功能 A
+
+**Goal**: 結束後把各題勝者答案寫回原線上文件的填空格，可重複執行。
+
+**Independent Test**: 結束後匯出，開啟原文件確認答案在正確格子、其他內容未變；quickstart V10、V11、V13。
+
+### Tests（先寫、確認失敗）
+
+- [ ] T058 [P] [US6] 單元測試 `backend/tests/unit/export-plan.test.ts`：以兩份快照產生寫入計畫，答案落在各題錨點儲存格且不含其他儲存格（SC-005）；無人作答的題不出現在請求；`=1+1`、`+SUM(A1)`、`-1`、`@x` 皆以 `RAW` 純文字寫入（FR-006）
+- [ ] T059 [P] [US6] 整合測試 `backend/tests/integration/export.test.ts`：`ENDED` 以外回 `409 INVALID_PHASE`；匯出前文件被改動（題目列被移動）時**重新解析**後仍寫入正確位置，無法定位的題目明確回報；重複匯出結果與一次相同（冪等）；gateway 失敗回明確錯誤且可重試；學生 token 回 `403`
+
+### Implementation
+
+- [ ] T060 [US6] 實作 `backend/src/guided-notes/google-sheets-gateway.ts` 的寫入部分：以單一 `spreadsheets.values.batchUpdate`，`valueInputOption: RAW`，目標為各題錨點儲存格；錯誤分類同讀取（research D10）
+- [ ] T061 [US6] 實作匯出流程與 `POST /api/sessions/{code}/export`（`backend/src/api/teacher.routes.ts`）：`requireTeacher`、階段須為 `ENDED`、重新讀取並重新解析、依題號比對、只寫入有勝者的題目；回傳每題寫入狀態
+- [ ] T062 [P] [US6] 老師端匯出按鈕與結果訊息 `frontend/src/pages/TeacherConsole.tsx`：顯示成功、部分題目無法定位、授權或網路錯誤與「重試」
+- [ ] T063 [US6] 使用 T033 的 `scripts/sheets-smoke.ts` 在真實範本副本驗證匯出（含合併作答格與 `=1+1`）；結果記錄於 issue #9（**需使用者先完成 GCP 設定與金鑰；若寫入失敗，依 research D8 改用 OAuth 並通知 OpenSpec 組**）
+
+**Checkpoint**: 六個 story 全部完成。
+
+---
+
+## Phase 9: Polish 與跨功能
+
+**Purpose**: 整合、驗證與繳交材料
+
+- [ ] T064 端到端串接真實 Google Sheets：以 quickstart 手動情境 V1–V16 全跑一次，結果記錄於 PR 或 issue
+- [ ] T065 [P] （選做）Playwright E2E `frontend/tests/e2e/flow.spec.ts`：老師＋兩個學生視窗完成「匯入→開啟→搶答→結束→檢視→匯出」（SC-006），支援 Demo 影片
+- [ ] T066 Diagram First 全面比對：依 plan.md「元件對應表」逐項確認程式模組與 `diagrams/*.puml` 一致；不一致者於同一個 PR 更新 `.puml` 並以 `java -jar plantuml.jar "./diagrams/*.puml"` 重新產生 PNG（constitution Principle I、research D13）
+- [ ] T067 [P] 安全檢查：`git grep` 確認無金鑰或密碼進 repo、日誌不含密碼與 token、`.gitignore` 涵蓋 `.env`、`.secrets/`、`service-account*.json`（FR-008、constitution Principle VI）
+- [ ] T068 [P] 撰寫根目錄 `README.md`：啟動方式（對照 quickstart 指令）、Google 授權設定步驟、專案結構
+- [ ] T069 錄製 Demo 影片（issue #10）：依 SC-006 的 5 分鐘流程
+- [ ] T070 彙整繳交材料（issue #11）：AI 對話紀錄、repo 連結、Demo 影片；與 OpenSpec 組對齊功能行為（issue #8）
+
+---
+
+## 相依與執行順序
+
+### Phase 相依
+
+- **Phase 1 → Phase 2**：Setup 完成才開始 Foundational。
+- **Phase 2 阻擋所有 story**：合併 `feat/foundation` 之後才能平行開發。
+- **Phase 3–8**：全部相依 Phase 2，彼此以下列規則排序。
+- **Phase 9** 相依所有想交付的 story。
+
+### Story 相依
+
+| Story | 相依 | 說明 |
+| --- | --- | --- |
+| US1 | Phase 2 | 以 `FakeGuidedNotesGateway` 獨立開發；真實 Google 僅影響 T030、T033 |
+| US2 | Phase 2 | `start()` 需有題目，測試以資料庫直接放入題目即可，不必等 US1 |
+| US3 | Phase 2；測試需 US2 的階段 | 測試可直接把活動設為 `IN_PROGRESS`，不必等 US2 的 API |
+| US4 | Phase 2；與 US3 共用提交資料 | 後端查詢可獨立；畫面整合需 US3 |
+| US5 | Phase 2；與 US3、US4 共用 `visibility-policy.ts` | **T055 與 T050 修改同一檔案，須先後進行，不可平行** |
+| US6 | US1（解析器）、US2、US3、US4（勝者資料） | 寫入需有解析結果與勝者 |
+
+### 同一檔案的衝突注意
+
+- `backend/src/api/teacher.routes.ts`：T031、T039、T051、T061 先後修改，由同一人依序處理或各自分 PR 後再 rebase。
+- `frontend/src/pages/TeacherConsole.tsx`：T032、T040、T052、T062；`StudentBoard.tsx`：T041、T048、T057。這些任務標 [P] 僅表示與**其他檔案**無相依，同檔任務請依序。
+- `backend/src/domain/visibility-policy.ts`：T050 → T055。
+
+### 每個 story 內
+
+- 測試先寫並確認失敗 → domain → API → 前端。
+- 同步機制（T017–T025）須先有測試；實作順序為 T020 → T021 → T022 → T023 → T024。
+
+### 平行機會
+
+- Phase 1：T002、T003、T004 可平行。
+- Phase 2：T008、T011、T012、T015、T016、T017–T019、T025 可平行（不同檔案）。
+- Foundation merge 後：成員 1 做 US1→US6 與 US4 畫面；成員 2 做 US2→US3→US5 與 US4 後端。
+- 各 story 內標 [P] 的測試任務可同時撰寫。
+
+### 平行範例：US3 測試
+
+```text
+T042 backend/tests/unit/submission-policy.test.ts
+T043 backend/tests/integration/submissions.test.ts
+T044 backend/tests/load/race.test.ts
+T045 backend/tests/integration/restart.test.ts
+```
+
+---
+
+## 實作策略
+
+### MVP
+
+1. 完成 Phase 1、Phase 2。
+2. 完成 US1（匯入）、US2（階段）、US3（搶答）：已可演示「匯入→開啟→搶答→結束」。
+3. **停下來驗證**：quickstart V1–V8、V12。
+4. 再加 US6（匯出），因為匯出是課程指定的最終產出，**實質上也屬 MVP**；US4、US5 為 P2，視時間完成，但 US5 的伺服器端隔離（T053、T055）涉及評分重點，建議不要放到最後。
+
+### 時程提示（截止 2026-11-30 00:00，今天 11-21）
+
+| 日期 | 目標 |
+| --- | --- |
+| 11-21 ~ 11-22 | tasks、analyze 合併；Phase 1–2；使用者完成 GCP 設定（issue #9） |
+| 11-23 ~ 11-26 | US1、US2、US3、US6 平行開發 |
+| 11-27 ~ 11-28 | US4、US5、整合與 Polish |
+| 11-29 | 全流程驗證、Demo 影片、繳交材料 |
+
+### 風險
+
+- 若 T063 發現 service account 無法寫入合併儲存格，改用 OAuth 會增加工作量，須提早驗證（T033 可在 Phase 2 期間先做）。
+- 同步機制複雜，T017–T025 的測試必須先於實作，避免重蹈審查多輪的狀況。
+
+## 備註
+
+- 任務細節若與 contracts、data-model 衝突，以後兩者為準，並開 PR 同步修正文件。
+- 每完成一個邏輯單位提交一次，不要一個任務一個 commit。
+- 憑證、金鑰、`.env` 絕不 commit。
