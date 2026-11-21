@@ -1,0 +1,352 @@
+openapi: 3.1.0
+info:
+  title: 課堂搶答系統 API
+  version: 0.1.0
+  description: |
+    本機運行的 REST API。身分以 `Authorization: Bearer <token>` 帶入（SSE 例外，見 sse-events.md）。
+    所有資料過濾（角色、階段）皆在伺服器端強制（FR-010、FR-021）。
+servers:
+  - url: http://localhost:3000
+
+paths:
+  /api/sessions:
+    post:
+      summary: 建立活動（FR-010、FR-017、FR-025）
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [teacherPassword, groupCount]
+              properties:
+                teacherPassword: { type: string, minLength: 6, maxLength: 64, description: 不得僅由空白組成 }
+                groupCount: { type: integer, minimum: 1, maximum: 100 }
+      responses:
+        '201':
+          description: 活動已建立，並取得老師 token
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [code, teacherToken]
+                properties:
+                  code: { type: string, description: 6 碼活動代碼 }
+                  teacherToken: { type: string }
+        '422': { $ref: '#/components/responses/ValidationError' }
+
+  /api/sessions/{code}/teacher-login:
+    post:
+      summary: 老師以密碼取得 token（FR-010）
+      parameters: [{ $ref: '#/components/parameters/Code' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [password]
+              properties:
+                password: { type: string }
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [teacherToken]
+                properties:
+                  teacherToken: { type: string }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /api/sessions/{code}/join:
+    post:
+      summary: 學生以組別編號加入（FR-017）
+      parameters: [{ $ref: '#/components/parameters/Code' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [groupNumber]
+              properties:
+                groupNumber: { type: integer, minimum: 1, maximum: 100 }
+      responses:
+        '200':
+          description: 加入成功
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [studentToken, groupNumber]
+                properties:
+                  studentToken: { type: string }
+                  groupNumber: { type: integer }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+
+  /api/sessions/{code}/state:
+    get:
+      summary: 取得目前階段與題號清單（老師、學生皆可；重新整理與 SSE 重連後使用，FR-011、FR-024）
+      security: [{ bearer: [] }]
+      parameters: [{ $ref: '#/components/parameters/Code' }]
+      responses:
+        '200':
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SessionState' }
+          description: 成功
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /api/sessions/{code}/import:
+    post:
+      summary: 老師匯入 Guided Notes（FR-001～FR-004）
+      security: [{ bearer: [] }]
+      parameters: [{ $ref: '#/components/parameters/Code' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [sheetUrl]
+              properties:
+                sheetUrl: { type: string, format: uri }
+      responses:
+        '200':
+          description: 匯入成功，回傳題號清單
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [questions]
+                properties:
+                  questions:
+                    type: array
+                    items: { type: object, required: [number], properties: { number: { type: integer } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/InvalidPhase' }
+        '422':
+          description: 無法匯入；`error` 為 `SHEET_UNREADABLE` / `PERMISSION_DENIED` / `NO_QUESTIONS` / `GROUP_LAYOUT_UNSUPPORTED`
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+
+  /api/sessions/{code}/start:
+    post:
+      summary: 老師開啟搶答（FR-009、FR-012）
+      security: [{ bearer: [] }]
+      parameters: [{ $ref: '#/components/parameters/Code' }]
+      responses:
+        '200': { description: 階段已變為 IN_PROGRESS, content: { application/json: { schema: { $ref: '#/components/schemas/SessionState' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409':
+          description: '`NO_QUESTIONS_IMPORTED` 或 `INVALID_PHASE`'
+          content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } }
+
+  /api/sessions/{code}/end:
+    post:
+      summary: 老師結束搶答（FR-009）
+      security: [{ bearer: [] }]
+      parameters: [{ $ref: '#/components/parameters/Code' }]
+      responses:
+        '200': { description: 階段已變為 ENDED, content: { application/json: { schema: { $ref: '#/components/schemas/SessionState' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/InvalidPhase' }
+
+  /api/sessions/{code}/submissions:
+    post:
+      summary: 學生以組別送出答案（FR-013～FR-018）
+      security: [{ bearer: [] }]
+      parameters: [{ $ref: '#/components/parameters/Code' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [question, answer]
+              properties:
+                question: { type: integer }
+                answer: { type: string, minLength: 1, maxLength: 200 }
+      responses:
+        '201':
+          description: 已收到（不回傳順位，避免洩漏他組資訊）
+          content:
+            application/json:
+              schema: { type: object, required: [accepted], properties: { accepted: { type: boolean, const: true } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409':
+          description: '`NOT_IN_PROGRESS`（非進行中）或 `DUPLICATE`（同組同題已送出）'
+          content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } }
+        '422': { $ref: '#/components/responses/ValidationError' }
+    get:
+      summary: 老師檢視全部提交（FR-019）。僅限老師。
+      security: [{ bearer: [] }]
+      parameters:
+        - { $ref: '#/components/parameters/Code' }
+        - { name: question, in: query, required: false, schema: { type: integer }, description: 依題號篩選 }
+        - { name: order, in: query, required: false, schema: { type: string, enum: [asc, desc], default: asc }, description: 依搶答順序（seq）排序 }
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [submissions]
+                properties:
+                  submissions:
+                    type: array
+                    items: { $ref: '#/components/schemas/SubmissionView' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
+  /api/sessions/{code}/my-submissions:
+    get:
+      summary: 學生檢視自己組別的提交（FR-022）
+      security: [{ bearer: [] }]
+      parameters: [{ $ref: '#/components/parameters/Code' }]
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [submissions]
+                properties:
+                  submissions:
+                    type: array
+                    items: { type: object, required: [question, answer], properties: { question: { type: integer }, answer: { type: string } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
+  /api/sessions/{code}/results:
+    get:
+      summary: 每題搶答成功的組別與答案（FR-020、FR-022）。老師與學生皆可，但僅限階段為 ENDED。
+      security: [{ bearer: [] }]
+      parameters: [{ $ref: '#/components/parameters/Code' }]
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [results]
+                properties:
+                  results:
+                    type: array
+                    items: { $ref: '#/components/schemas/QuestionResult' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403':
+          description: '階段尚未 ENDED（`RESULTS_NOT_AVAILABLE`）'
+          content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } }
+
+  /api/sessions/{code}/export:
+    post:
+      summary: 老師將搶答成功答案寫回原 Guided Notes（FR-005～FR-007）
+      security: [{ bearer: [] }]
+      parameters: [{ $ref: '#/components/parameters/Code' }]
+      responses:
+        '200':
+          description: 匯出完成
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [written, skipped]
+                properties:
+                  written:
+                    type: array
+                    items: { type: object, required: [question], properties: { question: { type: integer } } }
+                  skipped:
+                    type: array
+                    description: 無人作答，或寫入前無法重新定位填空格的題目
+                    items:
+                      type: object
+                      required: [question, reason]
+                      properties:
+                        question: { type: integer }
+                        reason: { type: string, enum: [NO_SUBMISSION, CELL_NOT_FOUND] }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/InvalidPhase' }
+        '502':
+          description: 'Google Sheets 寫入失敗（`SHEETS_WRITE_FAILED`），可重試；重試不會造成重複或錯置'
+          content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } }
+
+components:
+  securitySchemes:
+    bearer:
+      type: http
+      scheme: bearer
+  parameters:
+    Code:
+      name: code
+      in: path
+      required: true
+      schema: { type: string, pattern: '^[A-Z0-9]{6}$' }
+  schemas:
+    Error:
+      type: object
+      required: [error, message]
+      properties:
+        error: { type: string, description: 機器可讀的錯誤代碼 }
+        message: { type: string, description: 給使用者的明確說明 }
+    SessionState:
+      type: object
+      required: [code, phase, groupCount, questions]
+      properties:
+        code: { type: string }
+        phase: { type: string, enum: [NOT_STARTED, IN_PROGRESS, ENDED] }
+        groupCount: { type: integer }
+        questions:
+          type: array
+          items: { type: object, required: [number], properties: { number: { type: integer } } }
+    SubmissionView:
+      type: object
+      required: [question, groupNumber, answer, seq, receivedAt]
+      properties:
+        question: { type: integer }
+        groupNumber: { type: integer }
+        answer: { type: string }
+        seq: { type: integer, description: 搶答順位依據，越小越快 }
+        receivedAt: { type: integer, description: 伺服器收到時間（毫秒） }
+    QuestionResult:
+      type: object
+      required: [question]
+      properties:
+        question: { type: integer }
+        winner:
+          type: [object, 'null']
+          description: 無人作答時為 null
+          properties:
+            groupNumber: { type: integer }
+            answer: { type: string }
+  responses:
+    ValidationError:
+      description: 欄位不符合規則（FR-018、FR-025、組別編號等）
+      content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } }
+    Unauthorized:
+      description: 缺少或無效的 token / 密碼錯誤
+      content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } }
+    Forbidden:
+      description: 角色不符（例如學生呼叫老師專屬操作），伺服器端強制（FR-010、FR-021）
+      content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } }
+    NotFound:
+      description: 活動、題目或資源不存在
+      content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } }
+    InvalidPhase:
+      description: 目前階段不允許此操作（`INVALID_PHASE`）
+      content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } }

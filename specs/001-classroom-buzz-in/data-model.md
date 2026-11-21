@@ -1,0 +1,111 @@
+# Data Model: 課堂搶答系統
+
+**Feature**: `001-classroom-buzz-in` | **Date**: 2026-11-21
+
+本文件對應 `diagrams/class.puml`。實體與欄位名稱以類別圖為準，儲存為 SQLite 資料表。
+
+## 實體
+
+### Session（活動）
+
+| 欄位 | 型別 | 說明 / 規則 |
+| --- | --- | --- |
+| `id` | integer, PK | 內部識別 |
+| `code` | text, unique | 活動代碼，6 碼，學生用來加入；建立時由伺服器產生 |
+| `phase` | enum | `NOT_STARTED` / `IN_PROGRESS` / `ENDED`（見狀態轉換） |
+| `teacher_password_hash` | text | `salt` 與 scrypt 雜湊，**不存明文**（FR-010） |
+| `group_count` | integer | 1–100（FR-017） |
+| `sheet_url` | text, nullable | 匯入成功後保存的 Guided Notes 連結 |
+| `created_at` | integer | 伺服器時間（毫秒） |
+
+### Question（題目）
+
+| 欄位 | 型別 | 說明 / 規則 |
+| --- | --- | --- |
+| `session_id` | FK → Session | |
+| `number` | integer | 題號，與 Guided Notes 一致（FR-003） |
+| `sheet_gid` | integer | 該題所在工作表的識別 |
+| `answer_cell` | text | 匯入時解析出的作答儲存格錨點（A1 表示法，例：`G5`）；**僅作為快取**，匯出時會重新解析（D10） |
+
+主鍵：`(session_id, number)`。同一活動內題號不得重複。
+
+### Participant 憑證（auth_tokens）
+
+| 欄位 | 型別 | 說明 / 規則 |
+| --- | --- | --- |
+| `token_hash` | text, PK | token 的 SHA-256，**不存原始 token** |
+| `session_id` | FK → Session | |
+| `role` | enum | `TEACHER` / `STUDENT` |
+| `group_number` | integer, nullable | 學生必填，且 1 ≤ 值 ≤ `group_count`（FR-017）；老師為空 |
+| `created_at` | integer | |
+
+Group（組別）不單獨建表：組別僅以 `1..group_count` 的編號表示，同一組別的多位成員各有各的 token，但提交一律歸屬於組別編號。
+
+### Submission（提交）
+
+| 欄位 | 型別 | 說明 / 規則 |
+| --- | --- | --- |
+| `seq` | integer, PK, AUTOINCREMENT | **搶答順位唯一依據**（D5），由資料庫產生 |
+| `session_id` | FK → Session | |
+| `question_number` | integer | 需存在於該活動的 Question |
+| `group_number` | integer | 1..`group_count` |
+| `answer` | text | 去除前後空白後 1–200 個字元（FR-018） |
+| `received_at` | integer | 伺服器收到時的毫秒時間，僅供顯示 |
+
+約束：`UNIQUE(session_id, question_number, group_number)`，保證同組同題只接受第一筆（FR-015）。
+
+### QuestionResult（搶答結果，衍生）
+
+不獨立儲存，由查詢推導：每個 `(session_id, question_number)` 中 `seq` 最小的 Submission 即為搶答成功者；沒有任何提交時為「無人作答」。
+
+## 狀態轉換
+
+```text
+NOT_STARTED ──start()──▶ IN_PROGRESS ──end()──▶ ENDED
+```
+
+| 轉換 | 前置條件 | 失敗時 |
+| --- | --- | --- |
+| `import` | 階段為 `NOT_STARTED` | `409 INVALID_PHASE` |
+| `start()` | 階段為 `NOT_STARTED`，且至少匯入一題（FR-012） | `409 NO_QUESTIONS_IMPORTED` / `409 INVALID_PHASE` |
+| `end()` | 階段為 `IN_PROGRESS` | `409 INVALID_PHASE` |
+| `export` | 階段為 `ENDED` | `409 INVALID_PHASE` |
+
+階段只能前進，不可倒退或重開（FR-009）。
+
+## 驗證規則
+
+| 規則 | 對應需求 |
+| --- | --- |
+| 老師密碼 6–64 字元、不得僅由空白組成 | FR-025 |
+| `group_count` 為 1–100 的整數 | FR-017 |
+| 學生選擇的組別編號須在 1..`group_count` | FR-017、邊界案例 |
+| 答案去除前後空白後須為 1–200 字元（以 Unicode 字元計） | FR-018 |
+| 僅 `IN_PROGRESS` 接受提交 | FR-014 |
+| 同組同題僅第一筆有效 | FR-015 |
+| 題號須存在於該活動 | FR-003 |
+
+## 可見性規則（FR-021、FR-022）
+
+| 資料 | 老師 | 學生（`IN_PROGRESS` 前與進行中） | 學生（`ENDED`） |
+| --- | --- | --- | --- |
+| 活動階段、題號清單、組數 | 可見 | 可見 | 可見 |
+| 全部組別的提交（組別、順序、答案） | 可見 | **不可見** | 不可見（僅見結果） |
+| 自己組別的提交 | 可見 | 可見 | 可見 |
+| 每題搶答成功的組別與答案 | `ENDED` 後可見 | **不可見** | 可見 |
+| 老師密碼雜湊、token 雜湊 | 不可見 | 不可見 | 不可見 |
+
+所有過濾在**伺服器端**完成，API 與 SSE 都不得回傳不該看到的資料。
+
+## 與類別圖的對應
+
+| `class.puml` | 資料表／程式 |
+| --- | --- |
+| `Session` | `sessions` |
+| `GuidedNotesSource` | `sessions.sheet_url` + `guided-notes/` gateway |
+| `Question` + `BlankLocation` | `questions`（`sheet_gid`、`answer_cell`） |
+| `Group` | `group_count` 與組別編號 |
+| `Participant`、`Role` | `auth_tokens` |
+| `Submission` | `submissions` |
+| `QuestionResult` | 查詢推導 |
+| `SubmissionPolicy`、`VisibilityPolicy` | `domain/` 內對應模組 |
