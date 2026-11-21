@@ -1,0 +1,68 @@
+@startuml sequence-buzzin
+skinparam defaultFontName "Microsoft JhengHei"
+title 學生搶答、老師監看與結束（子功能 B / C / D / E）
+
+actor "學生 (A 組)" as SA
+actor "學生 (B 組)" as SB
+actor 老師 as T
+participant "學生端介面" as SUI
+participant "老師端介面" as TUI
+participant "角色權限檢查" as Access
+participant "搶答服務" as Buzz
+participant "活動階段管理" as Phase
+participant "結果與可見性控制" as Vis
+participant "狀態同步通道" as Sync
+database "活動資料" as Store
+
+== 搶答進行中 ==
+SA -> SUI : 對第 N 題送出答案
+SUI -> Access : 提交（A 組）
+Access -> Buzz : submit(A, N, answer)
+Buzz -> Phase : 是否進行中？
+Phase --> Buzz : 是
+Buzz -> Store : 記錄提交，伺服器端序號＝1
+Buzz -> Sync : 新提交（僅通知老師）
+Sync --> TUI : 即時顯示 A 組第 1 順位
+Buzz --> SUI : 已收到
+
+SB -> SUI : 對第 N 題送出答案
+SUI -> Access : 提交（B 組）
+Access -> Buzz : submit(B, N, answer)
+Buzz -> Store : 記錄提交，伺服器端序號＝2
+Buzz -> Sync : 新提交（僅通知老師）
+Sync --> TUI : 即時顯示 B 組第 2 順位
+Buzz --> SUI : 已收到
+
+SA -> SUI : 再次對第 N 題送出
+SUI -> Access : 提交（A 組）
+Access -> Buzz : submit(A, N, answer)
+Buzz --> SUI : 拒絕（同組同題只接受第一筆）
+
+SB -> SUI : 查看他組作答
+SUI -> Access : 讀取請求（學生）
+Access -> Vis : 依角色與階段過濾
+Vis --> SUI : 拒絕（結束前不可見他組資料）
+
+== 結束搶答 ==
+T -> TUI : 結束搶答
+TUI -> Access : 結束請求（老師）
+Access -> Phase : end()
+Phase -> Store : 階段＝已結束
+Phase -> Sync : 階段變更
+Sync --> TUI : 已結束
+Sync --> SUI : 已結束（2 秒內）
+
+SA -> SUI : 再送出答案
+SUI -> Access : 提交（A 組）
+Access -> Buzz : submit(A, N, answer)
+Buzz -> Phase : 是否進行中？
+Phase --> Buzz : 否
+Buzz --> SUI : 拒絕（非進行中）
+
+== 結束後檢視結果 ==
+SA -> SUI : 檢視結果
+SUI -> Access : 讀取請求（學生）
+Access -> Vis : 依角色與階段過濾
+Vis -> Store : 取各題序號最小的提交
+Vis --> SUI : 各題搶答成功組別與答案
+@enduml

@@ -1,0 +1,41 @@
+@startuml sequence-export
+skinparam defaultFontName "Microsoft JhengHei"
+title 匯出搶答成功答案至原 Guided Notes（子功能 A）
+
+actor 老師 as T
+participant "老師端介面" as TUI
+participant "角色權限檢查" as Access
+participant "活動階段管理" as Phase
+participant "Guided Notes 回寫器" as Writer
+participant "Guided Notes 解析器" as Parser
+database "活動資料" as Store
+participant "線上 Google Sheets" as Sheets
+
+T -> TUI : 匯出
+TUI -> Access : 匯出請求（老師）
+Access -> Phase : 目前階段？
+alt 非「已結束」
+  Phase --> TUI : 拒絕（需先結束搶答）
+else 已結束
+  Access -> Writer : 匯出
+  Writer -> Store : 取各題搶答成功的答案
+  Writer -> Parser : 重新定位各題填空格（文件可能已被修改）
+  Parser -> Sheets : 讀取目前版面
+  alt 無法定位某題填空格
+    Parser --> TUI : 明確告知，該題不寫入（不寫到錯誤的格子）
+  end
+  loop 每一題（有搶答成功者）
+    Writer -> Sheets : 以純文字寫入該題填空格
+  end
+  note right of Writer
+    無人作答的題目保持原狀
+    填空格以外的內容不更動
+    重複執行結果與執行一次相同
+  end note
+  alt 寫入失敗
+    Sheets --> TUI : 錯誤（可重試）
+  else 成功
+    Writer --> TUI : 匯出完成
+  end
+end
+@enduml

@@ -1,0 +1,46 @@
+@startuml sequence-import-start
+skinparam defaultFontName "Microsoft JhengHei"
+title 匯入 Guided Notes 並開啟搶答（子功能 A / B）
+
+actor 老師 as T
+actor "學生 (多位)" as S
+participant "老師端介面" as TUI
+participant "學生端介面" as SUI
+participant "角色權限檢查" as Access
+participant "Guided Notes 解析器" as Parser
+participant "活動階段管理" as Phase
+participant "狀態同步通道" as Sync
+database "活動資料" as Store
+participant "線上 Google Sheets" as Sheets
+
+T -> TUI : 提供 Guided Notes 連結
+TUI -> Access : 匯入請求（老師）
+Access -> Parser : 匯入
+Parser -> Sheets : 讀取文件
+alt 讀取失敗 / 無題號
+  Sheets --> Parser : 錯誤
+  Parser --> TUI : 明確錯誤訊息（不建立活動）
+else 成功
+  Sheets --> Parser : 文件內容
+  Parser -> Parser : 動態辨識題號與填空位置
+  Parser -> Store : 建立題目清單
+  Parser --> TUI : 題號清單
+end
+
+S -> SUI : 以活動代碼加入、指定組別
+SUI -> Access : 加入（學生）
+Access -> Store : 登記組別
+Sync --> SUI : 目前階段＝尚未開始（等待）
+
+T -> TUI : 開啟搶答
+TUI -> Access : 開啟請求
+Access -> Phase : start()
+alt 尚未匯入題目
+  Phase --> TUI : 拒絕
+else 階段為「尚未開始」
+  Phase -> Store : 階段＝進行中
+  Phase -> Sync : 階段變更
+  Sync --> TUI : 進行中
+  Sync --> SUI : 進行中（2 秒內）
+end
+@enduml
