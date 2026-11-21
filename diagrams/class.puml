@@ -78,7 +78,7 @@ Session "1" *-- "1..*" Question
 Session "1" o-- "0..*" Group
 Session "1" o-- "0..*" Participant
 Question "1" *-- "1" BlankLocation
-Group "1" o-- "1..*" Participant
+Group "1" o-- "0..*" Participant
 Group "1" --> "0..*" Submission
 Question "1" --> "0..*" Submission
 Question "1" --> "1" QuestionResult

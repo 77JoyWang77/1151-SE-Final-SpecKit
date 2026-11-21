@@ -29,9 +29,13 @@ SB -> SUI : 對第 N 題送出答案
 SUI -> Access : 提交（B 組）
 Access -> Buzz : submit(B, N, answer)
 Buzz -> Store : 記錄提交，伺服器端序號＝2
+Buzz -> Sync : 新提交（僅通知老師）
 Sync --> TUI : 即時顯示 B 組第 2 順位
+Buzz --> SUI : 已收到
 
 SA -> SUI : 再次對第 N 題送出
+SUI -> Access : 提交（A 組）
+Access -> Buzz : submit(A, N, answer)
 Buzz --> SUI : 拒絕（同組同題只接受第一筆）
 
 SB -> SUI : 查看他組作答
@@ -49,6 +53,10 @@ Sync --> TUI : 已結束
 Sync --> SUI : 已結束（2 秒內）
 
 SA -> SUI : 再送出答案
+SUI -> Access : 提交（A 組）
+Access -> Buzz : submit(A, N, answer)
+Buzz -> Phase : 是否進行中？
+Phase --> Buzz : 否
 Buzz --> SUI : 拒絕（非進行中）
 
 == 結束後檢視結果 ==
