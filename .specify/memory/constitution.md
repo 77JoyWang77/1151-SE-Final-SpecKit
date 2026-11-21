@@ -49,8 +49,13 @@ Rationale: Independent slices allow parallel work among members and incremental 
   MUST write the winning answers into the original blanks of that same Guided Notes.
 - Only question numbers are imported; question text is not required. The question count MUST
   match the Guided Notes.
-- The implementation MUST be verified against more than one differently-structured Guided Notes
-  (single-question and question-group templates).
+- The implementation MUST be verified against more than one differently-structured Guided Notes:
+  the single-question template and at least one differently-structured single-question variant.
+- The question-group layout is a course bonus feature (`docs/requirements.md`) and is currently out
+  of scope. Import MUST reject it with an explicit "unsupported" message, MUST NOT create or change
+  a session, and MUST perform zero writes to that Guided Notes. This rejection MUST be verified
+  against the question-group template. If question-group support is added later, it MUST be
+  verified like the single-question layouts.
 
 Rationale: TAs test with a different Guided Notes; a static mapping fails the core requirement.
 
@@ -129,4 +134,4 @@ semantic versioning: MAJOR for incompatible principle removals or redefinitions,
 principles or materially expanded guidance, PATCH for clarifications. All PRs and reviews MUST
 verify compliance with this constitution; deviations MUST be justified in writing in the PR.
 
-**Version**: 1.1.0 | **Ratified**: 2026-11-20 | **Last Amended**: 2026-11-21
+**Version**: 1.2.0 | **Ratified**: 2026-11-20 | **Last Amended**: 2026-11-21
