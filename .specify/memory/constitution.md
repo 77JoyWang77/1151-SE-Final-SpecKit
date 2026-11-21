@@ -134,4 +134,4 @@ semantic versioning: MAJOR for incompatible principle removals or redefinitions,
 principles or materially expanded guidance, PATCH for clarifications. All PRs and reviews MUST
 verify compliance with this constitution; deviations MUST be justified in writing in the PR.
 
-**Version**: 1.2.0 | **Ratified**: 2026-11-20 | **Last Amended**: 2026-11-21
+**Version**: 2.0.0 | **Ratified**: 2026-11-20 | **Last Amended**: 2026-11-21
