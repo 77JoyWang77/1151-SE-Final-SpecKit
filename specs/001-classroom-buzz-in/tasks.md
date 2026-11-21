@@ -64,8 +64,8 @@
 
 - [ ] T013 [P] 建立 `backend/src/guided-notes/gateway.ts`：`GuidedNotesGateway` 介面（讀取儲存格值與合併範圍、批次寫入錨點儲存格），為唯一與 Google 接觸的邊界
 - [ ] T014 [P] 建立 `backend/src/guided-notes/fake-gateway.ts`：記憶體內的 `FakeGuidedNotesGateway`，可載入表格快照並記錄寫入，供 US1–US6 離線測試
-- [ ] T015 建立契約測試工具 `backend/tests/contract/helpers.ts`：載入 `contracts/openapi.yaml`，提供「以 `inject()` 發請求並驗證回應符合 schema」的函式
-- [ ] T016 建立 `backend/src/api/sessions.routes.ts`：`POST /api/sessions`（建立活動：驗證密碼與 `group_count` 1–100，回 `code` 與老師 token）、`POST /teacher-login`、`POST /join`（組別須在 1..`group_count`，回學生 token）；對應契約測試 `backend/tests/contract/sessions.contract.test.ts`（先寫、確認失敗）
+- [ ] T015 建立契約測試工具 `backend/tests/contract/helpers.ts`：載入 `contracts/openapi.yaml`，提供「以 `inject()` 發請求並驗證回應符合 schema」的函式；工具須記錄每一次「路徑＋方法＋狀態碼」已被驗證過，供契約覆蓋檢查使用
+- [ ] T016 建立 `backend/src/api/sessions.routes.ts`：`POST /api/sessions`（建立活動：驗證密碼與 `group_count` 1–100，回 `code` 與老師 token）、`POST /teacher-login`、`POST /join`（組別須在 1..`group_count`，回學生 token）；對應契約測試 `backend/tests/contract/sessions.contract.test.ts`（先寫、確認失敗），須涵蓋三個端點在契約中宣告的每一種狀態碼（成功、`401`、`404`、`422` 等）並驗證回應 schema
 - [ ] T017 [P] 建立 `frontend/src/api/client.ts`：封裝 contracts/openapi.yaml 全部端點與 `Authorization` 標頭；`frontend/src/pages/Home.tsx`：建立活動（密碼欄位遮蔽）與加入活動（活動代碼＋組別編號下拉）
 - [ ] T018 [P] 建立 `frontend/src/main.tsx` 與路由：`/`（Home）、`/teacher`（TeacherConsole 空殼）、`/student`（StudentBoard 空殼）
 - [ ] T019 建立 `frontend/src/api/session-store.ts`：把 `{ code, role, token, groupNumber }` 存在**該分頁的 `sessionStorage`**（不使用 `localStorage`，也**絕不儲存老師明文密碼**）；`/teacher`、`/student` 載入時讀取並直接呼叫 `GET /state` 恢復畫面；收到 `401` 時清除並回到 Home；`sessionStorage` 讀寫以 try/catch 包住，不可用時退回 Home
@@ -77,7 +77,7 @@
 **Purpose**: 這是 PR #14 三輪審查的核心，涉及 `version`、票券、快照與重連；先寫測試，再實作。
 
 - [ ] T022 [P] 單元測試 `backend/tests/unit/version.test.ts`：三種狀態變更（階段變更、匯入成功、接受提交）各使 `sessions.version` **恰好 +1**；失敗交易不遞增；同一次變更產生的事件共用同一個 `version`；**交易 rollback 時不發布任何事件**（以注入失敗的 callback 驗證）；先寫並確認失敗
-- [ ] T023 [P] 整合測試 `backend/tests/integration/events-ticket.test.ts`：票券 60 秒有效、僅能使用一次（第二次 `401`）、逾時 `401`、無效 `401`；票券綁定原 token 的角色與組別；日誌不含完整查詢字串；先寫並確認失敗（對應 quickstart V15）
+- [ ] T023 [P] 整合測試 `backend/tests/integration/events-ticket.test.ts`：票券 60 秒有效、僅能使用一次（第二次 `401`）、逾時 `401`、無效 `401`；票券綁定原 token 的角色與組別；日誌不含完整查詢字串；先寫並確認失敗（對應 quickstart V15）；`POST /events-ticket` 的成功與 `401` 回應須符合 openapi.yaml schema；`GET /events` 另驗證 `Content-Type: text/event-stream` 與事件格式（對照 sse-events.md）
 - [ ] T024 [P] 整合測試 `backend/tests/integration/sse-visibility.test.ts`：學生連線收不到 `submission` 事件，只收到自己組別的 `ack`；`phase`、`questions` 兩種事件老師與學生皆收到；**收到任一事件後立即呼叫 `GET /state`，其 `version` 必須 ≥ 該事件的 `version`**（事件只在 commit 後發布）；先寫並確認失敗；另加：進行中以學生 token 呼叫 `GET /state`，回應不得含他組的組別、順序或答案（完整的逐端點隔離測試仍在 T059，此處先擋住基礎設施層的洩漏）
 - [ ] T025 建立 `backend/src/sync/event-bus.ts`：事件型別 `phase`、`questions`、`submission`、`ack`，每個事件都帶 `version` 並以 `id:` 欄位送出
 - [ ] T026 建立 `backend/src/sync/sse-hub.ts`：管理連線、依角色與組別過濾、每 15 秒送 `: keep-alive`、移除斷線連線
@@ -86,7 +86,7 @@
 - [ ] T029 建立前端 `frontend/src/api/sync.ts`：依 sse-events.md 的「連線與同步流程」實作——先暫存事件、再抓 `GET /state`、取代本地狀態、只套用 `version > V` 者、之後僅套用大於本地最新 `version` 者；收到 `error` 一律 `close()`、重新取得票券並重連，退避 1→10 秒，同步成功後歸零，不依賴原生自動重連與 `Last-Event-ID`
 - [ ] T030 [P] 前端單元測試 `frontend/tests/sync.test.ts`：快照 `V` 之前的事件被丟棄、之後的被套用、亂序與重複被丟棄、`ack` 版本不連號仍可套用、重連前先 `close()`；以假 `EventSource` 與假 API 驗證
 
-**Checkpoint**: PR-1 至 PR-4 都 merge 後，各 story 才能全面平行開發（例外：US1 的 T031–T035 只依賴 PR-1，可在 PR-2 至 PR-4 進行期間先做）。
+**Checkpoint**: PR-1 至 PR-4 都 merge 後，各 story 才能全面平行開發（例外：US1 的 T031、T032、T035——範本快照、解析器單元測試、解析器純函式——只依賴 PR-1，可在 PR-2 至 PR-4 進行期間先做；T033、T034、T036 以後的任務需要 `FakeGuidedNotesGateway`、資料庫與路由，須等 PR-2 至 PR-4 merge）。
 
 ---
 
@@ -109,7 +109,7 @@
 - [ ] T036 [US1] 實作 `backend/src/guided-notes/google-sheets-gateway.ts` 的讀取部分：以 service account 讀取試算表網址對應的儲存格值與合併範圍；錯誤分類為「無效連結」「無權存取」「讀取失敗」
 - [ ] T037 [US1] 實作 `POST /api/sessions/{code}/import`（`backend/src/api/teacher.routes.ts`）：`requireTeacher`、階段須為 `NOT_STARTED`、`sheetUrl` 最長 2048、呼叫 gateway 與 parser、成功時以 `withVersionBump` 在同一交易內寫入 `questions` 與 `sheet_url`，**commit 後**才依回傳值推送 `questions` 事件；失敗不寫入任何資料，也不發布事件
 - [ ] T038 [P] [US1] 老師端匯入畫面 `frontend/src/pages/TeacherConsole.tsx`：貼上連結、匯入、顯示題號清單與明確錯誤（含「題組版面暫不支援」）；重新匯入以新清單取代舊清單
-- [ ] T039 [P] [US1] 撰寫 `backend/scripts/sheets-smoke.ts`（與 googleapis、tsx 同在 `backend/` 套件內，並在 `backend/package.json` 加 `smoke` 指令，從 repo 根目錄以 `npm --prefix backend run smoke` 執行）：以真實憑證讀取與寫入範本副本的作答儲存格（含合併儲存格、`=1+1` 以純文字寫入）；另須對一份**真實的 50 題 Google Sheet**（以單題範本副本擴充到 50 題，由使用者準備）走完整匯入流程（讀取、解析、列出題號），量測並印出耗時，**超過 10 秒即視為不通過**（SC-001），結果記錄於 issue #9；本機執行、不進自動化測試（對應 issue #9；**憑證由使用者本機提供，不得 commit**）
+- [ ] T039 [P] [US1] 撰寫 `backend/scripts/sheets-smoke.ts`（與 googleapis、tsx 同在 `backend/` 套件內，並在 `backend/package.json` 加 `smoke` 指令，從 repo 根目錄以 `npm --prefix backend run smoke` 執行）：以真實憑證讀取與寫入範本副本的作答儲存格（含合併儲存格、`=1+1` 以純文字寫入）；另須對一份**真實的 50 題 Google Sheet**（以單題範本副本擴充到 50 題，由使用者準備）走完整匯入流程（讀取、解析、列出題號），量測並印出耗時，**超過 10 秒即視為不通過**（SC-001），結果記錄於 issue #9；本機執行、不進自動化測試（對應 issue #9；**憑證由使用者本機提供，不得 commit**）；另對**真實的題組範本副本**執行匯入，須回「題組版面暫不支援」且文件內容零變更（驗證 SC-005 的題組部分）
 
 **Checkpoint**: US1 可獨立驗證（V2–V4）。
 
@@ -124,7 +124,7 @@
 ### Tests（先寫、確認失敗）
 
 - [ ] T040 [P] [US2] 單元測試 `backend/tests/unit/session.test.ts`：狀態機 `NOT_STARTED → IN_PROGRESS → ENDED` 只能前進；`start()` 需至少一題（`409 NO_QUESTIONS_IMPORTED`）與階段正確（`409 INVALID_PHASE`）；`end()` 階段須為 `IN_PROGRESS`
-- [ ] T041 [P] [US2] 整合測試 `backend/tests/integration/phase.test.ts`：開啟與結束使 `version` +1 並推送 `phase` 事件；學生 token 或無 token 呼叫 `start`/`end` 回 `403`/`401` 且階段不變（SC-009、V6）；新連線與重新整理立即取得目前階段；回應須符合 `contracts/openapi.yaml` 的 schema（使用 T015 的工具）
+- [ ] T041 [P] [US2] 整合測試 `backend/tests/integration/phase.test.ts`：開啟與結束使 `version` +1 並推送 `phase` 事件；學生 token 或無 token 呼叫 `start`/`end` 回 `403`/`401` 且階段不變（SC-009、V6）；新連線與重新整理立即取得目前階段；回應須符合 `contracts/openapi.yaml` 的 schema（使用 T015 的工具）；`GET /state` 的老師版與學生版回應也須各自符合 `SessionState` schema
 - [ ] T042 [P] [US2] 整合測試 `backend/tests/integration/reconnect.test.ts`：連線中斷期間發生階段變更與匯入，重連後依同步流程得到與伺服器一致的快照與 `version`，無遺漏無重複（V14、V16）
 - [ ] T043 [P] [US2] 負載測試 `backend/tests/load/sse-fanout.test.ts`：500 條 SSE 連線，量測階段變更到全部收到的延遲，斷言 ≤ 2 秒（SC-002）；以 `npm --prefix backend run test:load` 執行
 
@@ -191,7 +191,7 @@
 ### Tests（先寫、確認失敗）
 
 - [ ] T059 [P] [US5] 資料隔離測試 `backend/tests/integration/isolation.test.ts`：進行中以學生 token 呼叫**每一個**端點（`state`、`my-submissions`、`submissions`、`results`、SSE 事件流），斷言回應與事件中不含他組的組別、順序或答案；`GET /submissions` 被拒、進行中的 `GET /results` 回 `403 RESULTS_NOT_AVAILABLE`；SSE 完全收不到 `submission`（SC-004）
-- [ ] T060 [P] [US5] 整合測試 `backend/tests/integration/student-results.test.ts`：`ENDED` 後學生可取得每題勝者組別與答案，以及自己組別各題提交；`ENDED` 前 `GET /results` 對學生回 `403 RESULTS_NOT_AVAILABLE`
+- [ ] T060 [P] [US5] 整合測試 `backend/tests/integration/student-results.test.ts`：`ENDED` 後學生可取得每題勝者組別與答案，以及自己組別各題提交；`ENDED` 前 `GET /results` 對學生回 `403 RESULTS_NOT_AVAILABLE`；`GET /results`、`GET /my-submissions` 的成功與錯誤回應須符合 openapi.yaml schema（使用 T015 的工具）
 
 ### Implementation
 
@@ -211,7 +211,7 @@
 
 ### Tests（先寫、確認失敗）
 
-- [ ] T064 [P] [US6] 單元測試 `backend/tests/unit/export-plan.test.ts`：以兩份快照產生寫入計畫，答案落在各題錨點儲存格且不含其他儲存格（SC-005）；無人作答的題不出現在請求；`=1+1`、`+SUM(A1)`、`-1`、`@x` 皆以 `RAW` 純文字寫入（FR-006）；寫入計畫須同時以 `single-template.json` 與 `single-template-variant.json` 兩份**版面不同**的快照驗證（題組快照不適用，因為匯入時即被拒絕）
+- [ ] T064 [P] [US6] 單元測試 `backend/tests/unit/export-plan.test.ts`：以兩份快照產生寫入計畫，答案落在各題錨點儲存格且不含其他儲存格（SC-005）；無人作答的題不出現在請求；`=1+1`、`+SUM(A1)`、`-1`、`@x` 皆以 `RAW` 純文字寫入（FR-006）；寫入計畫須同時以 `single-template.json` 與 `single-template-variant.json` 兩份**版面不同**的快照驗證（題組快照不適用，因為匯入時即被拒絕）；**題組快照另驗證**：以 `group-template.json` 走完整匯入，須回「題組版面暫不支援」、不建立活動、且 gateway 沒有收到任何寫入（SC-005、constitution IV：單題與題組兩種範本皆已驗證）
 - [ ] T065 [P] [US6] 效能測試 `backend/tests/integration/export-perf.test.ts`：50 題皆有勝者時，匯出流程（重新讀取、解析、批次寫入）在 15 秒內完成（SC-008，使用 fake gateway）；真實 Google Sheets 的耗時與 15 秒門檻由 T070 驗證
 - [ ] T066 [P] [US6] 整合測試 `backend/tests/integration/export.test.ts`：`ENDED` 以外回 `409 INVALID_PHASE`；匯出前文件被改動（題目列被移動）時**重新解析**後仍寫入正確位置，無法定位的題目明確回報；重複匯出結果與一次相同（冪等）；gateway 失敗回明確錯誤且可重試；學生 token 回 `403`；回應須符合 `contracts/openapi.yaml` 的 schema（使用 T015 的工具）
 
@@ -230,14 +230,15 @@
 
 **Purpose**: 整合、驗證與繳交材料
 
-- [ ] T071 端到端串接真實 Google Sheets：以 quickstart 手動情境 V1–V16 全跑一次，結果記錄於 PR 或 issue
-- [ ] T072 第一次使用者驗證（SC-007）：找一位**未參與開發**的人，不給任何說明，計時其從「建立活動」到「匯入題目並開啟搶答」，須在 3 分鐘內；結果（人數、耗時、卡住的地方）記錄於 `docs/usability-check.md`
-- [ ] T073 [P] （選做）Playwright E2E `frontend/tests/e2e/flow.spec.ts`：老師＋兩個學生視窗完成「匯入→開啟→搶答→結束→檢視→匯出」（SC-006），支援 Demo 影片
-- [ ] T074 Diagram First 全面比對：依 plan.md「元件對應表」逐項確認程式模組與 `diagrams/*.puml` 一致；不一致者於同一個 PR 更新 `.puml` 並以 `java -jar plantuml.jar "./diagrams/*.puml"` 重新產生 PNG（constitution Principle I、research D13）
-- [ ] T075 [P] 安全檢查：`git grep` 確認無金鑰或密碼進 repo、日誌不含密碼與 token、`.gitignore` 涵蓋 `.env`、`.secrets/`、`service-account*.json`（FR-008、constitution Principle VI）
-- [ ] T076 [P] 撰寫根目錄 `README.md`：啟動方式（對照 quickstart 指令）、Google 授權設定步驟、專案結構
-- [ ] T077 錄製 Demo 影片（issue #10）：依 SC-006 的 5 分鐘流程
-- [ ] T078 彙整繳交材料（issue #11）：AI 對話紀錄、repo 連結、Demo 影片；最後確認兩組實作的功能行為仍然一致，差異記錄於 issue #8
+- [ ] T071 契約覆蓋檢查 `backend/tests/contract/coverage.test.ts`：解析 `contracts/openapi.yaml`，列出每個「路徑 × 方法 × 宣告的狀態碼」，斷言 T015 工具的記錄顯示每一項都至少被一個契約測試以符合 schema 的方式驗證過；有任何缺漏即失敗，並列出缺漏項目（SSE 端點由 T023 另行驗證）
+- [ ] T072 端到端串接真實 Google Sheets：以 quickstart 手動情境 V1–V16 全跑一次，結果記錄於 PR 或 issue
+- [ ] T073 第一次使用者驗證（SC-007）：找一位**未參與開發**的人，不給任何說明，計時其從「建立活動」到「匯入題目並開啟搶答」，須在 3 分鐘內；結果（人數、耗時、卡住的地方）記錄於 `docs/usability-check.md`
+- [ ] T074 [P] （選做）Playwright E2E `frontend/tests/e2e/flow.spec.ts`：老師＋兩個學生視窗完成「匯入→開啟→搶答→結束→檢視→匯出」（SC-006），支援 Demo 影片
+- [ ] T075 Diagram First 全面比對：依 plan.md「元件對應表」逐項確認程式模組與 `diagrams/*.puml` 一致；不一致者於同一個 PR 更新 `.puml` 並以 `java -jar plantuml.jar "./diagrams/*.puml"` 重新產生 PNG（constitution Principle I、research D13）
+- [ ] T076 [P] 安全檢查：`git grep` 確認無金鑰或密碼進 repo、日誌不含密碼與 token、`.gitignore` 涵蓋 `.env`、`.secrets/`、`service-account*.json`（FR-008、constitution Principle VI）
+- [ ] T077 [P] 撰寫根目錄 `README.md`：啟動方式（對照 quickstart 指令）、Google 授權設定步驟、專案結構
+- [ ] T078 錄製 Demo 影片（issue #10）：依 SC-006 的 5 分鐘流程
+- [ ] T079 彙整繳交材料（issue #11）：AI 對話紀錄、repo 連結、Demo 影片；最後確認兩組實作的功能行為仍然一致，差異記錄於 issue #8
 
 ---
 
@@ -305,12 +306,12 @@ T051 backend/tests/integration/restart.test.ts
 | 日期 | 目標 |
 | --- | --- |
 | 11-21 ~ 11-22 | analyze 修正 PR merge；T001（與 OpenSpec 組對齊）；PR-1 骨架；使用者完成 GCP 設定（issue #9） |
-| 11-23 ~ 11-24 | PR-2 與 PR-3 平行；PR-4 同步機制接續；成員 1 同時開始 US1 解析器（T031–T035） |
+| 11-23 ~ 11-24 | PR-2 與 PR-3 平行；PR-4 同步機制接續；成員 1 同時開始 US1 解析器（T031、T032、T035） |
 | 11-25 ~ 11-27 | US1、US2、US3、US6 平行；US4、US5 接續（US5 的隔離涉及 NON-NEGOTIABLE，不得壓縮） |
-| 11-28 | 整合、真實 Google Sheets 驗證（T070、T071）、Polish |
+| 11-28 | 整合、真實 Google Sheets 驗證（T070、T072）、Polish |
 | 11-29 | 全流程驗證、Demo 影片、繳交材料 |
 
-選做的 Playwright（T073）只在 11-28 前其他任務全部完成時才做。
+選做的 Playwright（T074）只在 11-28 前其他任務全部完成時才做。
 
 ### 風險
 
