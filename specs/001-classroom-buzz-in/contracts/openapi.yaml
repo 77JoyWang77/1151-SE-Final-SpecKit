@@ -140,7 +140,7 @@ paths:
                 sheetUrl: { type: string, format: uri, maxLength: 2048 }
       responses:
         '200':
-          description: 匯入成功，回傳題號清單
+          description: 匯入成功，回傳題號清單。成功時 `version` +1，並以 SSE `questions` 事件通知所有已連線的老師與學生。
           content:
             application/json:
               schema:

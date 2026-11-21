@@ -33,7 +33,10 @@ Accept: text/event-stream
 
 每個活動維護一個遞增的整數 `version`（見 data-model `sessions.version`）。
 
-- **每一次狀態變更使 `version` 恰好 +1**（階段變更，或接受一筆提交），且與該狀態變更在**同一個資料庫交易內**完成。
+- **每一次狀態變更使 `version` 恰好 +1**，且與該狀態變更在**同一個資料庫交易內**完成。會影響 `GET /state` 內容的變更**共有三種**，缺一不可：
+  1. 階段變更（開啟、結束搶答）；
+  2. 題目匯入成功（會改變 `questions`）；
+  3. 接受一筆提交。
 - 由**同一次狀態變更**產生的所有事件，**共用同一個 `version`**。例如一筆被接受的提交，會對老師送出 `submission`、對該組學生送出 `ack`，兩者的 `version` 相同。
 - 所有 SSE 事件都帶 `version`，並以 SSE 的 `id:` 欄位送出。同一位客戶端對同一次狀態變更至多收到一個事件。
 - `GET /state` 回應包含「快照當下的 `version`」。快照在**單一資料庫交易**內讀取，因此其內容與 `version` 互相一致。
@@ -67,6 +70,16 @@ data: {"phase":"IN_PROGRESS","version":42}
 ```
 
 `phase` 為 `NOT_STARTED` / `IN_PROGRESS` / `ENDED`。
+
+### `questions`（老師、學生皆收到）
+
+題目匯入成功時推送，內含**完整的題號清單**。先加入活動、尚未取得題目的學生，因此不必等到重新整理就能看到題目。老師在開始搶答前重新匯入時，每次成功都會推送一次，客戶端以新清單**取代**舊清單。
+
+```text
+id: 9
+event: questions
+data: {"questions":[{"number":1},{"number":2},{"number":3}],"version":9}
+```
 
 ### `submission`（**僅老師**收到）
 

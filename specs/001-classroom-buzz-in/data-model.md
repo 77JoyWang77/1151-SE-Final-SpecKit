@@ -17,7 +17,7 @@
 | `group_count` | integer | 1–100（FR-017） |
 | `sheet_url` | text, nullable | 匯入成功後保存的 Guided Notes 連結 |
 | `created_at` | integer | 伺服器時間（毫秒） |
-| `version` | integer | 事件版本號，初始 0；每次階段變更或接受提交時，於**同一個資料庫交易內** +1，供即時同步排序（見 `contracts/sse-events.md`） |
+| `version` | integer | 事件版本號，初始 0；每次階段變更、題目匯入成功、接受提交時，於**同一個資料庫交易內** +1，供即時同步排序（見 `contracts/sse-events.md`） |
 
 ### Question（題目）
 
@@ -75,6 +75,8 @@ NOT_STARTED ──start()──▶ IN_PROGRESS ──end()──▶ ENDED
 | `export` | 階段為 `ENDED` | `409 INVALID_PHASE` |
 
 階段只能前進，不可倒退或重開（FR-009）。
+
+匯入成功與每次階段轉換都屬於狀態變更：都會使 `sessions.version` +1，並透過 SSE 通知所有連線（`questions`、`phase` 事件，見 `contracts/sse-events.md`）。
 
 ## 驗證規則
 
