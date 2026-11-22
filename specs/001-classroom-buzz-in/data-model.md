@@ -17,7 +17,7 @@
 | `group_count` | integer | 1–100（FR-017） |
 | `sheet_url` | text, nullable | 匯入成功後保存的 Guided Notes 連結 |
 | `created_at` | integer | 伺服器時間（毫秒） |
-| `version` | integer | 事件版本號，初始 0；每次階段變更、題目匯入成功、接受提交時，於**同一個資料庫交易內** +1，供即時同步排序（見 `contracts/sse-events.md`） |
+| `version` | integer | 事件版本號，初始 0；每次階段變更、題目匯入成功、接受提交（含修改）時，於**同一個資料庫交易內** +1，供即時同步排序（見 `contracts/sse-events.md`） |
 
 ### Question（題目）
 
@@ -49,18 +49,20 @@ Group（組別）不單獨建表：組別僅以 `1..group_count` 的編號表示
 
 | 欄位 | 型別 | 說明 / 規則 |
 | --- | --- | --- |
-| `seq` | integer, PK, AUTOINCREMENT | **搶答順位唯一依據**（D5），由資料庫產生 |
+| `seq` | integer, NOT NULL | **搶答順位唯一依據**（D5）：該筆提交被接受時，等於同一交易內 `sessions.version` 的新值，因此在同一活動內嚴格遞增且不重複；**每次被接受的送出（含修改）都會取得新的 `seq`**，即該組在此題的「有效序號」 |
 | `session_id` | FK → Session | |
 | `question_number` | integer | 需存在於該活動的 Question |
 | `group_number` | integer | 1..`group_count` |
 | `answers` | text (JSON 陣列) | 長度須等於該題的 `blank_count`，依填空順序排列；每個元素去除前後空白後 1–200 個字元（FR-018） |
-| `received_at` | integer | 伺服器收到時的毫秒時間，僅供顯示 |
+| `received_at` | integer | 伺服器最後一次接受此提交時的毫秒時間，僅供顯示，不參與排序 |
 
-約束：`UNIQUE(session_id, question_number, group_number)`，保證同組同題只接受第一筆（FR-015）。
+約束：`PRIMARY KEY(session_id, question_number, group_number)`，保證同組同題只存在一筆（只保留最新一筆，不保留修改歷史）；`UNIQUE(session_id, seq)`，保證序號不重複。
+
+寫入規則（FR-015）：在**單一資料庫交易**內，依序 (1) 檢查階段為 `IN_PROGRESS`、(2) 驗證題號與答案、(3) `sessions.version` +1、(4) 以 upsert 寫入該組該題：不存在則新增，已存在則整筆取代 `answers`，兩者都把 `seq` 設為新的 `version`、`received_at` 設為現在。任一步驟失敗整個交易回復，既有答案與 `seq` 不變。階段檢查與寫入在同一交易內，因此「結束搶答」與送出／修改不會交錯（交易序列化）。
 
 ### QuestionResult（搶答結果，衍生）
 
-不獨立儲存，由查詢推導：每個 `(session_id, question_number)` 中 `seq` 最小的 Submission 即為搶答成功者；沒有任何提交時為「無人作答」。
+不獨立儲存，由查詢推導：每個 `(session_id, question_number)` 中有效序號 `seq` 最小的 Submission 即為搶答成功者（先送者修改後 `seq` 變大，可能被後送者超過）；沒有任何提交時為「無人作答」。
 
 ## 狀態轉換
 
@@ -89,7 +91,7 @@ NOT_STARTED ──start()──▶ IN_PROGRESS ──end()──▶ ENDED
 | 每個填空答案去除前後空白後須為 1–200 字元（以 Unicode 字元計） | FR-018 |
 | 提交的答案數量須等於該題 `blank_count`（缺少或多出皆拒絕，整筆不接受） | FR-018 |
 | 僅 `IN_PROGRESS` 接受提交 | FR-014 |
-| 同組同題僅第一筆有效 | FR-015 |
+| 同組同題只保留最新一筆；`IN_PROGRESS` 可修改（整筆取代並換新 `seq`），`ENDED` 後拒絕；被拒絕的送出不改變既有答案與 `seq` | FR-015 |
 | 題號須存在於該活動 | FR-003 |
 
 ## 可見性規則（FR-021、FR-022）
@@ -98,7 +100,7 @@ NOT_STARTED ──start()──▶ IN_PROGRESS ──end()──▶ ENDED
 | --- | --- | --- | --- |
 | 活動階段、題號清單、組數 | 可見 | 可見 | 可見 |
 | 全部組別的提交（組別、順序、答案） | 可見 | **不可見** | 不可見（僅見結果） |
-| 自己組別的提交 | 可見 | 可見 | 可見 |
+| 自己組別的提交（答案、送出狀態） | 可見 | 可見（不含順位） | 可見（含自己組別各題順位） |
 | 每題搶答成功的組別與答案 | `ENDED` 後可見 | **不可見** | 可見 |
 | 老師密碼雜湊、token 雜湊 | 不可見 | 不可見 | 不可見 |
 

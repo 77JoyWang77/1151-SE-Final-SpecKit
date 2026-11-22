@@ -54,7 +54,7 @@
 
 ### 資料庫與身分（PR-2 `feat/foundation-core`：T008–T016）
 
-- [ ] T008 建立 `backend/src/store/db.ts`：開啟 SQLite 並以 migration 建立 `sessions`、`questions`、`auth_tokens`、`submissions`，欄位與約束須逐字符合 data-model.md：`sessions.code` unique、`phase` 為 `NOT_STARTED`/`IN_PROGRESS`/`ENDED`、`teacher_password_hash`（不存明文）、`group_count` 1–100、`sheet_url` nullable、`version` 初始 0；`questions` 主鍵 `(session_id, number)`，含 `blank_cells`（JSON 陣列，≥1 個錨點）與 `blank_count`；`submissions.answers` 為 JSON 陣列，長度須等於該題 `blank_count`；`auth_tokens.token_hash` 為 PK（SHA-256，不存原始 token）；`submissions.seq` 為 `INTEGER PRIMARY KEY AUTOINCREMENT`、`UNIQUE(session_id, question_number, group_number)`
+- [ ] T008 建立 `backend/src/store/db.ts`：開啟 SQLite 並以 migration 建立 `sessions`、`questions`、`auth_tokens`、`submissions`，欄位與約束須逐字符合 data-model.md：`sessions.code` unique、`phase` 為 `NOT_STARTED`/`IN_PROGRESS`/`ENDED`、`teacher_password_hash`（不存明文）、`group_count` 1–100、`sheet_url` nullable、`version` 初始 0；`questions` 主鍵 `(session_id, number)`，含 `blank_cells`（JSON 陣列，≥1 個錨點）與 `blank_count`；`submissions.answers` 為 JSON 陣列，長度須等於該題 `blank_count`；`auth_tokens.token_hash` 為 PK（SHA-256，不存原始 token）；`submissions` 主鍵為 `(session_id, question_number, group_number)`（同組同題只存在一筆，修改時以 upsert 取代），`seq` 為 `INTEGER NOT NULL` 且 `UNIQUE(session_id, seq)`（**不可**是全資料庫唯一的 `AUTOINCREMENT` 主鍵：`seq` 取自各活動自己的 `sessions.version`，兩場活動的 `seq` 可以相同）；須有測試驗證兩個不同活動可各有 `seq` 相同的提交，而同一活動內 `seq` 重複會被拒
 - [ ] T009 建立 `backend/src/store/repositories.ts`：以資料表為單位的讀寫函式；提供「在單一交易內執行並 `version` +1」的 `withVersionBump(sessionId, fn)`，供匯入成功、階段變更、接受提交三處共用；**函式只在交易成功 commit 後才回傳**，回傳值為已 commit 的 `version` 與事件資料，函式內部**絕不發布事件**（發布由呼叫它的 route 在收到回傳值之後進行，交易 rollback 時不會有任何事件）
 - [ ] T010 [P] 單元測試 `backend/tests/unit/access.test.ts`：密碼 6–64 字元且不得僅由空白組成（FR-025）；雜湊不等於明文；錯誤密碼驗證失敗；token 只存 SHA-256；先寫並確認失敗
 - [ ] T011 實作 `backend/src/domain/access.ts`：scrypt 加隨機 salt 雜湊與 `timingSafeEqual` 驗證、256 位元隨機 token 與其 SHA-256、角色檢查函式（FR-010、research D6）
@@ -141,22 +141,22 @@
 
 ## Phase 5: US3 — 學生以組別搶答並送出答案（P1），子功能 C
 
-**Goal**: 以伺服器端序號判定順位；同組同題只收第一筆。
+**Goal**: 以伺服器端序號判定順位；搶答中同組同題可修改（整筆取代並換新序號），結束後鎖定。
 
-**Independent Test**: 兩組對同一題送出，順位正確；同組重送被拒；quickstart V7。
+**Independent Test**: 兩組對同一題送出，順位正確；先送者修改後序號變大、可能被超越；結束後修改被拒；quickstart V7、V18。
 
 ### Tests（先寫、確認失敗）
 
-- [ ] T048 [P] [US3] 單元測試 `backend/tests/unit/submission-policy.test.ts`：僅 `IN_PROGRESS` 接受（FR-014）；每個填空答案去除前後空白後須為「1–200 個字元（以 Unicode 字元計）」，空白與超長皆拒；答案數量須等於該題 `blankCount`，少送或多送皆拒且整筆不接受（FR-018）；題號須存在於該活動；同組同題第二筆回 `DUPLICATE`（FR-015）；每題勝者為 `seq` 最小者（FR-016）
-- [ ] T049 [P] [US3] 整合測試 `backend/tests/integration/submissions.test.ts`：被接受的提交使 `version` +1，老師收到 `submission`、該組學生收到 `ack`，兩者 `id` 與 `version` 相同；同組多位成員任一人送出皆代表整組；結束後送出被拒；**結束與送出交錯**：並行執行 `end` 與多筆提交，斷言 `end` 生效之後沒有任何提交被接受（spec 邊界案例）；回應須符合 `contracts/openapi.yaml` 的 schema（使用 T015 的工具）
-- [ ] T050 [P] [US3] 競爭測試 `backend/tests/load/race.test.ts`：100 組同時對同一題送出，勝者必為資料庫 `seq` 最小者，且與請求的客戶端時間無關（SC-003）
-- [ ] T051 [P] [US3] 重啟恢復測試 `backend/tests/integration/restart.test.ts`：寫入提交後關閉並重開資料庫，提交、`seq` 順位、階段與 `version` 完全一致（FR-024、SC-010、V12）
+- [ ] T048 [P] [US3] 單元測試 `backend/tests/unit/submission-policy.test.ts`：僅 `IN_PROGRESS` 接受（FR-014）；每個填空答案去除前後空白後須為「1–200 個字元（以 Unicode 字元計）」，空白與超長皆拒；答案數量須等於該題 `blankCount`，少送或多送皆拒且整筆不接受（FR-018）；題號須存在於該活動；同組同題重送在 `IN_PROGRESS` 被接受並整筆取代、換新 `seq`（FR-015）；不合法的重送（少送、空白、超長）整筆拒絕且原答案與原 `seq` 不變；`ENDED` 後送出或修改被拒；相同內容重送仍換新 `seq`；每題勝者為有效序號（最後一次被接受的 `seq`）最小者，先送者修改後可被後送者超越（FR-016）
+- [ ] T049 [P] [US3] 整合測試 `backend/tests/integration/submissions.test.ts`：被接受的提交使 `version` +1，老師收到 `submission`、該組學生收到 `ack`，兩者 `id` 與 `version` 相同；同組多位成員任一人送出皆代表整組；結束後送出或修改被拒；首次送出回 `201`（`revised:false`）、修改回 `200`（`revised:true`），修改的 `submission` 事件帶 `revised:true` 且 `ack` 含最新答案；**結束與送出／修改交錯**：並行執行 `end` 與多筆提交與修改，斷言 `end` 生效之後沒有任何提交或修改被接受（spec 邊界案例）；同組多位成員同時對同一題重送：只留一筆，`seq` 不重複，最後被接受者為最終答案；重連後快照的答案與 `seq` 不變、不被當成新送出；回應須符合 `contracts/openapi.yaml` 的 schema（使用 T015 的工具）
+- [ ] T050 [P] [US3] 競爭測試 `backend/tests/load/race.test.ts`：100 組同時對同一題送出，勝者必為有效序號最小者，且與請求的客戶端時間無關（SC-003）；另加情境：部分組別在途中修改答案後，勝者仍為最終有效序號最小者
+- [ ] T051 [P] [US3] 重啟恢復測試 `backend/tests/integration/restart.test.ts`：寫入並修改提交後關閉並重開資料庫，最新答案、有效 `seq` 順位、階段與 `version` 完全一致（FR-024、SC-010、V12）
 
 ### Implementation
 
-- [ ] T052 [US3] 實作 `backend/src/domain/submission-policy.ts`：驗證規則與錯誤碼（`INVALID_PHASE`、`EMPTY_ANSWER`、`ANSWER_TOO_LONG`、`UNKNOWN_QUESTION`、`DUPLICATE`）
-- [ ] T053 [US3] 實作 `POST /api/sessions/{code}/submissions`（`backend/src/api/student.routes.ts`）：`requireStudent`；以 `withVersionBump` 在同一交易內檢查階段須為 `IN_PROGRESS` 並寫入 `submissions`（依賴唯一約束處理重複），**commit 後**才推送 `submission`（老師）與 `ack`（該組）；記錄伺服器端 `received_at`
-- [ ] T054 [P] [US3] 學生端 `frontend/src/pages/StudentBoard.tsx` 加入搶答表單：選題、依該題 `blankCount` 顯示對應數量的輸入欄（題組多格、單題一格，每格上限 200 字提示）、全部填完才可一次送出、送出、已送出題目鎖定並顯示「已收到」、各種錯誤提示
+- [ ] T052 [US3] 實作 `backend/src/domain/submission-policy.ts`：驗證規則與錯誤碼（`INVALID_PHASE`、`EMPTY_ANSWER`、`ANSWER_TOO_LONG`、`UNKNOWN_QUESTION`；不再有 `DUPLICATE`，同組同題重送視為修改）
+- [ ] T053 [US3] 實作 `POST /api/sessions/{code}/submissions`（`backend/src/api/student.routes.ts`）：`requireStudent`；以 `withVersionBump` 在同一交易內檢查階段須為 `IN_PROGRESS`、驗證答案，並以 upsert 寫入 `submissions`（不存在則新增，已存在則整筆取代 `answers`），`seq` 設為該交易內 `sessions.version` 的新值（data-model）；**commit 後**才推送 `submission`（老師，帶 `revised`）與 `ack`（該組，含最新答案）；首次回 `201`、修改回 `200`；記錄伺服器端 `received_at`；任何拒絕都不得改變既有答案與 `seq`
+- [ ] T054 [P] [US3] 學生端 `frontend/src/pages/StudentBoard.tsx` 加入搶答表單：選題、依該題 `blankCount` 顯示對應數量的輸入欄（題組多格、單題一格，每格上限 200 字提示）、全部填完才可一次送出、送出，已送出的題目顯示「已收到」並**仍可編輯後重新送出**（搶答中），收到 `ack` 時同組其他成員的畫面同步顯示最新答案；`ENDED` 後表單鎖定；各種錯誤提示
 
 **Checkpoint**: US1–US3 為 P1 主流程，可演示「匯入→開啟→搶答→結束」。
 
@@ -191,13 +191,13 @@
 ### Tests（先寫、確認失敗）
 
 - [ ] T059 [P] [US5] 資料隔離測試 `backend/tests/integration/isolation.test.ts`：進行中以學生 token 呼叫**每一個**端點（`state`、`my-submissions`、`submissions`、`results`、SSE 事件流），斷言回應與事件中不含他組的組別、順序或答案；`GET /submissions` 被拒、進行中的 `GET /results` 回 `403 RESULTS_NOT_AVAILABLE`；SSE 完全收不到 `submission`（SC-004）
-- [ ] T060 [P] [US5] 整合測試 `backend/tests/integration/student-results.test.ts`：`ENDED` 後學生可取得每題勝者組別與答案，以及自己組別各題提交；`ENDED` 前 `GET /results` 對學生回 `403 RESULTS_NOT_AVAILABLE`；`GET /results`、`GET /my-submissions` 的成功與錯誤回應須符合 openapi.yaml schema（使用 T015 的工具）
+- [ ] T060 [P] [US5] 整合測試 `backend/tests/integration/student-results.test.ts`：`ENDED` 後學生可取得每題勝者組別與答案，以及自己組別各題提交；`ENDED` 前 `GET /results` 對學生回 `403 RESULTS_NOT_AVAILABLE`；`ENDED` 後學生的 `myResults` 含自己組別各題的答案與順位（`rank`），結束前不含任何順位；`GET /results`、`GET /my-submissions` 的成功與錯誤回應須符合 openapi.yaml schema（使用 T015 的工具）
 
 ### Implementation
 
 - [ ] T061 [US5] 擴充 `backend/src/domain/visibility-policy.ts` 的學生部分，並讓 `GET /state` 與 SSE 事件過濾都通過同一個模組，符合 data-model「可見性規則」表；所有過濾在伺服器端完成
 - [ ] T062 [US5] 實作 `GET /my-submissions`（`backend/src/api/student.routes.ts`）；`GET /results` 已由 T057 的共用路由提供，此處不得重複註冊，只需確認學生角色的回應經過 `visibility-policy.ts`
-- [ ] T063 [P] [US5] 學生端結果畫面 `frontend/src/pages/StudentBoard.tsx`：進行中只顯示自己組別的狀態；`ENDED` 顯示每題勝者與自己組別提交；沒有任何結果、或某題無人作答時顯示空狀態
+- [ ] T063 [P] [US5] 學生端結果畫面 `frontend/src/pages/StudentBoard.tsx`：進行中只顯示自己組別的狀態；`ENDED` 顯示每題勝者與自己組別各題的答案與順位；沒有任何結果、或某題無人作答時顯示空狀態
 
 **Checkpoint**: 學生端與隔離完成。
 

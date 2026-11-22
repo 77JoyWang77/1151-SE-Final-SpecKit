@@ -36,7 +36,7 @@ Accept: text/event-stream
 - **每一次狀態變更使 `version` 恰好 +1**，且與該狀態變更在**同一個資料庫交易內**完成。會影響 `GET /state` 內容的變更**共有三種**，缺一不可：
   1. 階段變更（開啟、結束搶答）；
   2. 題目匯入成功（會改變 `questions`）；
-  3. 接受一筆提交。
+  3. 接受一筆提交（**含同組同題的修改**；每次修改也使 `version` 恰好 +1，並與換新 `seq` 在同一個交易內完成）。
 - 由**同一次狀態變更**產生的所有事件，**共用同一個 `version`**。例如一筆被接受的提交，會對老師送出 `submission`、對該組學生送出 `ack`，兩者的 `version` 相同。
 - 所有 SSE 事件都帶 `version`，並以 SSE 的 `id:` 欄位送出。同一位客戶端對同一次狀態變更至多收到一個事件。
 - `GET /state` 回應包含「快照當下的 `version`」。快照在**單一資料庫交易**內讀取，因此其內容與 `version` 互相一致。
@@ -83,26 +83,27 @@ data: {"questions":[{"number":1,"blankCount":1},{"number":2,"blankCount":3},{"nu
 
 ### `submission`（**僅老師**收到）
 
-有新的提交被接受時推送，供老師端即時更新（FR-019）。**學生連線絕不會收到此事件**。
+有新的提交被接受時推送（**含修改**），供老師端即時更新（FR-019）。`revised` 為 `true` 表示這是同組同題的修改：老師端須依 `question` + `groupNumber` **取代**舊資料（不是新增一列），並依新的 `seq` 重新排序。`seq` 為該組此題的新有效序號。**學生連線絕不會收到此事件**。
 
 ```text
 id: 57
 event: submission
-data: {"question":3,"groupNumber":12,"answers":["CPU"],"seq":57,"receivedAt":1763712000123,"version":57}
+data: {"question":3,"groupNumber":12,"answers":["CPU"],"seq":57,"revised":false,"receivedAt":1763712000123,"version":57}
 ```
 
 ### `ack`（僅該提交者所屬組別的學生連線收到）
 
-只回報**自己組別**的提交結果，不含順位，不含他組資訊。與上方 `submission` 由**同一筆提交**產生，因此 `id` 與 `version` 相同。
+只回報**自己組別**的提交結果（首次送出或修改皆會送出），含該組最新答案，讓同組其他成員的畫面同步；不含順位，不含他組資訊。與上方 `submission` 由**同一筆提交**產生，因此 `id` 與 `version` 相同。
 
 ```text
 id: 57
 event: ack
-data: {"question":3,"version":57}
+data: {"question":3,"answers":["CPU"],"revised":false,"version":57}
 ```
 
 ## 不推送的內容
 
-- 學生連線不會收到任何其他組別的提交、順位或答案。
+- 學生連線不會收到任何其他組別的提交、順位或答案；`ack` 與重連後的快照只含自己組別的資料。
+- 重連不會把已接受的提交當成新送出重播：客戶端只依 `version` 套用，且不會自動重送任何答案；修改一律由學生明確操作觸發。
 - 任何連線都不會收到密碼雜湊、token、票券或其雜湊。
 - 搶答結果（`results`）不經 SSE 推送；`ENDED` 後客戶端透過 `GET /results` 取得，避免階段尚未確定時資料不一致。

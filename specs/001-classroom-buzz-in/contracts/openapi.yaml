@@ -185,7 +185,7 @@ paths:
 
   /api/sessions/{code}/submissions:
     post:
-      summary: 學生以組別送出答案（FR-013～FR-018）
+      summary: 學生以組別送出或修改答案（FR-013～FR-018）。`IN_PROGRESS` 時同組同題可重送，整筆取代舊答案並配發新序號；`ENDED` 後拒絕。
       security: [{ bearer: [] }]
       parameters: [{ $ref: '#/components/parameters/Code' }]
       requestBody:
@@ -204,15 +204,20 @@ paths:
                   description: 該題全部填空的答案，依填空順序；數量須等於該題 `blankCount`，否則 `422`
       responses:
         '201':
-          description: 已收到（不回傳順位，避免洩漏他組資訊）
+          description: 已收到（該組對該題的首次送出；不回傳順位，避免洩漏他組資訊）
           content:
             application/json:
-              schema: { type: object, required: [accepted], properties: { accepted: { type: boolean, const: true } } }
+              schema: { type: object, required: [accepted, revised], properties: { accepted: { type: boolean, const: true }, revised: { type: boolean, const: false } } }
+        '200':
+          description: 已收到（修改：同組同題的新整筆答案取代舊答案並配發新序號；不回傳順位）
+          content:
+            application/json:
+              schema: { type: object, required: [accepted, revised], properties: { accepted: { type: boolean, const: true }, revised: { type: boolean, const: true } } }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '409':
-          description: '`NOT_IN_PROGRESS`（非進行中）或 `DUPLICATE`（同組同題已送出）'
+          description: '`NOT_IN_PROGRESS`（階段非進行中，含已結束後的修改）。被拒絕的送出不改變既有答案與序號'
           content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } }
         '422': { $ref: '#/components/responses/ValidationError' }
     get:
@@ -274,6 +279,16 @@ paths:
                   results:
                     type: array
                     items: { $ref: '#/components/schemas/QuestionResult' }
+                  myResults:
+                    type: array
+                    description: 僅學生 token 會出現；自己組別各題的答案與順位（FR-022）。順位為該題所有有答案組別依有效序號由小到大排序後的名次（1 起算）；自己組別未作答的題目不列出
+                    items:
+                      type: object
+                      required: [question, answers, rank]
+                      properties:
+                        question: { type: integer }
+                        answers: { type: array, items: { type: string } }
+                        rank: { type: integer, minimum: 1 }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403':
           description: '階段尚未 ENDED（`RESULTS_NOT_AVAILABLE`）'
@@ -362,8 +377,8 @@ components:
         question: { type: integer }
         groupNumber: { type: integer }
         answers: { type: array, items: { type: string } }
-        seq: { type: integer, description: 搶答順位依據，越小越快 }
-        receivedAt: { type: integer, description: 伺服器收到時間（毫秒） }
+        seq: { type: integer, description: 有效序號（該組此題最後一次被接受之送出的伺服器序號），越小越快；修改後會變大 }
+        receivedAt: { type: integer, description: 伺服器最後一次接受的時間（毫秒），僅供顯示 }
     QuestionResult:
       type: object
       required: [question, winner]
