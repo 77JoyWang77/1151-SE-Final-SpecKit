@@ -10,7 +10,7 @@
 - 架構與互動藍圖位於 `diagrams/*.puml`；同名 PNG 是由 PlantUML 產生的圖像產物。
 - 規劃中的技術棧為 TypeScript、Fastify、React、SQLite、SSE 與 Google Sheets API。
 - 系統只需在單一本機執行，使用多個瀏覽器視窗模擬老師與學生。
-- 題組、CSV 匯出、答案評分、完整帳號系統與對外部署目前不在範圍內。
+- CSV 匯出、答案評分、完整帳號系統與對外部署目前不在範圍內（題組版面已納入範圍，見 spec FR-018）。
 
 ## Working Rules
 
@@ -51,13 +51,13 @@
 - Export must write only to the dynamically identified answer cells in the original sheet and leave unrelated content unchanged.
 - Answers beginning with `=`, `+`, `-`, or `@` must be written as plain text and must never execute as spreadsheet formulas.
 - Flag logic that cannot safely handle permission failures, changed layouts, partial failures, retries, or repeated exports. Repeating a successful export must be idempotent.
-- A question-group layout is out of scope: import must reject it with an explicit "unsupported" message, must not create or change a session, and must perform zero writes to that Guided Notes. Flag code that silently mis-parses it as a single-question layout.
-- The safe path is to keep parsing independent from Google API access and test it against the single-question template, the unsupported question-group template, and at least one differently structured single-question fixture.
+- A question-group layout (one question number with several blanks) is in scope: it must be parsed as one question with N blanks, submitted as one whole answer set per question number (short or extra blanks, or any blank empty after trimming, rejects the whole submission), ranked once per question number, and exported with the i-th answer written to the i-th blank. Flag code that mis-parses it as a single-question layout, ranks sub-questions separately, or writes to the wrong blank.
+- The safe path is to keep parsing independent from Google API access and test it against the single-question template, the question-group template, and at least one differently structured single-question fixture.
 
 ### Buzz-in fairness and concurrency
 
 - Submission order must be determined only by a server-side sequence or server receive time. Never trust a client-provided timestamp for ranking.
-- Acceptance of the first submission from a group for a question must be atomic. Later submissions from the same group for that question must be rejected without changing the first result.
+- While the phase is `in_progress`, a group may resubmit the same question: the new whole answer set replaces the old one and receives a new server-assigned sequence (the group's effective sequence is its last accepted one; only the latest submission is kept). The phase check, version bump and upsert must be one atomic transaction. A rejected submission (invalid, or after `ended`) must not change the existing answer or sequence. A question's winner is the group with the smallest effective sequence. Flag code that rejects legitimate revisions, keeps the old sequence on revision, or lets a submission or revision succeed after the session ended.
 - Flag race conditions between submissions and the transition from `in_progress` to `ended`, including check-then-write logic that is not protected by a transaction or equivalent serialization.
 - Phase transitions may only move from `not_started` to `in_progress` to `ended`; an ended session must not reopen.
 - Refreshing, reconnecting, or restarting the server must not lose accepted submissions, change their order, duplicate them, or restore the wrong phase.

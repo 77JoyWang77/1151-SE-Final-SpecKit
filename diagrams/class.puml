@@ -66,7 +66,7 @@ class QuestionResult {
 
 class SubmissionPolicy <<service>> {
   accept(group, question, answers) : Submission
-  ' 僅 IN_PROGRESS；同組同題僅第一筆；答案數須等於填空數；拒絕空白/過長
+  ' 僅 IN_PROGRESS；同組同題可修改（整筆取代並換新序號）；答案數須等於填空數；拒絕空白/過長
 }
 
 class VisibilityPolicy <<service>> {
@@ -85,7 +85,7 @@ Question "1" --> "0..*" Submission
 Question "1" --> "1" QuestionResult
 QuestionResult "1" --> "0..1" Submission
 note right of BlankLocation : 由解析器動態得到，不寫死儲存格；單題 1 格，題組多格
-note right of Submission : receivedSeq / receivedAt 皆由伺服器端產生，同組同題只接受第一筆
+note right of Submission : receivedSeq / receivedAt 皆由伺服器端產生；同組同題只保留最新一筆，每次修改換新序號（有效序號）
 note right of QuestionResult : 無人作答時沒有 winningSubmission
 Session ..> Phase
 Participant ..> Role
