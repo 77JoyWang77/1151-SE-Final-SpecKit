@@ -38,4 +38,20 @@ else 已結束
     Writer --> TUI : 匯出完成
   end
 end
+
+== 下載 CSV（FR-026） ==
+T -> TUI : 下載 CSV
+TUI -> Access : CSV 請求（驗證老師密碼）
+Access -> Phase : 目前階段？
+alt 非「已結束」
+  Phase --> TUI : 拒絕（需先結束搶答）
+else 已結束
+  Access -> Store : 讀取各題有答案的組別（唯讀）
+  note right of Store
+    順位 = 該題依有效序號的名次
+    危險開頭的答案前加單引號
+    不變更任何資料
+  end note
+  Store --> TUI : CSV（UTF-8）
+end
 @enduml
