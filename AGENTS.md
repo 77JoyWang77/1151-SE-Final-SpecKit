@@ -48,7 +48,7 @@
 
 - CSV download must be teacher-only, allowed only when the phase is `ended`, and read-only (no `version` bump, no data change).
 - Columns are question number, group, blank index, answer, rank; one row per blank per group with an answer; questions nobody answered are omitted. Rank is the position by effective sequence among groups that answered.
-- Answers beginning with `=`, `+`, `-`, `@`, tab or carriage return must be prefixed with `'`; commas, quotes and newlines must be escaped per RFC 4180. Flag code that writes unescaped answers or exposes other data to students.
+- Answers beginning with `=`, `+`, `-`, `@`, tab, carriage return (CR) or line feed (LF) must be prefixed with `'`; commas, quotes and newlines must be escaped per RFC 4180. Flag code that writes unescaped answers or exposes other data to students.
 
 ### Dynamic Guided Notes import and export
 
