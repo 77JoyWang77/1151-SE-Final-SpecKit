@@ -10,7 +10,7 @@
 - 架構與互動藍圖位於 `diagrams/*.puml`；同名 PNG 是由 PlantUML 產生的圖像產物。
 - 規劃中的技術棧為 TypeScript、Fastify、React、SQLite、SSE 與 Google Sheets API。
 - 系統只需在單一本機執行，使用多個瀏覽器視窗模擬老師與學生。
-- CSV 匯出、答案評分、完整帳號系統與對外部署目前不在範圍內（題組版面已納入範圍，見 spec FR-018）。
+- 答案評分、完整帳號系統與對外部署目前不在範圍內（題組版面見 spec FR-018，CSV 匯出見 FR-026、FR-027，兩者皆已納入範圍）。
 
 ## Working Rules
 
@@ -43,6 +43,12 @@
 - Flag code whose components, responsibilities, state transitions, or interaction order conflict with `diagrams/*.puml` unless the same PR intentionally updates the diagrams and related documents.
 - Flag scope changes that add an out-of-scope feature or make the SpecKit and OpenSpec implementations functionally inconsistent without a recorded decision.
 - The safe path is to update every affected specification artifact and diagram in the same PR before merging the implementation.
+
+### CSV export
+
+- CSV download must be teacher-only, allowed only when the phase is `ended`, and read-only (no `version` bump, no data change).
+- Columns are question number, group, blank index, answer, rank; one row per blank per group with an answer; questions nobody answered are omitted. Rank is the position by effective sequence among groups that answered.
+- Answers beginning with `=`, `+`, `-`, `@`, tab, carriage return (CR) or line feed (LF) must be prefixed with `'`; commas, quotes and newlines must be escaped per RFC 4180. Flag code that writes unescaped answers or exposes other data to students.
 
 ### Dynamic Guided Notes import and export
 
