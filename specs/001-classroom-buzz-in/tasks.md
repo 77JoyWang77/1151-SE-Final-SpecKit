@@ -38,7 +38,7 @@
 
 **Purpose**: 建立 `backend/` 與 `frontend/` 兩個套件與工具鏈（PR-1，分支 `feat/scaffold`，含 T002–T007）
 
-- [ ] T001 與 OpenSpec 組對齊功能決策（issue #8，**須在 PR-2 開始前完成**）：在 issue #8 列出本組已採用的決策——題組版面支援（一個題號多個填空、整題一次送出、以題號為單位判定順位）、所有題目同時開放、建立活動時設定老師密碼、本機持久化與重啟恢復、直接串接線上 Google Sheets、最多 100 組、答案上限 200 字——取得 OpenSpec 組回覆，並把結論記錄於 issue #8 與 spec 的 Clarifications；對方有不同決定時，先在 PR 討論再修改 spec（constitution Additional Constraints）
+- [X] T001 與 OpenSpec 組對齊功能決策（issue #8，**須在 PR-2 開始前完成**）：在 issue #8 列出本組已採用的決策——題組版面支援（一個題號多個填空、整題一次送出、以題號為單位判定順位）、所有題目同時開放、建立活動時設定老師密碼、本機持久化與重啟恢復、直接串接線上 Google Sheets、最多 100 組、答案上限 200 字——取得 OpenSpec 組回覆，並把結論記錄於 issue #8 與 spec 的 Clarifications；對方有不同決定時，先在 PR 討論再修改 spec（constitution Additional Constraints）（**已完成**：結論記錄於 issue #8 與 spec Clarifications〔2026-11-23〕，對應 PR #21、#22；尚待 OpenSpec 組確認的補充決定：不保留修改歷史、重送相同內容仍換新序號、老師端只顯示最新狀態）
 - [X] T002 建立 `backend/package.json`、`backend/tsconfig.json`，安裝 fastify、@fastify/static、zod、googleapis、better-sqlite3、dotenv 與開發用 typescript、tsx、vitest、@types/node（Node 24；`better-sqlite3` 在 Windows 安裝失敗時改用 `node:sqlite`，記錄於 research D4）
 - [X] T003 [P] 建立 `frontend/package.json`、`frontend/tsconfig.json`、`frontend/vite.config.ts`、`frontend/index.html`：React＋Vite＋TypeScript，開發伺服器 5173，`/api` 代理到 `http://localhost:3000`
 - [X] T004 [P] 建立 `backend/src/config.ts` 與根目錄 `.env.example`：讀取 `PORT`（預設 3000）、`DB_PATH`、`GOOGLE_APPLICATION_CREDENTIALS`；**以模組位置（`import.meta.url`）解析 repo 根目錄的 `.env`，不依賴目前工作目錄**（`npm --prefix backend` 的 cwd 是 `backend/`，dotenv 預設路徑會找錯）；`DB_PATH` 與 `GOOGLE_APPLICATION_CREDENTIALS` 的相對路徑也以 repo 根目錄為基準；`.env.example` 只放變數名稱與範例，不含任何真實憑證
