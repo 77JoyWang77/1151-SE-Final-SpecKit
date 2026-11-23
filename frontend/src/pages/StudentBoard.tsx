@@ -2,6 +2,7 @@ import type { ApiClient } from '../api/client';
 import { useLiveState } from '../api/live-state';
 import { useRestoredSession } from '../api/session-store';
 import type { Identity, SessionState } from '../api/types';
+import { BuzzInForm } from '../components/BuzzInForm';
 import { QuestionList } from '../components/QuestionList';
 import { PHASE_LABEL, SessionPending } from '../components/SessionStatus';
 
@@ -32,7 +33,19 @@ function LiveBoard({
   initial: SessionState;
 }) {
   // 階段與題號清單由同步事件即時更新，不需重新整理（V5、V16）。
-  const { state } = useLiveState(api, identity, initial);
+  const { state, adopt } = useLiveState(api, identity, initial);
+
+  // 送出成功後立即顯示已收到：以目前版本補上自己組別的答案。
+  // 版本不新於目前狀態才會被採用，之後的 ack 或快照（版本更大）會照常取代它。
+  function handleAccepted(question: number, answers: string[]) {
+    adopt({
+      ...state,
+      mySubmissions: [
+        ...(state.mySubmissions ?? []).filter((s) => s.question !== question),
+        { question, answers },
+      ].sort((a, b) => a.question - b.question),
+    });
+  }
 
   return (
     <>
@@ -47,6 +60,14 @@ function LiveBoard({
       {state.phase === 'NOT_STARTED' && <p>等待老師開始搶答。</p>}
       {state.phase === 'ENDED' && <p>搶答已結束，僅提供結果檢視。</p>}
       <QuestionList questions={state.questions} />
+      <BuzzInForm
+        api={api}
+        identity={identity}
+        phase={state.phase}
+        questions={state.questions}
+        mySubmissions={state.mySubmissions ?? []}
+        onAccepted={handleAccepted}
+      />
     </>
   );
 }

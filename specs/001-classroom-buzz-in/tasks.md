@@ -156,7 +156,7 @@
 
 - [X] T052 [US3] 實作 `backend/src/domain/submission-policy.ts`：驗證規則與錯誤碼（`INVALID_PHASE`、`EMPTY_ANSWER`、`ANSWER_TOO_LONG`、`UNKNOWN_QUESTION`；不再有 `DUPLICATE`，同組同題重送視為修改）
 - [X] T053 [US3] 實作 `POST /api/sessions/{code}/submissions`（`backend/src/api/student.routes.ts`）：`requireStudent`；以 `withVersionBump` 在同一交易內檢查階段須為 `IN_PROGRESS`、驗證答案，並以 upsert 寫入 `submissions`（不存在則新增，已存在則整筆取代 `answers`），`seq` 設為該交易內 `sessions.version` 的新值（data-model）；**commit 後**才推送 `submission`（老師，帶 `revised`）與 `ack`（該組，含最新答案）；首次回 `201`、修改回 `200`；記錄伺服器端 `received_at`；任何拒絕都不得改變既有答案與 `seq`
-- [ ] T054 [P] [US3] 學生端 `frontend/src/pages/StudentBoard.tsx` 加入搶答表單：選題、依該題 `blankCount` 顯示對應數量的輸入欄（題組多格、單題一格，每格上限 200 字提示）、全部填完才可一次送出、送出，已送出的題目顯示「已收到」並**仍可編輯後重新送出**（搶答中），收到 `ack` 時同組其他成員的畫面同步顯示最新答案；`ENDED` 後表單鎖定；各種錯誤提示
+- [X] T054 [P] [US3] 學生端 `frontend/src/pages/StudentBoard.tsx` 加入搶答表單：選題、依該題 `blankCount` 顯示對應數量的輸入欄（題組多格、單題一格，每格上限 200 字提示）、全部填完才可一次送出、送出，已送出的題目顯示「已收到」並**仍可編輯後重新送出**（搶答中），收到 `ack` 時同組其他成員的畫面同步顯示最新答案；`ENDED` 後表單鎖定；各種錯誤提示
 
 **Checkpoint**: US1–US3 為 P1 主流程，可演示「匯入→開啟→搶答→結束」。
 

@@ -1,0 +1,402 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { StudentBoard } from '../src/pages/StudentBoard';
+import { ApiError, type ApiClient } from '../src/api/client';
+import { saveIdentity } from '../src/api/session-store';
+import type { Identity, SessionState } from '../src/api/types';
+import { FakeEventSource } from './helpers/fake-event-source';
+
+// T054：學生端搶答表單（US3、FR-013～FR-018、FR-024、FR-029；quickstart V7）。
+// 單題一格、題組多格；全部填完才可一次送出；已送出可編輯後重送；同組其他成員的 ack 即時同步；
+// 結束後鎖定；各種錯誤提示。畫面不得出現 seq、順位或他組資訊。
+
+const identity: Identity = { code: 'ABC123', role: 'STUDENT', token: 'stu', groupNumber: 2 };
+
+function state(overrides: Partial<SessionState> = {}): SessionState {
+  return {
+    code: 'ABC123',
+    version: 10,
+    phase: 'IN_PROGRESS',
+    groupCount: 4,
+    questions: [
+      { number: 1, blankCount: 1 },
+      { number: 2, blankCount: 3 },
+    ],
+    mySubmissions: [],
+    ...overrides,
+  };
+}
+
+function fakeApi(initial: SessionState, overrides: Partial<ApiClient> = {}): ApiClient {
+  return {
+    getState: vi.fn(async () => initial),
+    getEventsTicket: vi.fn(async () => ({ ticket: 't', expiresInSeconds: 60 })),
+    submit: vi.fn(async () => ({ accepted: true as const, revised: false })),
+    ...overrides,
+  } as unknown as ApiClient;
+}
+
+async function renderBoard(initial: SessionState = state(), overrides: Partial<ApiClient> = {}) {
+  const api = fakeApi(initial, overrides);
+  render(<StudentBoard api={api} />);
+  await screen.findByTestId('phase');
+  await waitFor(() => expect(FakeEventSource.instances.length).toBeGreaterThan(0));
+  await act(async () => FakeEventSource.current().open());
+  return api;
+}
+
+const inputs = () => screen.queryAllByLabelText(/^第 \d+ 格$/) as HTMLInputElement[];
+const values = () => inputs().map((i) => i.value);
+const fill = (...answers: string[]) =>
+  answers.forEach((a, i) => fireEvent.change(inputs()[i]!, { target: { value: a } }));
+const select = (n: number) =>
+  fireEvent.change(screen.getByLabelText('選擇題號'), { target: { value: String(n) } });
+const submitButton = () =>
+  (screen.queryByRole('button', { name: /^(送出|重新送出)$/ }) ?? null) as HTMLButtonElement | null;
+const emit = (type: string, data: unknown) =>
+  act(async () => FakeEventSource.current().emit(type, data));
+
+beforeEach(() => {
+  FakeEventSource.install();
+  window.sessionStorage.clear();
+  saveIdentity(identity);
+  window.history.replaceState(null, '', '/student');
+});
+
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+  window.sessionStorage.clear();
+});
+
+describe('表單顯示', () => {
+  it('尚未開始：沒有搶答表單', async () => {
+    await renderBoard(state({ phase: 'NOT_STARTED' }));
+    expect(screen.queryByLabelText('選擇題號')).toBeNull();
+    expect(inputs()).toHaveLength(0);
+  });
+
+  it('進行中：預設第一題，單題只有一格', async () => {
+    await renderBoard();
+    expect(inputs()).toHaveLength(1);
+    expect(submitButton()?.textContent).toBe('送出');
+  });
+
+  it('切換到題組：依該題 blankCount 顯示 3 格', async () => {
+    await renderBoard();
+    select(2);
+    expect(inputs()).toHaveLength(3);
+  });
+
+  it('各題的草稿分開保存，切換回來不遺失', async () => {
+    await renderBoard();
+    fill('第一題草稿');
+    select(2);
+    fill('a', 'b', 'c');
+    select(1);
+    expect(values()).toEqual(['第一題草稿']);
+    select(2);
+    expect(values()).toEqual(['a', 'b', 'c']);
+  });
+});
+
+describe('送出前驗證（FR-018）', () => {
+  it('全部填完才可送出；任何一格空白或只有空白字元都不行', async () => {
+    await renderBoard();
+    select(2);
+    expect(submitButton()!.disabled).toBe(true);
+    fill('a', 'b');
+    expect(submitButton()!.disabled).toBe(true);
+    fill('a', 'b', '   ');
+    expect(submitButton()!.disabled).toBe(true);
+    fill('a', 'b', 'c');
+    expect(submitButton()!.disabled).toBe(false);
+  });
+
+  it('每格上限 200 個 Unicode 字元：200 個表情符號可送，201 個不行，並提示上限', async () => {
+    await renderBoard();
+    fill('😀'.repeat(200));
+    expect(submitButton()!.disabled).toBe(false);
+    fill('😀'.repeat(201));
+    expect(submitButton()!.disabled).toBe(true);
+    expect(screen.getByText(/最多 200 字/)).toBeTruthy();
+  });
+
+  it('前後空白不計入長度：200 字加前後空白仍可送出', async () => {
+    await renderBoard();
+    fill('  ' + 'a'.repeat(200) + '  ');
+    expect(submitButton()!.disabled).toBe(false);
+  });
+
+  it('顯示每格目前字數與上限提示', async () => {
+    await renderBoard();
+    fill('abc');
+    expect(screen.getByText('3/200')).toBeTruthy();
+  });
+});
+
+describe('送出與修改（FR-015）', () => {
+  it('以組別 token 送出整題答案（去除前後空白），不帶任何時間或順序', async () => {
+    const api = await renderBoard();
+    select(2);
+    fill(' 甲 ', '乙', '丙');
+    fireEvent.click(submitButton()!);
+    await waitFor(() => expect(api.submit).toHaveBeenCalledTimes(1));
+    expect(api.submit).toHaveBeenCalledWith('ABC123', 'stu', {
+      question: 2,
+      answers: ['甲', '乙', '丙'],
+    });
+  });
+
+  it('送出成功：顯示「已收到」、保留內容、按鈕變「重新送出」，不需等 ack', async () => {
+    await renderBoard();
+    fill('答案一');
+    fireEvent.click(submitButton()!);
+    await waitFor(() => expect(screen.getByTestId('received-status').textContent).toBe('已收到'));
+    expect(values()).toEqual(['答案一']);
+    expect(submitButton()?.textContent).toBe('重新送出');
+    expect(inputs()[0]!.disabled).toBe(false);
+  });
+
+  it('已送出後仍可編輯並重新送出：再次呼叫 submit，內容為新答案', async () => {
+    const submit = vi
+      .fn()
+      .mockResolvedValueOnce({ accepted: true, revised: false })
+      .mockResolvedValueOnce({ accepted: true, revised: true });
+    await renderBoard(state(), { submit } as unknown as Partial<ApiClient>);
+    fill('舊');
+    fireEvent.click(submitButton()!);
+    await waitFor(() => expect(submit).toHaveBeenCalledTimes(1));
+    await screen.findByText('已收到');
+    fill('新');
+    fireEvent.click(submitButton()!);
+    await waitFor(() => expect(submit).toHaveBeenCalledTimes(2));
+    expect(submit).toHaveBeenLastCalledWith('ABC123', 'stu', { question: 1, answers: ['新'] });
+    await waitFor(() => expect(values()).toEqual(['新']));
+  });
+
+  it('重新送出前提示順序以最後一次送出為準（不顯示任何序號）', async () => {
+    await renderBoard(state({ mySubmissions: [{ question: 1, answers: ['已有'] }] }));
+    expect(screen.getByText(/以最後一次送出為準/)).toBeTruthy();
+  });
+
+  it('題號下拉選單標示哪些題已收到', async () => {
+    await renderBoard(state({ mySubmissions: [{ question: 2, answers: ['a', 'b', 'c'] }] }));
+    const options = within(screen.getByLabelText('選擇題號')).getAllByRole('option');
+    expect(options.map((o) => o.textContent)).toEqual(['第 1 題', '第 2 題（已收到）']);
+  });
+
+  it('送出期間按鈕停用，避免連點重複送出', async () => {
+    let release!: (v: { accepted: true; revised: boolean }) => void;
+    const submit = vi.fn(
+      () => new Promise<{ accepted: true; revised: boolean }>((r) => (release = r)),
+    );
+    await renderBoard(state(), { submit } as unknown as Partial<ApiClient>);
+    fill('x');
+    const button = submitButton()!;
+    fireEvent.click(button);
+    expect(button.disabled).toBe(true);
+    fireEvent.click(button);
+    expect(submit).toHaveBeenCalledTimes(1);
+    await act(async () => release({ accepted: true, revised: false }));
+  });
+
+  it('等待回應期間繼續編輯：成功回應不會吃掉尚未送出的新草稿', async () => {
+    let release!: (v: { accepted: true; revised: boolean }) => void;
+    const submit = vi.fn(
+      () => new Promise<{ accepted: true; revised: boolean }>((r) => (release = r)),
+    );
+    await renderBoard(state(), { submit } as unknown as Partial<ApiClient>);
+    fill('A');
+    fireEvent.click(submitButton()!);
+    fill('B'); // 回應還沒回來，學生又改了內容
+    await act(async () => release({ accepted: true, revised: false }));
+    expect(values()).toEqual(['B']); // 新草稿保留
+    expect(screen.getByTestId('received-status').textContent).toBe('已收到'); // A 已被接受
+    expect(screen.queryByText(/同組成員剛更新/)).toBeNull(); // 這是自己的送出，不是隊友
+    expect(submitButton()?.textContent).toBe('重新送出');
+    expect(submitButton()!.disabled).toBe(false);
+  });
+
+  it('等待回應期間沒有編輯：成功後草稿清除，改由已送出的答案顯示', async () => {
+    let release!: (v: { accepted: true; revised: boolean }) => void;
+    const submit = vi.fn(
+      () => new Promise<{ accepted: true; revised: boolean }>((r) => (release = r)),
+    );
+    await renderBoard(state(), { submit } as unknown as Partial<ApiClient>);
+    fill(' A ');
+    fireEvent.click(submitButton()!);
+    await act(async () => release({ accepted: true, revised: false }));
+    expect(values()).toEqual(['A']);
+    // 之後隊友的 ack 能同步進來（代表草稿確實已清除，不再被視為編輯中）。
+    await emit('ack', { version: 11, question: 1, answers: ['隊友'], revised: true });
+    expect(values()).toEqual(['隊友']);
+  });
+
+  it('用 Enter 觸發表單送出時，答案未填完也不會送出', async () => {
+    const api = await renderBoard();
+    select(2);
+    fill('a', 'b');
+    fireEvent.submit(inputs()[0]!.closest('form')!);
+    await act(async () => {});
+    expect(api.submit).not.toHaveBeenCalled();
+  });
+
+  it('送出期間再次觸發表單送出，也只會呼叫一次', async () => {
+    let release!: (v: { accepted: true; revised: boolean }) => void;
+    const submit = vi.fn(
+      () => new Promise<{ accepted: true; revised: boolean }>((r) => (release = r)),
+    );
+    await renderBoard(state(), { submit } as unknown as Partial<ApiClient>);
+    fill('x');
+    const form = inputs()[0]!.closest('form')!;
+    fireEvent.submit(form);
+    fireEvent.submit(form);
+    expect(submit).toHaveBeenCalledTimes(1);
+    await act(async () => release({ accepted: true, revised: false }));
+  });
+});
+
+describe('重新整理與同組同步（FR-024、US3）', () => {
+  it('重新整理後以快照還原：顯示已收到與先前送出的答案', async () => {
+    await renderBoard(state({ mySubmissions: [{ question: 2, answers: ['甲', '乙', '丙'] }] }));
+    select(2);
+    expect(screen.getByTestId('received-status').textContent).toBe('已收到');
+    expect(values()).toEqual(['甲', '乙', '丙']);
+  });
+
+  it('同組其他成員送出（ack）：沒在編輯的畫面即時顯示最新答案', async () => {
+    await renderBoard();
+    await emit('ack', { version: 11, question: 1, answers: ['隊友的答案'], revised: false });
+    expect(screen.getByTestId('received-status').textContent).toBe('已收到');
+    expect(values()).toEqual(['隊友的答案']);
+    await emit('ack', { version: 12, question: 1, answers: ['隊友改過'], revised: true });
+    expect(values()).toEqual(['隊友改過']);
+  });
+
+  it('正在編輯時收到隊友的 ack：不覆蓋自己的草稿，但提示送出會覆蓋', async () => {
+    await renderBoard();
+    fill('我打到一半');
+    await emit('ack', { version: 11, question: 1, answers: ['隊友的'], revised: false });
+    expect(values()).toEqual(['我打到一半']);
+    expect(screen.getByText(/同組成員剛更新/)).toBeTruthy();
+  });
+
+  it('編輯過程中隊友更新後，繼續打字提示仍在（以開始編輯時的版本為基準）', async () => {
+    await renderBoard();
+    fill('我先打');
+    await emit('ack', { version: 11, question: 1, answers: ['隊友的'], revised: false });
+    expect(screen.getByText(/同組成員剛更新/)).toBeTruthy();
+    fill('我先打完');
+    expect(screen.getByText(/同組成員剛更新/)).toBeTruthy();
+  });
+
+  it('沒有更新時不顯示覆蓋提示', async () => {
+    await renderBoard(state({ mySubmissions: [{ question: 1, answers: ['舊'] }] }));
+    fill('改');
+    expect(screen.queryByText(/同組成員剛更新/)).toBeNull();
+  });
+});
+
+describe('錯誤處理', () => {
+  const failWith = (err: unknown) =>
+    ({
+      submit: vi.fn(async () => {
+        throw err;
+      }),
+    }) as unknown as Partial<ApiClient>;
+
+  it('409 INVALID_PHASE（已結束或尚未開始）：顯示伺服器訊息，內容保留', async () => {
+    await renderBoard(
+      state(),
+      failWith(new ApiError(409, 'INVALID_PHASE', '目前不是進行中，無法送出。')),
+    );
+    fill('我的答案');
+    fireEvent.click(submitButton()!);
+    expect((await screen.findByRole('alert')).textContent).toBe('目前不是進行中，無法送出。');
+    expect(values()).toEqual(['我的答案']);
+    expect(screen.queryByTestId('received-status')).toBeNull();
+  });
+
+  it('422：顯示伺服器的驗證訊息', async () => {
+    await renderBoard(state(), failWith(new ApiError(422, 'ANSWER_TOO_LONG', '答案過長。')));
+    fill('x');
+    fireEvent.click(submitButton()!);
+    expect((await screen.findByRole('alert')).textContent).toBe('答案過長。');
+  });
+
+  it('網路失敗：顯示一般訊息，可再試，不會誤報已收到', async () => {
+    await renderBoard(state(), failWith(new ApiError(0, 'NETWORK_ERROR', '無法連線到伺服器。')));
+    fill('x');
+    fireEvent.click(submitButton()!);
+    expect((await screen.findByRole('alert')).textContent).toBe('無法連線到伺服器。');
+    expect(screen.queryByTestId('received-status')).toBeNull();
+    expect(submitButton()!.disabled).toBe(false);
+  });
+
+  it('非預期錯誤：顯示通用訊息', async () => {
+    await renderBoard(state(), failWith(new Error('boom')));
+    fill('x');
+    fireEvent.click(submitButton()!);
+    expect((await screen.findByRole('alert')).textContent).toMatch(/失敗|稍後/);
+  });
+
+  it('401：清除身分並回 Home', async () => {
+    await renderBoard(state(), failWith(new ApiError(401, 'UNAUTHORIZED', '未登入')));
+    fill('x');
+    fireEvent.click(submitButton()!);
+    await waitFor(() => expect(window.location.pathname).toBe('/'));
+    expect(window.sessionStorage.getItem('buzz-in.identity')).toBeNull();
+  });
+
+  it('錯誤後重試成功，舊錯誤訊息消失', async () => {
+    const submit = vi
+      .fn()
+      .mockRejectedValueOnce(new ApiError(0, 'NETWORK_ERROR', '無法連線到伺服器。'))
+      .mockResolvedValueOnce({ accepted: true, revised: false });
+    await renderBoard(state(), { submit } as unknown as Partial<ApiClient>);
+    fill('x');
+    fireEvent.click(submitButton()!);
+    await screen.findByRole('alert');
+    fireEvent.click(submitButton()!);
+    await screen.findByText('已收到');
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+});
+
+describe('結束後鎖定（FR-015、FR-028）', () => {
+  it('以已結束階段載入：輸入欄全部停用、沒有送出按鈕，顯示已送出的答案', async () => {
+    await renderBoard(
+      state({ phase: 'ENDED', mySubmissions: [{ question: 1, answers: ['最終答案'] }] }),
+    );
+    expect(inputs().every((i) => i.disabled)).toBe(true);
+    expect(submitButton()).toBeNull();
+    expect(values()).toEqual(['最終答案']);
+  });
+
+  it('進行中途收到 phase=ENDED：立即鎖定，未送出的草稿不再可送', async () => {
+    await renderBoard();
+    fill('還沒送');
+    await emit('phase', { version: 11, phase: 'ENDED' });
+    expect(submitButton()).toBeNull();
+    expect(inputs().every((i) => i.disabled)).toBe(true);
+  });
+
+  it('結束後沒有作答的題：顯示本組未作答', async () => {
+    await renderBoard(state({ phase: 'ENDED' }));
+    expect(screen.getByText('本組未作答此題。')).toBeTruthy();
+  });
+});
+
+describe('資料隔離（FR-029）', () => {
+  it('送出與修改後，頁面不出現 seq、rank、順位或他組資訊', async () => {
+    await renderBoard();
+    fill('a');
+    fireEvent.click(submitButton()!);
+    await screen.findByText('已收到');
+    const text = document.body.textContent ?? '';
+    for (const forbidden of ['seq', 'rank', '順位', '序號', '第 1 組', '第 3 組']) {
+      expect(text).not.toContain(forbidden);
+    }
+  });
+});
