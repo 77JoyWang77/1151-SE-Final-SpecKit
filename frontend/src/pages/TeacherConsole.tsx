@@ -7,8 +7,9 @@ import { PhaseControl } from '../components/PhaseControl';
 import { PHASE_LABEL, SessionPending } from '../components/SessionStatus';
 import { QuestionImport } from '../components/QuestionImport';
 import { ResultsExport } from '../components/ResultsExport';
+import { SubmissionMonitor } from '../components/SubmissionMonitor';
 
-// 老師端（T018 空殼＋T019 恢復＋T038 匯入＋T046 階段控制＋T069／T083 匯出）：監看由 US4 補上。
+// 老師端（T018 空殼＋T019 恢復＋T038 匯入＋T046 階段控制＋T058 監看＋T069／T083 匯出）。
 
 export function TeacherConsole({ api }: { api: ApiClient }) {
   const session = useRestoredSession('TEACHER', api);
@@ -69,6 +70,14 @@ function LiveConsole({
         phase={state.phase}
         questions={questions}
         onImported={(list) => setImported({ questions: list, atVersion: state.version })}
+      />
+      {/* 提交狀況來自同步狀態（快照＋submission 事件），不呼叫 GET /submissions（T058）。 */}
+      <SubmissionMonitor
+        api={api}
+        identity={identity}
+        phase={state.phase}
+        questions={questions}
+        submissions={state.submissions ?? []}
       />
       <ResultsExport api={api} identity={identity} phase={state.phase} />
     </main>
