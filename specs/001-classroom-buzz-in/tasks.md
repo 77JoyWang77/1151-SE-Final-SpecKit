@@ -190,13 +190,13 @@
 
 ### Tests（先寫、確認失敗）
 
-- [ ] T059 [P] [US5] 資料隔離測試 `backend/tests/integration/isolation.test.ts`：進行中以學生 token 呼叫**每一個**端點（`state`、`my-submissions`、`submissions`、`results`、SSE 事件流），斷言回應與事件中不含他組的組別、順序或答案；`GET /submissions` 被拒、進行中的 `GET /results` 回 `403 RESULTS_NOT_AVAILABLE`；SSE 完全收不到 `submission`（SC-004）
-- [ ] T060 [P] [US5] 整合測試 `backend/tests/integration/student-results.test.ts`：`ENDED` 後全新學生（從未加入）以有效活動代碼與組別編號 `POST /join` 成功並可看結果、但送出與修改回 `409`（FR-028）；**`IN_PROGRESS` 時學生的送出回應、`GET /state`、`GET /my-submissions`、SSE `ack` 都不含 `rank`、`seq`**（遍歷回應物件的所有欄位斷言，FR-029）；**另須斷言學生可見的任何數值都無法推得 `seq`**：讓他組送出多筆並修改後，該學生的 `version`、`ack` 與 `GET /state` 內容完全不變（側通道測試，FR-029）；先送者被超越後學生端回應仍無任何變化；`ENDED` 後學生可取得每題勝者組別與答案，以及自己組別各題提交；`ENDED` 前 `GET /results` 對學生回 `403 RESULTS_NOT_AVAILABLE`；`ENDED` 後學生的 `myResults` 含自己組別各題的答案與順位（`rank`），結束前不含任何順位；`GET /results`、`GET /my-submissions` 的成功與錯誤回應須符合 openapi.yaml schema（使用 T015 的工具）
+- [X] T059 [P] [US5] 資料隔離測試 `backend/tests/integration/isolation.test.ts`：進行中以學生 token 呼叫**每一個**端點（`state`、`my-submissions`、`submissions`、`results`、SSE 事件流），斷言回應與事件中不含他組的組別、順序或答案；`GET /submissions` 被拒、進行中的 `GET /results` 回 `403 RESULTS_NOT_AVAILABLE`；SSE 完全收不到 `submission`（SC-004）
+- [X] T060 [P] [US5] 整合測試 `backend/tests/integration/student-results.test.ts`：`ENDED` 後全新學生（從未加入）以有效活動代碼與組別編號 `POST /join` 成功並可看結果、但送出與修改回 `409`（FR-028）；**`IN_PROGRESS` 時學生的送出回應、`GET /state`、`GET /my-submissions`、SSE `ack` 都不含 `rank`、`seq`**（遍歷回應物件的所有欄位斷言，FR-029）；**另須斷言學生可見的任何數值都無法推得 `seq`**：讓他組送出多筆並修改後，該學生的 `version`、`ack` 與 `GET /state` 內容完全不變（側通道測試，FR-029）；先送者被超越後學生端回應仍無任何變化；`ENDED` 後學生可取得每題勝者組別與答案，以及自己組別各題提交；`ENDED` 前 `GET /results` 對學生回 `403 RESULTS_NOT_AVAILABLE`；`ENDED` 後學生的 `myResults` 含自己組別各題的答案與順位（`rank`），結束前不含任何順位；`GET /results`、`GET /my-submissions` 的成功與錯誤回應須符合 openapi.yaml schema（使用 T015 的工具）
 
 ### Implementation
 
-- [ ] T061 [US5] 擴充 `backend/src/domain/visibility-policy.ts` 的學生部分，並讓 `GET /state` 與 SSE 事件過濾都通過同一個模組，符合 data-model「可見性規則」表；所有過濾在伺服器端完成
-- [ ] T062 [US5] 實作 `GET /my-submissions`（`backend/src/api/student.routes.ts`）；`GET /results` 已由 T057 的共用路由提供，此處不得重複註冊，只需確認學生角色的回應經過 `visibility-policy.ts`
+- [X] T061 [US5] 擴充 `backend/src/domain/visibility-policy.ts` 的學生部分，並讓 `GET /state` 與 SSE 事件過濾都通過同一個模組，符合 data-model「可見性規則」表；所有過濾在伺服器端完成
+- [X] T062 [US5] 實作 `GET /my-submissions`（`backend/src/api/student.routes.ts`）；`GET /results` 已由 T057 的共用路由提供，此處不得重複註冊，只需確認學生角色的回應經過 `visibility-policy.ts`
 - [ ] T063 [P] [US5] 學生端結果畫面 `frontend/src/pages/StudentBoard.tsx`：進行中只顯示自己組別的狀態；`ENDED` 顯示每題勝者與自己組別各題的答案與順位；沒有任何結果、或某題無人作答時顯示空狀態
 
 **Checkpoint**: 學生端與隔離完成。

@@ -1,3 +1,4 @@
+import { canReceive } from '../domain/visibility-policy.js';
 import type { Phase, Role } from '../store/repositories.js';
 
 // 事件匯流排與事件格式（T025、contracts/sse-events.md）。
@@ -51,6 +52,8 @@ export function toWireEvent(
   audience: Audience,
   studentCursor: () => number,
 ): WireEvent | null {
+  // 誰可以收到什麼，由可見性模組統一決定；以下只負責把變更轉成各角色的事件格式。
+  if (!canReceive(change, audience)) return null;
   if (audience.role === 'TEACHER') {
     switch (change.kind) {
       case 'phase':
@@ -93,8 +96,7 @@ export function toWireEvent(
       return { id: version, event: 'questions', data: { questions: change.questions, version } };
     }
     case 'submission': {
-      // 只有提交者所屬組別收到 ack；他組完全收不到任何事件。
-      if (change.groupNumber !== audience.groupNumber) return null;
+      // 提交者所屬組別收到 ack（資格已由 canReceive 判定）。
       const version = change.publicVersion + change.ownVersion;
       return {
         id: version,
