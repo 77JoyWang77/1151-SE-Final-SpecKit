@@ -66,11 +66,11 @@
 - [X] T014 [P] 建立 `backend/src/guided-notes/fake-gateway.ts`：記憶體內的 `FakeGuidedNotesGateway`，可載入表格快照並記錄寫入，供 US1–US6 離線測試
 - [X] T015 建立契約測試工具 `backend/tests/contract/helpers.ts`：載入 `contracts/openapi.yaml`，提供「以 `inject()` 發請求並驗證回應符合 schema」的函式；工具把每一次「路徑＋方法＋狀態碼」的驗證結果以 append 方式寫成一行 JSON，存入 `backend/.contract-coverage/records.jsonl`（Vitest 預設讓各測試檔在隔離 worker 平行執行，記憶體內的模組狀態無法跨檔共用，所以改用檔案彙整）；並在 `backend/vitest.config.ts` 設 `globalSetup`，每次測試開始前清空該目錄；`.contract-coverage/` 加入 `.gitignore`
 - [X] T016 建立 `backend/src/api/sessions.routes.ts`：`POST /api/sessions`（建立活動：驗證密碼與 `group_count` 1–100，回 `code` 與老師 token）、`POST /teacher-login`、`POST /join`（組別須在 1..`group_count`，回學生 token）；對應契約測試 `backend/tests/contract/sessions.contract.test.ts`（先寫、確認失敗），須涵蓋三個端點在契約中宣告的每一種狀態碼（成功、`401`、`404`、`422` 等）並驗證回應 schema
-- [ ] T017 [P] 建立 `frontend/src/api/client.ts`：封裝 contracts/openapi.yaml 全部端點與 `Authorization` 標頭；`frontend/src/pages/Home.tsx`：建立活動（密碼欄位遮蔽）與加入活動（活動代碼＋組別編號下拉）
-- [ ] T018 [P] 建立 `frontend/src/main.tsx` 與路由：`/`（Home）、`/teacher`（TeacherConsole 空殼）、`/student`（StudentBoard 空殼）
-- [ ] T019 建立 `frontend/src/api/session-store.ts`：把 `{ code, role, token, groupNumber }` 存在**該分頁的 `sessionStorage`**（不使用 `localStorage`，也**絕不儲存老師明文密碼**）；`/teacher`、`/student` 載入時讀取並直接呼叫 `GET /state` 恢復畫面；收到 `401` 時清除並回到 Home；`sessionStorage` 讀寫以 try/catch 包住，不可用時退回 Home
-- [ ] T020 擴充 `frontend/src/pages/Home.tsx`（接續 T017 建立的同一檔案，T017、T019 完成後）：加入「老師重新登入」（活動代碼＋密碼，呼叫 `POST /teacher-login`）與學生「重新加入」（活動代碼＋同一組別編號，取得新 token；提交以組別為單位，既有提交不受影響），使關閉分頁或 token 遺失後仍可恢復（FR-024、US2 情境 5）
-- [ ] T021 前端測試 `frontend/tests/session-restore.test.ts`（T019、T020 完成後；依賴其行為，不可平行）：老師與學生在 `/teacher`、`/student` 重新整理後，直接恢復正確角色、組別與階段；`401` 時回到 Home；老師密碼從不出現在任何儲存空間；老師重新登入與學生重新加入後 `GET /state` 內容與伺服器一致
+- [X] T017 [P] 建立 `frontend/src/api/client.ts`：封裝 contracts/openapi.yaml 全部端點與 `Authorization` 標頭；`frontend/src/pages/Home.tsx`：建立活動（密碼欄位遮蔽）與加入活動（活動代碼＋組別編號下拉）
+- [X] T018 [P] 建立 `frontend/src/main.tsx` 與路由：`/`（Home）、`/teacher`（TeacherConsole 空殼）、`/student`（StudentBoard 空殼）
+- [X] T019 建立 `frontend/src/api/session-store.ts`：把 `{ code, role, token, groupNumber }` 存在**該分頁的 `sessionStorage`**（不使用 `localStorage`，也**絕不儲存老師明文密碼**）；`/teacher`、`/student` 載入時讀取並直接呼叫 `GET /state` 恢復畫面；收到 `401` 時清除並回到 Home；`sessionStorage` 讀寫以 try/catch 包住，不可用時退回 Home
+- [X] T020 擴充 `frontend/src/pages/Home.tsx`（接續 T017 建立的同一檔案，T017、T019 完成後）：加入「老師重新登入」（活動代碼＋密碼，呼叫 `POST /teacher-login`）與學生「重新加入」（活動代碼＋同一組別編號，取得新 token；提交以組別為單位，既有提交不受影響），使關閉分頁或 token 遺失後仍可恢復（FR-024、US2 情境 5）
+- [X] T021 前端測試 `frontend/tests/session-restore.test.ts`（T019、T020 完成後；依賴其行為，不可平行）：老師與學生在 `/teacher`、`/student` 重新整理後，直接恢復正確角色、組別與階段；`401` 時回到 Home；老師密碼從不出現在任何儲存空間；老師重新登入與學生重新加入後 `GET /state` 內容與伺服器一致
 
 ### 同步機制（PR-4 `feat/sync-channel`：T022–T030；SSE，須測試先行）
 
