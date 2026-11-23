@@ -4,8 +4,9 @@ import { useRestoredSession } from '../api/session-store';
 import type { QuestionInfo } from '../api/types';
 import { PHASE_LABEL, SessionPending } from '../components/SessionStatus';
 import { QuestionImport } from '../components/QuestionImport';
+import { ResultsExport } from '../components/ResultsExport';
 
-// 老師端（T018 空殼＋T019 恢復＋T038 匯入）：開始／結束、監看與匯出由 US2、US4、US6 補上。
+// 老師端（T018 空殼＋T019 恢復＋T038 匯入＋T069／T083 匯出）：開始／結束與監看由 US2、US4 補上。
 
 export function TeacherConsole({ api }: { api: ApiClient }) {
   const session = useRestoredSession('TEACHER', api);
@@ -43,6 +44,7 @@ export function TeacherConsole({ api }: { api: ApiClient }) {
         questions={questions}
         onImported={setImported}
       />
+      <ResultsExport api={api} identity={session.identity} phase={session.state.phase} />
     </main>
   );
 }
