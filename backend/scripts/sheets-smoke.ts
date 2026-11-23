@@ -2,6 +2,7 @@
 //
 // 本機手動執行，不進自動化測試：npm --prefix backend run smoke
 // 首次準備 50 題試算表：npm --prefix backend run smoke -- --prepare-fifty
+// T070：每份試算表另走完整匯出流程（POST /export），50 題須在 15 秒內（SC-008），結束後還原。
 // 需要：.env 的 GOOGLE_APPLICATION_CREDENTIALS（service account 金鑰檔，不 commit），
 //       以及 SMOKE_SINGLE_URL／SMOKE_GROUP_URL／SMOKE_FIFTY_URL（範本副本連結，只放 .env，不 commit）。
 //
@@ -30,6 +31,7 @@ import { toA1 } from '../src/guided-notes/parser.js';
 
 const IMPORT_LIMIT_MS = 10_000;
 const FIFTY = 50;
+const EXPORT_LIMIT_MS = 15_000;
 /** 依序用於每個填空的測試答案；前幾個以公式字元開頭，必須以純文字保存。 */
 const PROBES = ['=1+1', '+886', '-5', '@user', '=SUM(A1:A2)', '一般答案'];
 
@@ -289,6 +291,151 @@ async function smoke(
 }
 
 /**
+ * T070：以真實 gateway 走完整匯出流程（匯入 → 開始 → 提交 → 結束 → POST /export），SC-005、SC-008、FR-005～FR-007。
+ * 第 2 組在第 1 題搶先作答、第 1 組作答所有題目，因此第 1 題勝者為第 2 組，其餘為第 1 組；
+ * 公式開頭的測試答案放在第 1 題以外，確保它們確實被匯出。結束後一律以原始輸入值（含型別）還原。
+ */
+async function exportSmoke(label: string, sheetUrl: string): Promise<void> {
+  console.log(`\n▶ ${label}：匯出`);
+  const credentials = loadConfig().googleCredentialsPath!;
+  const gateway = new GoogleSheetsGateway(credentials);
+  const spreadsheetId = spreadsheetIdFromUrl(sheetUrl);
+  if (!spreadsheetId) {
+    check(`${label}：連結格式`, false, '不是 Google 試算表連結');
+    return;
+  }
+  const before = await gateway.read(sheetUrl);
+  const parsed = parseGuidedNotes(before);
+  if (!parsed.ok) {
+    check(`${label}：解析`, false, parsed.error);
+    return;
+  }
+  const sheet = before.find((s) => s.gid === parsed.gid)!;
+  const anchors = parsed.questions.flatMap((q) => q.blanks);
+  const api = await createSheetsClient(loadServiceAccount(credentials));
+  const originals = await readUserEntered(api, spreadsheetId, sheet.title, anchors);
+
+  const [first, ...rest] = parsed.questions;
+  const fast = first!.blanks.map((_, i) => `第2組搶先${i + 1}`);
+  const slow = first!.blanks.map((_, i) => `第1組較慢${i + 1}`);
+  let k = 0;
+  const answersOf = new Map(
+    rest.map((q) => [q.number, q.blanks.map(() => PROBES[k++ % PROBES.length]!)]),
+  );
+  const expected = new Map<string, string>();
+  first!.blanks.forEach((cell, i) => expected.set(cell, fast[i]!));
+  for (const q of rest)
+    q.blanks.forEach((cell, i) => expected.set(cell, answersOf.get(q.number)![i]!));
+
+  const quiet = new Writable({ write: (_chunk, _enc, done) => done() });
+  const app = await buildApp({ ...loadConfig(), dbPath: ':memory:' }, { logStream: quiet });
+  try {
+    const call = async (method: 'GET' | 'POST', url: string, token?: string, payload?: object) => {
+      const res = await app.inject({
+        method,
+        url,
+        headers: token ? { authorization: `Bearer ${token}` } : {},
+        ...(payload ? { payload } : {}),
+      });
+      return { status: res.statusCode, body: res.json() as Record<string, unknown> };
+    };
+    const created = await call('POST', '/api/sessions', undefined, {
+      teacherPassword: 'smoke-test-pass',
+      groupCount: 2,
+    });
+    const { code, teacherToken } = created.body as { code: string; teacherToken: string };
+    const base = `/api/sessions/${code}`;
+    await call('POST', `${base}/import`, teacherToken, { sheetUrl });
+    const token: Record<number, string> = {};
+    for (const g of [1, 2]) {
+      token[g] = (await call('POST', `${base}/join`, undefined, { groupNumber: g })).body
+        .studentToken as string;
+    }
+    await call('POST', `${base}/start`, teacherToken);
+    await call('POST', `${base}/submissions`, token[2], { question: first!.number, answers: fast });
+    await call('POST', `${base}/submissions`, token[1], { question: first!.number, answers: slow });
+    for (const q of rest) {
+      await call('POST', `${base}/submissions`, token[1], {
+        question: q.number,
+        answers: answersOf.get(q.number),
+      });
+    }
+    await call('POST', `${base}/end`, teacherToken);
+
+    const started = performance.now();
+    const exported = await call('POST', `${base}/export`, teacherToken);
+    const ms = Math.round(performance.now() - started);
+    const written = (exported.body.written ?? []) as unknown[];
+    check(
+      `${label}：匯出`,
+      exported.status === 200 && written.length === parsed.questions.length,
+      exported.status === 200
+        ? `寫入 ${written.length} 題`
+        : `${exported.status} ${String(exported.body.error)} ${String(exported.body.message)}`,
+    );
+    check(`${label}：匯出耗時 ≤ ${EXPORT_LIMIT_MS / 1000} 秒`, ms <= EXPORT_LIMIT_MS, `${ms} ms`);
+
+    const after = await gateway.read(sheetUrl);
+    const afterSheet = after.find((s) => s.gid === parsed.gid)!;
+    const wrong = [...expected].filter(([cell, value]) => cellAt(afterSheet, cell) !== value);
+    check(
+      `${label}：每個填空寫入勝者答案（第 1 題為搶先的第 2 組；第 i 個答案在第 i 個填空）`,
+      wrong.length === 0,
+      wrong.length === 0
+        ? `${expected.size} 格`
+        : wrong.map(([cell]) => `${cell}=${JSON.stringify(cellAt(afterSheet, cell))}`).join(', '),
+    );
+    const raw = await readUserEntered(api, spreadsheetId, sheet.title, anchors);
+    check(
+      `${label}：答案以純文字寫入（沒有任何儲存格變成公式）`,
+      raw.every((v) => v?.formulaValue === undefined && typeof v?.stringValue === 'string'),
+    );
+
+    const written1 = new Set(anchors);
+    const changed: string[] = [];
+    const rows = Math.max(sheet.values.length, afterSheet.values.length);
+    for (let r = 0; r < rows; r++) {
+      const cols = Math.max(sheet.values[r]?.length ?? 0, afterSheet.values[r]?.length ?? 0);
+      for (let c = 0; c < cols; c++) {
+        if (written1.has(toA1(r, c))) continue;
+        if ((sheet.values[r]?.[c] ?? '') !== (afterSheet.values[r]?.[c] ?? ''))
+          changed.push(toA1(r, c));
+      }
+    }
+    check(`${label}：填空以外的儲存格沒有變動`, changed.length === 0, changed.join(', '));
+    check(
+      `${label}：合併範圍與其他工作表沒有變動`,
+      JSON.stringify(sheet.merges) === JSON.stringify(afterSheet.merges) &&
+        JSON.stringify(before.filter((s) => s.gid !== parsed.gid)) ===
+          JSON.stringify(after.filter((s) => s.gid !== parsed.gid)),
+    );
+
+    const again = await call('POST', `${base}/export`, teacherToken);
+    const afterAgain = (await gateway.read(sheetUrl)).find((s) => s.gid === parsed.gid)!;
+    check(
+      `${label}：重複匯出結果相同（冪等）`,
+      JSON.stringify(again.body) === JSON.stringify(exported.body) &&
+        JSON.stringify(afterAgain.values) === JSON.stringify(afterSheet.values),
+    );
+  } finally {
+    await app.close();
+    await restoreUserEntered(
+      api,
+      spreadsheetId,
+      parsed.gid,
+      anchors.map((cell, i) => ({ cell, value: originals[i] })),
+    );
+    const restoredRaw = await readUserEntered(api, spreadsheetId, sheet.title, anchors);
+    const restored = (await gateway.read(sheetUrl)).find((s) => s.gid === parsed.gid)!;
+    check(
+      `${label}：匯出測試後已還原（原始輸入值與顯示內容）`,
+      JSON.stringify(restoredRaw) === JSON.stringify(originals) &&
+        JSON.stringify(restored.values) === JSON.stringify(sheet.values),
+    );
+  }
+}
+
+/**
  * 準備 50 題試算表（只在帶 --prepare-fifty 時執行，且只作用於 SMOKE_FIFTY_URL 那份單題範本副本）。
  * 把第 1 題那一組列（題目列＋其下分隔列）以 copyPaste 往下複製，合併範圍與格式一併帶過去，
  * 再把題號改為 n、題目改為示例文字。已有 50 題以上時不做任何事，重複執行不會越長越多。
@@ -414,6 +561,7 @@ async function main(): Promise<void> {
     }
     try {
       await smoke(label, url, opts);
+      await exportSmoke(label, url);
     } catch (err) {
       check(
         `${label}：執行`,
