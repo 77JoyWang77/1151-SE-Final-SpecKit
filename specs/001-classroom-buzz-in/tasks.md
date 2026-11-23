@@ -147,15 +147,15 @@
 
 ### Tests（先寫、確認失敗）
 
-- [ ] T048 [P] [US3] 單元測試 `backend/tests/unit/submission-policy.test.ts`：僅 `IN_PROGRESS` 接受（FR-014）；每個填空答案去除前後空白後須為「1–200 個字元（以 Unicode 字元計）」，空白與超長皆拒；答案數量須等於該題 `blankCount`，少送或多送皆拒且整筆不接受（FR-018）；題號須存在於該活動；同組同題重送在 `IN_PROGRESS` 被接受並整筆取代、換新 `seq`（FR-015）；不合法的重送（少送、空白、超長）整筆拒絕且原答案與原 `seq` 不變；`ENDED` 後送出或修改被拒；相同內容重送仍換新 `seq`；每題勝者為有效序號（最後一次被接受的 `seq`）最小者，先送者修改後可被後送者超越（FR-016）
-- [ ] T049 [P] [US3] 整合測試 `backend/tests/integration/submissions.test.ts`：被接受的提交使老師的 `version` +1 與該組學生游標 +1，老師收到 `submission`、該組學生收到 `ack`；**兩者的 `version` 各自依自己的規則計算（老師為全域 `version`、學生為 `public_version + own_version`），數值可能偶然相等（例如尚無他組提交時），測試不得斷言兩者不同**；學生端任何回應都無法推算出 `seq` 或他組的提交次數（他組提交前後，該學生的游標與 `GET /state` 的 `version` 不變）；同組多位成員任一人送出皆代表整組；結束後送出或修改被拒；首次送出回 `201`（`revised:false`）、修改回 `200`（`revised:true`），修改的 `submission` 事件帶 `revised:true` 且 `ack` 含最新答案；**結束與送出／修改交錯**：並行執行 `end` 與多筆提交與修改，斷言 `end` 生效之後沒有任何提交或修改被接受（spec 邊界案例）；同組多位成員同時對同一題重送：只留一筆，`seq` 不重複，最後被接受者為最終答案；重連後快照的答案與 `seq` 不變、不被當成新送出；回應須符合 `contracts/openapi.yaml` 的 schema（使用 T015 的工具）
-- [ ] T050 [P] [US3] 競爭測試 `backend/tests/load/race.test.ts`：100 組同時對同一題送出，勝者必為有效序號最小者，且與請求的客戶端時間無關（SC-003）；另加情境：部分組別在途中修改答案後，勝者仍為最終有效序號最小者
-- [ ] T051 [P] [US3] 重啟恢復測試 `backend/tests/integration/restart.test.ts`：寫入並修改提交後關閉並重開資料庫，最新答案、有效 `seq` 順位、階段與 `version` 完全一致（FR-024、SC-010、V12）
+- [X] T048 [P] [US3] 單元測試 `backend/tests/unit/submission-policy.test.ts`：僅 `IN_PROGRESS` 接受（FR-014）；每個填空答案去除前後空白後須為「1–200 個字元（以 Unicode 字元計）」，空白與超長皆拒；答案數量須等於該題 `blankCount`，少送或多送皆拒且整筆不接受（FR-018）；題號須存在於該活動；同組同題重送在 `IN_PROGRESS` 被接受並整筆取代、換新 `seq`（FR-015）；不合法的重送（少送、空白、超長）整筆拒絕且原答案與原 `seq` 不變；`ENDED` 後送出或修改被拒；相同內容重送仍換新 `seq`；每題勝者為有效序號（最後一次被接受的 `seq`）最小者，先送者修改後可被後送者超越（FR-016）
+- [X] T049 [P] [US3] 整合測試 `backend/tests/integration/submissions.test.ts`：被接受的提交使老師的 `version` +1 與該組學生游標 +1，老師收到 `submission`、該組學生收到 `ack`；**兩者的 `version` 各自依自己的規則計算（老師為全域 `version`、學生為 `public_version + own_version`），數值可能偶然相等（例如尚無他組提交時），測試不得斷言兩者不同**；學生端任何回應都無法推算出 `seq` 或他組的提交次數（他組提交前後，該學生的游標與 `GET /state` 的 `version` 不變）；同組多位成員任一人送出皆代表整組；結束後送出或修改被拒；首次送出回 `201`（`revised:false`）、修改回 `200`（`revised:true`），修改的 `submission` 事件帶 `revised:true` 且 `ack` 含最新答案；**結束與送出／修改交錯**：並行執行 `end` 與多筆提交與修改，斷言 `end` 生效之後沒有任何提交或修改被接受（spec 邊界案例）；同組多位成員同時對同一題重送：只留一筆，`seq` 不重複，最後被接受者為最終答案；重連後快照的答案與 `seq` 不變、不被當成新送出；回應須符合 `contracts/openapi.yaml` 的 schema（使用 T015 的工具）
+- [X] T050 [P] [US3] 競爭測試 `backend/tests/load/race.test.ts`：100 組同時對同一題送出，勝者必為有效序號最小者，且與請求的客戶端時間無關（SC-003）；另加情境：部分組別在途中修改答案後，勝者仍為最終有效序號最小者
+- [X] T051 [P] [US3] 重啟恢復測試 `backend/tests/integration/restart.test.ts`：寫入並修改提交後關閉並重開資料庫，最新答案、有效 `seq` 順位、階段與 `version` 完全一致（FR-024、SC-010、V12）
 
 ### Implementation
 
-- [ ] T052 [US3] 實作 `backend/src/domain/submission-policy.ts`：驗證規則與錯誤碼（`INVALID_PHASE`、`EMPTY_ANSWER`、`ANSWER_TOO_LONG`、`UNKNOWN_QUESTION`；不再有 `DUPLICATE`，同組同題重送視為修改）
-- [ ] T053 [US3] 實作 `POST /api/sessions/{code}/submissions`（`backend/src/api/student.routes.ts`）：`requireStudent`；以 `withVersionBump` 在同一交易內檢查階段須為 `IN_PROGRESS`、驗證答案，並以 upsert 寫入 `submissions`（不存在則新增，已存在則整筆取代 `answers`），`seq` 設為該交易內 `sessions.version` 的新值（data-model）；**commit 後**才推送 `submission`（老師，帶 `revised`）與 `ack`（該組，含最新答案）；首次回 `201`、修改回 `200`；記錄伺服器端 `received_at`；任何拒絕都不得改變既有答案與 `seq`
+- [X] T052 [US3] 實作 `backend/src/domain/submission-policy.ts`：驗證規則與錯誤碼（`INVALID_PHASE`、`EMPTY_ANSWER`、`ANSWER_TOO_LONG`、`UNKNOWN_QUESTION`；不再有 `DUPLICATE`，同組同題重送視為修改）
+- [X] T053 [US3] 實作 `POST /api/sessions/{code}/submissions`（`backend/src/api/student.routes.ts`）：`requireStudent`；以 `withVersionBump` 在同一交易內檢查階段須為 `IN_PROGRESS`、驗證答案，並以 upsert 寫入 `submissions`（不存在則新增，已存在則整筆取代 `answers`），`seq` 設為該交易內 `sessions.version` 的新值（data-model）；**commit 後**才推送 `submission`（老師，帶 `revised`）與 `ack`（該組，含最新答案）；首次回 `201`、修改回 `200`；記錄伺服器端 `received_at`；任何拒絕都不得改變既有答案與 `seq`
 - [ ] T054 [P] [US3] 學生端 `frontend/src/pages/StudentBoard.tsx` 加入搶答表單：選題、依該題 `blankCount` 顯示對應數量的輸入欄（題組多格、單題一格，每格上限 200 字提示）、全部填完才可一次送出、送出，已送出的題目顯示「已收到」並**仍可編輯後重新送出**（搶答中），收到 `ack` 時同組其他成員的畫面同步顯示最新答案；`ENDED` 後表單鎖定；各種錯誤提示
 
 **Checkpoint**: US1–US3 為 P1 主流程，可演示「匯入→開啟→搶答→結束」。

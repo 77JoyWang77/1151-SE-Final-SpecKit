@@ -217,7 +217,7 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '409':
-          description: '`NOT_IN_PROGRESS`（階段非進行中，含已結束後的修改）。被拒絕的送出不改變既有答案與序號'
+          description: '`INVALID_PHASE`（階段非進行中，含已結束後的修改）。被拒絕的送出不改變既有答案與序號'
           content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } }
         '422': { $ref: '#/components/responses/ValidationError' }
     get:
