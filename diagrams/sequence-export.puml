@@ -21,12 +21,10 @@ else 已結束
   Writer -> Store : 取各題搶答成功的答案
   Writer -> Parser : 重新定位各題填空格（文件可能已被修改）
   Parser -> Sheets : 讀取目前版面
-  alt 無法定位某題填空格
-    Parser --> TUI : 明確告知，該題不寫入（不寫到錯誤的格子）
+  alt 無法定位某題填空格，或填空數量與答案數量不一致
+    Parser --> TUI : 明確告知，該題整題不寫入（不寫到錯誤的格子、不做部分寫入）
   end
-  loop 每一題（有搶答成功者）
-    Writer -> Sheets : 以純文字依序寫入該題各個填空格（題組有多格）
-  end
+  Writer -> Sheets : 以單一批次請求，純文字寫入所有有搶答成功者的題目\n（第 i 個答案寫入該題第 i 個填空格）
   note right of Writer
     無人作答的題目保持原狀
     填空格以外的內容不更動

@@ -324,9 +324,10 @@ paths:
                         reason: { type: string, enum: [NO_SUBMISSION, CELL_NOT_FOUND] }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/InvalidPhase' }
         '502':
-          description: 'Google Sheets 寫入失敗（`SHEETS_WRITE_FAILED`），可重試；重試不會造成重複或錯置'
+          description: 'Google Sheets 重新讀取或寫入失敗（`SHEETS_WRITE_FAILED`，`message` 說明原因，例如沒有寫入權限），文件不會被部分寫入；可重試，重試不會造成重複或錯置'
           content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } }
 
   /api/sessions/{code}/export.csv:

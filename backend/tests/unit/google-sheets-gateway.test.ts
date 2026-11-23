@@ -6,9 +6,11 @@ import type { sheets_v4 } from 'googleapis';
 import { GuidedNotesError } from '../../src/guided-notes/gateway.js';
 import {
   classifyReadError,
+  classifyWriteError,
   createSheetsClient,
   GoogleSheetsGateway,
   loadServiceAccount,
+  quoteSheetTitle,
   spreadsheetIdFromUrl,
   toSheetData,
 } from '../../src/guided-notes/google-sheets-gateway.js';
@@ -234,5 +236,99 @@ describe('loadServiceAccount / createSheetsClient', () => {
     await expect(new GoogleSheetsGateway(file).read(URL_OK)).rejects.toMatchObject({
       code: 'READ_FAILED',
     });
+  });
+});
+
+// T067：寫入部分。以假的 Sheets 用戶端驗證請求內容，不接觸網路。
+describe('GoogleSheetsGateway.writeCells', () => {
+  function writeClient(opts: { fail?: unknown } = {}) {
+    const batches: unknown[] = [];
+    const client = {
+      spreadsheets: {
+        get: async () => ({
+          data: {
+            sheets: [
+              { properties: { sheetId: 1, title: '說明' } },
+              { properties: { sheetId: 2, title: "老師's 學習單" } },
+            ],
+          },
+        }),
+        values: {
+          batchUpdate: async (params: unknown) => {
+            if (opts.fail) throw opts.fail;
+            batches.push(params);
+            return { data: {} };
+          },
+        },
+      },
+    } as unknown as sheets_v4.Sheets;
+    return { client, batches };
+  }
+
+  it('以單一 batchUpdate、valueInputOption RAW 寫入；範圍帶正確的工作表名稱', async () => {
+    const { client, batches } = writeClient();
+    await new GoogleSheetsGateway(undefined, client).writeCells(URL_OK, [
+      { gid: 2, cell: 'G5', value: '=1+1' },
+      { gid: 2, cell: 'G7', value: '@x' },
+    ]);
+    expect(batches).toEqual([
+      {
+        spreadsheetId: '1AbC-d_E2',
+        requestBody: {
+          valueInputOption: 'RAW',
+          data: [
+            { range: "'老師''s 學習單'!G5", values: [['=1+1']] },
+            { range: "'老師''s 學習單'!G7", values: [['@x']] },
+          ],
+        },
+      },
+    ]);
+  });
+
+  it('沒有要寫入的儲存格時不呼叫 API', async () => {
+    const { client, batches } = writeClient();
+    await new GoogleSheetsGateway(undefined, client).writeCells(URL_OK, []);
+    expect(batches).toHaveLength(0);
+  });
+
+  it('工作表已不存在 → WRITE_FAILED，且不寫入任何儲存格（不做部分寫入）', async () => {
+    const { client, batches } = writeClient();
+    const write = new GoogleSheetsGateway(undefined, client).writeCells(URL_OK, [
+      { gid: 2, cell: 'G5', value: '甲' },
+      { gid: 99, cell: 'G7', value: '乙' },
+    ]);
+    await expect(write).rejects.toMatchObject({ code: 'WRITE_FAILED' });
+    expect(batches).toHaveLength(0);
+  });
+
+  it.each([
+    [{ response: { status: 403 } }, 'NO_ACCESS'],
+    [{ response: { status: 404 } }, 'INVALID_URL'],
+    [{ response: { status: 429 } }, 'WRITE_FAILED'],
+    [new Error('ECONNRESET'), 'WRITE_FAILED'],
+  ])('API 錯誤 %j → %s', async (fail, code) => {
+    const { client } = writeClient({ fail });
+    const write = new GoogleSheetsGateway(undefined, client).writeCells(URL_OK, [
+      { gid: 2, cell: 'G5', value: '甲' },
+    ]);
+    await expect(write).rejects.toMatchObject({ code });
+  });
+
+  it('非 Google 試算表連結 → INVALID_URL', async () => {
+    const { client } = writeClient();
+    await expect(
+      new GoogleSheetsGateway(undefined, client).writeCells('https://example.com/x', [
+        { gid: 2, cell: 'G5', value: '甲' },
+      ]),
+    ).rejects.toMatchObject({ code: 'INVALID_URL' });
+  });
+
+  it('classifyWriteError 的訊息為固定文字，不含 Google 原始回應', () => {
+    const err = classifyWriteError({ response: { status: 403, data: 'sa@proj.iam denied' } });
+    expect(err.message).not.toContain('sa@proj.iam');
+  });
+
+  it('quoteSheetTitle 跳脫單引號', () => {
+    expect(quoteSheetTitle("a'b")).toBe("'a''b'");
   });
 });
