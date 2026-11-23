@@ -191,7 +191,7 @@
 ### Tests（先寫、確認失敗）
 
 - [ ] T059 [P] [US5] 資料隔離測試 `backend/tests/integration/isolation.test.ts`：進行中以學生 token 呼叫**每一個**端點（`state`、`my-submissions`、`submissions`、`results`、SSE 事件流），斷言回應與事件中不含他組的組別、順序或答案；`GET /submissions` 被拒、進行中的 `GET /results` 回 `403 RESULTS_NOT_AVAILABLE`；SSE 完全收不到 `submission`（SC-004）
-- [ ] T060 [P] [US5] 整合測試 `backend/tests/integration/student-results.test.ts`：`ENDED` 後學生可取得每題勝者組別與答案，以及自己組別各題提交；`ENDED` 前 `GET /results` 對學生回 `403 RESULTS_NOT_AVAILABLE`；`ENDED` 後學生的 `myResults` 含自己組別各題的答案與順位（`rank`），結束前不含任何順位；`GET /results`、`GET /my-submissions` 的成功與錯誤回應須符合 openapi.yaml schema（使用 T015 的工具）
+- [ ] T060 [P] [US5] 整合測試 `backend/tests/integration/student-results.test.ts`：`ENDED` 後全新學生（從未加入）以有效活動代碼與組別編號 `POST /join` 成功並可看結果、但送出與修改回 `409`（FR-028）；**`IN_PROGRESS` 時學生的送出回應、`GET /state`、`GET /my-submissions`、SSE `ack` 都不含 `rank`、`seq`**（遍歷回應物件的所有欄位斷言，FR-029）；先送者被超越後學生端回應仍無任何變化；`ENDED` 後學生可取得每題勝者組別與答案，以及自己組別各題提交；`ENDED` 前 `GET /results` 對學生回 `403 RESULTS_NOT_AVAILABLE`；`ENDED` 後學生的 `myResults` 含自己組別各題的答案與順位（`rank`），結束前不含任何順位；`GET /results`、`GET /my-submissions` 的成功與錯誤回應須符合 openapi.yaml schema（使用 T015 的工具）
 
 ### Implementation
 

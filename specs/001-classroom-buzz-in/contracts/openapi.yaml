@@ -63,7 +63,7 @@ paths:
 
   /api/sessions/{code}/join:
     post:
-      summary: 學生以組別編號加入（FR-017）
+      summary: 學生以組別編號加入或重新進入（FR-017、FR-028）。`NOT_STARTED`、`IN_PROGRESS` 與 `ENDED` 皆可；`ENDED` 時只提供結果檢視，提交端點仍回 `409`。
       parameters: [{ $ref: '#/components/parameters/Code' }]
       requestBody:
         required: true
