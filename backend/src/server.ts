@@ -6,12 +6,29 @@ import { loadConfig, type Config } from './config.js';
 import { openDb } from './store/db.js';
 import { Repositories } from './store/repositories.js';
 import { registerSessionRoutes } from './api/sessions.routes.js';
+import { registerEventRoutes } from './api/events.routes.js';
+import { EventBus } from './sync/event-bus.js';
+import { SseHub } from './sync/sse-hub.js';
+import { TicketStore } from './sync/tickets.js';
 
-export async function buildApp(config: Config = loadConfig()): Promise<FastifyInstance> {
+/** 供測試注入：時鐘（票券逾期）、日誌輸出目標、keep-alive 間隔。正式執行一律使用預設值。 */
+export interface AppDeps {
+  now?: () => number;
+  logStream?: NodeJS.WritableStream;
+  keepAliveMs?: number;
+}
+
+export async function buildApp(
+  config: Config = loadConfig(),
+  deps: AppDeps = {},
+): Promise<FastifyInstance> {
   // 日誌不記錄查詢字串與標頭（避免 SSE 票券、token 進入日誌）。
   const app = Fastify({
+    // 關閉時一併結束進行中的 SSE 連線，避免 close() 一直等待。
+    forceCloseConnections: true,
     logger: {
-      level: process.env.VITEST ? 'silent' : 'info',
+      level: deps.logStream || !process.env.VITEST ? 'info' : 'silent',
+      ...(deps.logStream ? { stream: deps.logStream } : {}),
       serializers: {
         req: (req) => ({ method: req.method, url: req.url.split('?')[0] }),
       },
@@ -21,8 +38,18 @@ export async function buildApp(config: Config = loadConfig()): Promise<FastifyIn
   // 資料庫與資料存取層；關閉應用程式時一併關閉資料庫。
   const db = openDb(config.dbPath);
   app.decorate('db', db);
-  app.decorate('repos', new Repositories(db));
+  const repos = new Repositories(db);
+  app.decorate('repos', repos);
+
+  // 同步機制：事件匯流排、SSE 連線管理、一次性票券（僅存記憶體）。
+  const bus = new EventBus();
+  const hub = new SseHub({ bus, repos, keepAliveMs: deps.keepAliveMs });
+  app.decorate('bus', bus);
+  app.decorate('hub', hub);
+  app.decorate('tickets', new TicketStore(deps.now));
+
   app.addHook('onClose', async () => {
+    hub.closeAll();
     db.close();
   });
 
@@ -39,6 +66,7 @@ export async function buildApp(config: Config = loadConfig()): Promise<FastifyIn
 
   app.get('/api/health', async () => ({ ok: true }));
   registerSessionRoutes(app);
+  registerEventRoutes(app);
 
   // 展示模式：單一 port 同時提供 API 與 frontend/dist（路徑由模組位置解析，與 cwd 無關）。
   if (fs.existsSync(config.frontendDist)) {

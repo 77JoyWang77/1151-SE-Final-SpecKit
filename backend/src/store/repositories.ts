@@ -66,8 +66,76 @@ function toSession(r: RawSession): SessionRow {
   };
 }
 
+export interface QuestionRow {
+  number: number;
+  blankCount: number;
+}
+
+export interface SubmissionRow {
+  question: number;
+  groupNumber: number;
+  answers: string[];
+  seq: number;
+  receivedAt: number;
+}
+
 export class Repositories {
   constructor(private readonly db: Db) {}
+
+  /** 在單一讀取交易內執行 fn，使其中的多次查詢看到同一個一致的快照。 */
+  readTransaction<T>(fn: () => T): T {
+    return this.db.transaction(fn)();
+  }
+
+  listQuestions(sessionId: number): QuestionRow[] {
+    return (
+      this.db
+        .prepare('SELECT number, blank_count FROM questions WHERE session_id = ? ORDER BY number')
+        .all(sessionId) as Array<{ number: number; blank_count: number }>
+    ).map((r) => ({ number: r.number, blankCount: r.blank_count }));
+  }
+
+  /** 全部組別的提交（僅供老師端；呼叫者負責授權）。 */
+  listSubmissions(sessionId: number): SubmissionRow[] {
+    return this.mapSubmissions(
+      this.db
+        .prepare(
+          `SELECT question_number, group_number, answers, seq, received_at
+           FROM submissions WHERE session_id = ? ORDER BY seq`,
+        )
+        .all(sessionId),
+    );
+  }
+
+  /** 單一組別自己的提交（學生端只能取得自己組別）。 */
+  listGroupSubmissions(sessionId: number, groupNumber: number): SubmissionRow[] {
+    return this.mapSubmissions(
+      this.db
+        .prepare(
+          `SELECT question_number, group_number, answers, seq, received_at
+           FROM submissions WHERE session_id = ? AND group_number = ? ORDER BY question_number`,
+        )
+        .all(sessionId, groupNumber),
+    );
+  }
+
+  private mapSubmissions(rows: unknown[]): SubmissionRow[] {
+    return (
+      rows as Array<{
+        question_number: number;
+        group_number: number;
+        answers: string;
+        seq: number;
+        received_at: number;
+      }>
+    ).map((r) => ({
+      question: r.question_number,
+      groupNumber: r.group_number,
+      answers: JSON.parse(r.answers) as string[],
+      seq: r.seq,
+      receivedAt: r.received_at,
+    }));
+  }
 
   createSession(input: {
     code: string;
