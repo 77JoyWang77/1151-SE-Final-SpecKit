@@ -1,0 +1,243 @@
+// 真實 Google Sheets 冒煙測試（T039；issue #9；SC-001、SC-005、FR-001、FR-002、FR-006）。
+//
+// 本機手動執行，不進自動化測試：npm --prefix backend run smoke
+// 需要：.env 的 GOOGLE_APPLICATION_CREDENTIALS（service account 金鑰檔，不 commit），
+//       以及 SMOKE_SINGLE_URL／SMOKE_GROUP_URL／SMOKE_FIFTY_URL（範本副本連結，只放 .env，不 commit）。
+//
+// 每份試算表：
+//   1. 走完整匯入流程（buildApp + 真實 gateway → POST /import），量測耗時；50 題須在 10 秒內（SC-001）。
+//   2. 對每題的每個填空寫入測試答案（含 `=1+1` 等公式開頭字元），以 RAW 寫入後讀回顯示值，
+//      確認是純文字而非公式結果（FR-006），且第 i 個答案落在第 i 個填空（題組，SC-005）。
+//   3. 確認填空以外的儲存格與合併範圍完全沒有變動；重複寫入同樣內容結果相同（FR-007）。
+//   4. 最後一律把填空還原為原本的內容（finally）。
+// 輸出不含金鑰、token 或試算表連結。
+
+import { Writable } from 'node:stream';
+import type { sheets_v4 } from 'googleapis';
+import { loadConfig } from '../src/config.js';
+import { buildApp } from '../src/server.js';
+import type { SheetData } from '../src/guided-notes/gateway.js';
+import { parseA1 } from '../src/guided-notes/fake-gateway.js';
+import {
+  createSheetsClient,
+  GoogleSheetsGateway,
+  loadServiceAccount,
+  spreadsheetIdFromUrl,
+} from '../src/guided-notes/google-sheets-gateway.js';
+import { parseGuidedNotes } from '../src/guided-notes/select-sheet.js';
+import { toA1 } from '../src/guided-notes/parser.js';
+
+const IMPORT_LIMIT_MS = 10_000;
+/** 依序用於每個填空的測試答案；前幾個以公式字元開頭，必須以純文字保存。 */
+const PROBES = ['=1+1', '+886', '-5', '@user', '=SUM(A1:A2)', '一般答案'];
+
+interface Check {
+  name: string;
+  ok: boolean;
+  detail: string;
+}
+
+const results: Check[] = [];
+function check(name: string, ok: boolean, detail = ''): void {
+  results.push({ name, ok, detail });
+  console.log(`  ${ok ? '✅' : '❌'} ${name}${detail ? `：${detail}` : ''}`);
+}
+
+const sheetRef = (title: string, cell: string) => `'${title.replace(/'/g, "''")}'!${cell}`;
+const cellAt = (sheet: SheetData, a1: string) => {
+  const { row, col } = parseA1(a1);
+  return sheet.values[row]?.[col] ?? '';
+};
+
+/** 完整匯入流程：建立活動（記憶體資料庫）並呼叫 POST /import，量測耗時。 */
+async function timedImport(sheetUrl: string) {
+  // 伺服器請求日誌對冒煙測試沒有用處，丟棄以保持輸出精簡。
+  const quiet = new Writable({ write: (_chunk, _enc, done) => done() });
+  const app = await buildApp({ ...loadConfig(), dbPath: ':memory:' }, { logStream: quiet });
+  try {
+    const created = await app.inject({
+      method: 'POST',
+      url: '/api/sessions',
+      payload: { teacherPassword: 'smoke-test-pass', groupCount: 3 },
+    });
+    const { code, teacherToken } = created.json() as { code: string; teacherToken: string };
+    const started = performance.now();
+    const res = await app.inject({
+      method: 'POST',
+      url: `/api/sessions/${code}/import`,
+      headers: { authorization: `Bearer ${teacherToken}` },
+      payload: { sheetUrl },
+    });
+    const ms = Math.round(performance.now() - started);
+    return { status: res.statusCode, body: res.json() as Record<string, unknown>, ms };
+  } finally {
+    await app.close();
+  }
+}
+
+async function writeRaw(
+  api: sheets_v4.Sheets,
+  spreadsheetId: string,
+  data: Array<{ range: string; value: string }>,
+): Promise<void> {
+  await api.spreadsheets.values.batchUpdate({
+    spreadsheetId,
+    requestBody: {
+      valueInputOption: 'RAW',
+      data: data.map((d) => ({ range: d.range, values: [[d.value]] })),
+    },
+  });
+}
+
+async function smoke(label: string, sheetUrl: string, opts: { writeTest: boolean }) {
+  console.log(`\n▶ ${label}`);
+  const credentials = loadConfig().googleCredentialsPath;
+  const gateway = new GoogleSheetsGateway(credentials);
+  const spreadsheetId = spreadsheetIdFromUrl(sheetUrl);
+  if (!spreadsheetId) {
+    check(`${label}：連結格式`, false, '不是 Google 試算表連結');
+    return;
+  }
+
+  // 1. 完整匯入流程與耗時
+  const imported = await timedImport(sheetUrl);
+  const questions = (imported.body.questions ?? []) as Array<{
+    number: number;
+    blankCount: number;
+  }>;
+  check(
+    `${label}：匯入`,
+    imported.status === 200,
+    imported.status === 200
+      ? `${questions.length} 題（${questions.map((q) => `${q.number}:${q.blankCount}格`).join(' ')}）`
+      : `${imported.status} ${String(imported.body.error)} ${String(imported.body.message)}`,
+  );
+  check(
+    `${label}：匯入耗時 ≤ ${IMPORT_LIMIT_MS / 1000} 秒`,
+    imported.ms <= IMPORT_LIMIT_MS,
+    `${imported.ms} ms`,
+  );
+  if (imported.status !== 200 || !opts.writeTest) return;
+
+  // 2. 寫入測試：每題每個填空寫入不同的測試答案
+  const before = await gateway.read(sheetUrl);
+  const parsed = parseGuidedNotes(before);
+  if (!parsed.ok) {
+    check(`${label}：解析`, false, parsed.error);
+    return;
+  }
+  const sheet = before.find((s) => s.gid === parsed.gid)!;
+  const anchors = parsed.questions.flatMap((q) =>
+    q.blanks.map((cell, i) => ({ question: q.number, index: i + 1, cell })),
+  );
+  const planned = anchors.map((a, k) => ({
+    ...a,
+    original: cellAt(sheet, a.cell),
+    // 依序輪流使用測試答案；相鄰填空（同一題組）的答案必不相同，可驗證第 i 個答案落在第 i 個填空。
+    probe: PROBES[k % PROBES.length]!,
+  }));
+
+  const api = await createSheetsClient(loadServiceAccount(credentials!));
+  try {
+    const writes = planned.map((p) => ({ range: sheetRef(sheet.title, p.cell), value: p.probe }));
+    await writeRaw(api, spreadsheetId, writes);
+    const after = await gateway.read(sheetUrl);
+    const afterSheet = after.find((s) => s.gid === parsed.gid)!;
+
+    const mismatched = planned.filter((p) => cellAt(afterSheet, p.cell) !== p.probe);
+    check(
+      `${label}：每個填空寫入並讀回原字串（第 i 個答案在第 i 個填空）`,
+      mismatched.length === 0,
+      mismatched.length === 0
+        ? `${planned.length} 格`
+        : mismatched
+            .map((p) => `${p.cell}=${JSON.stringify(cellAt(afterSheet, p.cell))}`)
+            .join(', '),
+    );
+    check(
+      `${label}：\`=1+1\` 以純文字保存（顯示值不是 2）`,
+      cellAt(afterSheet, planned[0]!.cell) === '=1+1',
+      `${planned[0]!.cell} 顯示 ${JSON.stringify(cellAt(afterSheet, planned[0]!.cell))}`,
+    );
+
+    // 3. 填空以外沒有變動、合併範圍不變
+    const written = new Set(planned.map((p) => p.cell));
+    const rows = Math.max(sheet.values.length, afterSheet.values.length);
+    const changed: string[] = [];
+    for (let r = 0; r < rows; r++) {
+      const cols = Math.max(sheet.values[r]?.length ?? 0, afterSheet.values[r]?.length ?? 0);
+      for (let c = 0; c < cols; c++) {
+        const a1 = toA1(r, c);
+        if (written.has(a1)) continue;
+        if ((sheet.values[r]?.[c] ?? '') !== (afterSheet.values[r]?.[c] ?? '')) changed.push(a1);
+      }
+    }
+    check(`${label}：填空以外的儲存格沒有變動`, changed.length === 0, changed.join(', '));
+    check(
+      `${label}：合併範圍沒有變動`,
+      JSON.stringify(sheet.merges) === JSON.stringify(afterSheet.merges),
+      `${afterSheet.merges.length} 個`,
+    );
+    check(
+      `${label}：其他工作表沒有變動`,
+      JSON.stringify(before.filter((s) => s.gid !== parsed.gid)) ===
+        JSON.stringify(after.filter((s) => s.gid !== parsed.gid)),
+    );
+
+    // 重複寫入相同內容，結果相同（冪等）
+    await writeRaw(api, spreadsheetId, writes);
+    const again = await gateway.read(sheetUrl);
+    check(
+      `${label}：重複寫入結果相同`,
+      JSON.stringify(again.find((s) => s.gid === parsed.gid)!.values) ===
+        JSON.stringify(afterSheet.values),
+    );
+  } finally {
+    // 4. 還原填空原本的內容
+    await writeRaw(
+      api,
+      spreadsheetId,
+      planned.map((p) => ({ range: sheetRef(sheet.title, p.cell), value: p.original })),
+    );
+    const restored = await gateway.read(sheetUrl);
+    check(
+      `${label}：已還原為原本內容`,
+      JSON.stringify(restored.find((s) => s.gid === parsed.gid)!.values) ===
+        JSON.stringify(sheet.values),
+    );
+  }
+}
+
+async function main(): Promise<void> {
+  const config = loadConfig();
+  if (!config.googleCredentialsPath) {
+    console.error('請先在 .env 設定 GOOGLE_APPLICATION_CREDENTIALS。');
+    process.exit(1);
+  }
+  const targets: Array<[string, string | undefined, boolean]> = [
+    ['單題範本', process.env.SMOKE_SINGLE_URL, true],
+    ['題組範本', process.env.SMOKE_GROUP_URL, true],
+    ['50 題', process.env.SMOKE_FIFTY_URL, false],
+  ];
+  for (const [label, url, writeTest] of targets) {
+    if (!url) {
+      console.log(`\n▶ ${label}：未設定連結，略過`);
+      continue;
+    }
+    try {
+      await smoke(label, url, { writeTest });
+    } catch (err) {
+      check(
+        `${label}：執行`,
+        false,
+        err instanceof Error ? `${err.name}: ${err.message}` : '未知錯誤',
+      );
+    }
+  }
+
+  const failed = results.filter((r) => !r.ok);
+  console.log(`\n結果：${results.length - failed.length}/${results.length} 項通過`);
+  process.exit(failed.length === 0 ? 0 : 1);
+}
+
+await main();
