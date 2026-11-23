@@ -41,7 +41,11 @@ const baseState = (over: Partial<SessionState> = {}): SessionState => ({
   ...over,
 });
 
-function harness(role: 'TEACHER' | 'STUDENT' = 'STUDENT', states: SessionState[] = [baseState()]) {
+function harness(
+  role: 'TEACHER' | 'STUDENT' = 'STUDENT',
+  states: SessionState[] = [baseState()],
+  autoOpen = true,
+) {
   const log: string[] = [];
   const sources: FakeEventSource[] = [];
   const emitted: SessionState[] = [];
@@ -69,6 +73,8 @@ function harness(role: 'TEACHER' | 'STUDENT' = 'STUDENT', states: SessionState[]
       log.push(`open:${ticket}`);
       const es = new FakeEventSource(ticket, log);
       sources.push(es);
+      // 監聽器在本函式回傳後才會註冊，故以 microtask 模擬「連線已開啟」。
+      if (autoOpen) queueMicrotask(() => es.emit('open'));
       return es;
     },
     onState: (s) => emitted.push(structuredClone(s)),
@@ -103,6 +109,31 @@ describe('SyncClient 連線與同步流程 (T029/T030)', () => {
     const h = harness();
     await h.client.start();
     expect(h.log.slice(0, 3)).toEqual(['getTicket', 'open:t1', 'getState']);
+  });
+
+  it('連線 open 之前不抓快照；open 之後才呼叫 getState（Codex P0 回歸）', async () => {
+    const h = harness('STUDENT', [baseState()], false);
+    const started = h.client.start();
+    await h.flush();
+    expect(h.log).toEqual(['getTicket', 'open:t1']); // 連線尚未開啟：不得抓快照
+    h.sources[0]!.emit('open');
+    await started;
+    await h.flush();
+    expect(h.log.slice(0, 3)).toEqual(['getTicket', 'open:t1', 'getState']);
+    expect(h.emitted).toHaveLength(1);
+  });
+
+  it('連線在 open 前就出錯：不抓快照，close 後退避重連', async () => {
+    const h = harness('STUDENT', [baseState()], false);
+    const started = h.client.start();
+    await h.flush();
+    h.sources[0]!.emit('error');
+    await started;
+    await h.flush();
+    expect(h.log).not.toContain('getState');
+    expect(h.log).toContain('close:t1');
+    expect(h.timers).toHaveLength(1);
+    expect(h.timers[0]!.ms).toBe(1000);
   });
 
   it('快照 V 之前（含等於）的事件被丟棄，之後的依 version 由小到大套用（即使亂序到達）', async () => {
@@ -311,7 +342,10 @@ describe('SyncClient 連線與同步流程 (T029/T030)', () => {
         },
       },
       createEventSource: () => ({
-        addEventListener: () => undefined,
+        // 連線一建立就視為已開啟，讓流程進到抓快照的步驟。
+        addEventListener: (type, fn) => {
+          if (type === 'open') queueMicrotask(() => fn({}));
+        },
         close: () => log.push('close'),
       }),
       onState: () => undefined,

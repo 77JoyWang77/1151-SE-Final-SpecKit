@@ -1,6 +1,6 @@
 // SSE 同步客戶端（T029，依 contracts/sse-events.md 的「連線與同步流程」）。
 //
-// 1. 取得票券並建立 EventSource，先開始接收並「暫存」事件，尚不套用。
+// 1. 取得票券並建立 EventSource，等 open（伺服器已登記連線）後才開始暫存事件、尚不套用。
 // 2. 呼叫 GET /state 取得快照與其 version = V（老師端與學生端都只用這一個端點）。
 // 3. 以快照取代本地狀態。
 // 4. 依 version 由小到大套用暫存事件中 version > V 者；version ≤ V 的已包含在快照中，丟棄。
@@ -172,7 +172,16 @@ export class SyncClient {
     for (const type of EVENT_TYPES) {
       source.addEventListener(type, (e) => this.onEvent(gen, type, e.data));
     }
-    source.addEventListener('error', () => this.fail(gen));
+    // 先等連線「開啟」（伺服器已登記此連線）才抓快照；否則快照與訂閱之間發生的事件會同時漏掉。
+    const opened = new Promise<boolean>((resolve) => {
+      source.addEventListener('open', () => resolve(true));
+      source.addEventListener('error', () => {
+        this.fail(gen);
+        resolve(false);
+      });
+    });
+    if (!(await opened)) return;
+    if (gen !== this.gen) return;
 
     let snapshot: SessionState;
     try {

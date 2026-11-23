@@ -33,14 +33,6 @@ export function registerEventRoutes(app: FastifyInstance): void {
 
       reply.hijack();
       const raw = reply.raw;
-      raw.writeHead(200, {
-        'Content-Type': 'text/event-stream',
-        'Cache-Control': 'no-cache, no-transform',
-        Connection: 'keep-alive',
-        'X-Accel-Buffering': 'no',
-      });
-      raw.write(': connected\n\n');
-
       const conn = {
         sessionId: binding.sessionId,
         role: binding.role,
@@ -51,8 +43,16 @@ export function registerEventRoutes(app: FastifyInstance): void {
         },
         end: () => raw.end(),
       };
+      // 先登記連線，再送出標頭：客戶端看到 open 時，伺服器必定已開始轉發事件。
       app.hub.add(conn);
       raw.on('close', () => app.hub.remove(conn));
+      raw.writeHead(200, {
+        'Content-Type': 'text/event-stream',
+        'Cache-Control': 'no-cache, no-transform',
+        Connection: 'keep-alive',
+        'X-Accel-Buffering': 'no',
+      });
+      raw.write(': connected\n\n');
       return reply;
     },
   );
