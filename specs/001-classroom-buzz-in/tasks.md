@@ -100,14 +100,14 @@
 
 - [X] T031 [P] [US1] 建立範本快照 `backend/tests/fixtures/single-template.json`、`group-template.json`（儲存格值＋合併範圍；內容取自兩份課程範本的結構，不含任何個資或金鑰），以及 `single-template-variant.json`（**單題但版面不同**的變體：表頭列位置不同、題數不同、題與題之間有分隔列），用來證明解析與匯出不依賴固定位置（SC-005、constitution IV）；題組快照須含單題與題組混合的題號
 - [X] T032 [P] [US1] 解析器單元測試 `backend/tests/unit/parser.test.ts`：單題範本得 6 題、每題 1 個填空且錨點為作答欄合併範圍左上角（例 `G5`）；表頭列位置移動、新增題目後仍正確（FR-002）；題組快照：題號儲存格垂直合併者得多個填空，錨點依由上到下排序，`blankCount` 正確，單題與題組混合時各題互不影響；作答欄有無「（1）」標記都能解析；某題號列範圍內無作答儲存格 → `BLANK_NOT_FOUND`（指出題號）；無表頭或無題號 → `NO_QUESTIONS`；單題範本、題組範本與 `single-template-variant.json` 都須正確解析出各自的題號與錨點
-- [ ] T033 [P] [US1] 效能測試 `backend/tests/integration/import-perf.test.ts`：以自行建立的 `backend/tests/fixtures/fifty-questions.json`（50 題的快照，供 US6 效能測試共用）經 `FakeGuidedNotesGateway` 匯入，斷言解析與寫入資料庫在 10 秒內（SC-001）；真實 Google Sheets 的 50 題耗時與 10 秒門檻由 T039 驗證
-- [ ] T034 [P] [US1] 契約與整合測試 `backend/tests/integration/import.test.ts`：`POST /import` 成功回題號清單、`version` +1 並對所有連線推送 `questions` 事件；階段非 `NOT_STARTED` 回 `409 INVALID_PHASE`；無效連結、無權存取回明確錯誤且不建立或變更活動；**題組版面**：以 `group-template.json` 快照（經 `FakeGuidedNotesGateway`）匯入，回傳的題號與 `blankCount` 與快照一致，且 `questions` 事件含 `blankCount`（SC-005）；某題號找不到填空格回 `422 BLANK_NOT_FOUND` 且不建立或變更活動；回應須符合 `contracts/openapi.yaml` 的 schema（使用 T015 的工具）
+- [X] T033 [P] [US1] 效能測試 `backend/tests/integration/import-perf.test.ts`：以自行建立的 `backend/tests/fixtures/fifty-questions.json`（50 題的快照，供 US6 效能測試共用）經 `FakeGuidedNotesGateway` 匯入，斷言解析與寫入資料庫在 10 秒內（SC-001）；真實 Google Sheets 的 50 題耗時與 10 秒門檻由 T039 驗證
+- [X] T034 [P] [US1] 契約與整合測試 `backend/tests/integration/import.test.ts`：`POST /import` 成功回題號清單、`version` +1 並對所有連線推送 `questions` 事件；階段非 `NOT_STARTED` 回 `409 INVALID_PHASE`；無效連結、無權存取回明確錯誤且不建立或變更活動；**題組版面**：以 `group-template.json` 快照（經 `FakeGuidedNotesGateway`）匯入，回傳的題號與 `blankCount` 與快照一致，且 `questions` 事件含 `blankCount`（SC-005）；某題號找不到填空格回 `422 BLANK_NOT_FOUND` 且不建立或變更活動；回應須符合 `contracts/openapi.yaml` 的 schema（使用 T015 的工具）
 
 ### Implementation
 
 - [X] T035 [US1] 實作 `backend/src/guided-notes/parser.ts`：純函式 `parse(grid, merges)`；先在前 N 列找同時含「題號」與「作答」文字的表頭列決定欄位；其下題號欄為數字的儲存格即一題，列範圍為該儲存格的合併範圍；範圍內作答欄的每個合併範圍左上角即一個填空，由上到下排序，輸出每題 `blanks` 與 `blankCount`；不寫死欄位或列號（research D9）
-- [ ] T036 [US1] 實作 `backend/src/guided-notes/google-sheets-gateway.ts` 的讀取部分：以 service account 讀取試算表網址對應的儲存格值與合併範圍；錯誤分類為「無效連結」「無權存取」「讀取失敗」
-- [ ] T037 [US1] 實作 `POST /api/sessions/{code}/import`（`backend/src/api/teacher.routes.ts`）：`requireTeacher`、階段須為 `NOT_STARTED`、`sheetUrl` 最長 2048、呼叫 gateway 與 parser、成功時以 `withVersionBump` 在同一交易內寫入 `questions` 與 `sheet_url`，**commit 後**才依回傳值推送 `questions` 事件；失敗不寫入任何資料，也不發布事件
+- [X] T036 [US1] 實作 `backend/src/guided-notes/google-sheets-gateway.ts` 的讀取部分：以 service account 讀取試算表網址對應的儲存格值與合併範圍；錯誤分類為「無效連結」「無權存取」「讀取失敗」
+- [X] T037 [US1] 實作 `POST /api/sessions/{code}/import`（`backend/src/api/teacher.routes.ts`）：`requireTeacher`、階段須為 `NOT_STARTED`、`sheetUrl` 最長 2048、呼叫 gateway 與 parser、成功時以 `withVersionBump` 在同一交易內寫入 `questions` 與 `sheet_url`，**commit 後**才依回傳值推送 `questions` 事件；失敗不寫入任何資料，也不發布事件
 - [ ] T038 [P] [US1] 老師端匯入畫面 `frontend/src/pages/TeacherConsole.tsx`：貼上連結、匯入、顯示題號清單與明確錯誤；題號清單顯示各題填空數量；重新匯入以新清單取代舊清單
 - [ ] T039 [P] [US1] 撰寫 `backend/scripts/sheets-smoke.ts`（與 googleapis、tsx 同在 `backend/` 套件內，並在 `backend/package.json` 加 `smoke` 指令，從 repo 根目錄以 `npm --prefix backend run smoke` 執行）：以真實憑證讀取與寫入範本副本的作答儲存格（含合併儲存格、`=1+1` 以純文字寫入）；另須對一份**真實的 50 題 Google Sheet**（以單題範本副本擴充到 50 題，由使用者準備）走完整匯入流程（讀取、解析、列出題號），量測並印出耗時，**超過 10 秒即視為不通過**（SC-001），結果記錄於 issue #9；本機執行、不進自動化測試（對應 issue #9；**憑證由使用者本機提供，不得 commit**）；另對**真實的題組範本副本**執行匯入，須正確列出各題號與填空數量，並對其題組題號寫入與讀回每個子題格，確認寫入位置正確（驗證 SC-005 的題組部分）
 

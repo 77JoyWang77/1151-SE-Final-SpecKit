@@ -1,6 +1,7 @@
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import { hashToken, isStudent, isTeacher, type AuthContext } from '../domain/access.js';
 import type { Db } from '../store/db.js';
+import type { GuidedNotesGateway } from '../guided-notes/gateway.js';
 import type { Repositories } from '../store/repositories.js';
 import type { EventBus } from '../sync/event-bus.js';
 import type { SseHub } from '../sync/sse-hub.js';
@@ -17,6 +18,7 @@ declare module 'fastify' {
     bus: EventBus;
     hub: SseHub;
     tickets: TicketStore;
+    gateway: GuidedNotesGateway;
   }
 }
 

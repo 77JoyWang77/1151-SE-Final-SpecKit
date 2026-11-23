@@ -152,9 +152,10 @@ paths:
                     items: { $ref: '#/components/schemas/QuestionInfo' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/InvalidPhase' }
         '422':
-          description: 無法匯入；`error` 為 `SHEET_UNREADABLE` / `PERMISSION_DENIED` / `NO_QUESTIONS` / `BLANK_NOT_FOUND`（某題號底下找不到填空格，`message` 指出題號）
+          description: 無法匯入；`error` 為 `VALIDATION_ERROR`（`sheetUrl` 缺少、不是 http(s) 網址或超過 2048 字元）/ `SHEET_UNREADABLE` / `PERMISSION_DENIED` / `NO_QUESTIONS` / `BLANK_NOT_FOUND`（某題號底下找不到填空格，`message` 指出題號）/ `DUPLICATE_QUESTION`（同一工作表題號重複，`message` 指出題號）。任何一種失敗都不建立或變更活動，也不發布事件
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Error' }

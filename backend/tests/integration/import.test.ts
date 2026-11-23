@@ -390,3 +390,67 @@ describe('Gateway 讀取失敗', () => {
     await expectUnchanged(before);
   });
 });
+
+describe('POST /api/sessions/{code}/import：多個工作表、重複題號與競爭', () => {
+  it('多個工作表：略過沒有表頭的說明頁，採用第一個找得到題號的工作表', async () => {
+    const url = 'https://docs.google.com/spreadsheets/d/multi-sheet/edit';
+    const intro: SheetData = { gid: 7, title: '說明', values: [['請先閱讀以下說明']], merges: [] };
+    gateway.load(url, [intro, ...loadFixture('group-template.json')]);
+    const res = await importSheet(url);
+    expect(res.statusCode).toBe(200);
+    expect(res.body).toEqual({ questions: GROUP_QUESTIONS });
+    expect(new Set(questionRows().map((r) => r.sheet_gid))).toEqual(new Set([0]));
+  });
+
+  it('422 DUPLICATE_QUESTION：同一工作表題號重複時拒絕，message 指出題號', async () => {
+    const url = 'https://docs.google.com/spreadsheets/d/duplicate/edit';
+    const [sheet] = loadFixture('single-template.json');
+    const row = sheet!.values.findIndex((r) => r[1] === '4');
+    sheet!.values[row]![1] = '2';
+    gateway.load(url, [sheet!]);
+    const before = snapshot();
+    const res = await importSheet(url);
+    expect(res.statusCode).toBe(422);
+    expect(res.body).toMatchObject({ error: 'DUPLICATE_QUESTION' });
+    expect((res.body as { message: string }).message).toContain('2');
+    await expectUnchanged(before);
+  });
+
+  it('409：讀取 Google 期間階段已被改為進行中 → 整筆回復，不寫入也不發布事件', async () => {
+    await app.close();
+    const slow: GuidedNotesGateway = {
+      read: async (url) => {
+        // 模擬老師在另一個分頁於讀取期間開始搶答。
+        app.db.prepare('UPDATE sessions SET phase = ? WHERE code = ?').run('IN_PROGRESS', code);
+        return gateway.read(url);
+      },
+      writeCells: async () => undefined,
+    };
+    await setup(slow);
+    const t = await openSse(teacher);
+    const before = snapshot();
+    const res = await importSheet(SINGLE_URL);
+    expect(res.statusCode).toBe(409);
+    expect(res.body).toMatchObject({ error: 'INVALID_PHASE' });
+    await expectUnchanged({ ...before, session: { ...before.session, phase: 'IN_PROGRESS' } }, [t]);
+  });
+
+  it('404：活動代碼不存在', async () => {
+    const res = await injectAndValidate(app, {
+      method: 'POST',
+      url: '/api/sessions/ZZZZZZ/import',
+      headers: { authorization: `Bearer ${teacher}` },
+      payload: { sheetUrl: SINGLE_URL },
+    });
+    expect(res.statusCode).toBe(404);
+  });
+
+  it.each(['not a url', 'ftp://docs.google.com/spreadsheets/d/x/edit', '   '])(
+    '422 VALIDATION_ERROR：sheetUrl = %j',
+    async (sheetUrl) => {
+      const res = await importSheet(sheetUrl);
+      expect(res.statusCode).toBe(422);
+      expect(res.body).toMatchObject({ error: 'VALIDATION_ERROR' });
+    },
+  );
+});

@@ -15,7 +15,7 @@ import { buildState } from '../sync/state.js';
 
 const CODE_PATTERN = /^[A-Z0-9]{6}$/;
 
-function asRecord(body: unknown): Record<string, unknown> {
+export function asRecord(body: unknown): Record<string, unknown> {
   return typeof body === 'object' && body !== null && !Array.isArray(body)
     ? (body as Record<string, unknown>)
     : {};

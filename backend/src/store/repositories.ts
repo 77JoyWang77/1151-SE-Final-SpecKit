@@ -143,6 +143,27 @@ export class Repositories {
     return existed !== undefined;
   }
 
+  /**
+   * 以新匯入的題目清單取代舊清單，並記錄連結（T037）。須在 withVersionBump 的交易內呼叫，
+   * 確保「刪除舊題、寫入新題、更新連結、版本 +1」全部一起成功或一起回復。
+   */
+  replaceQuestions(
+    sessionId: number,
+    sheetUrl: string,
+    sheetGid: number,
+    questions: Array<{ number: number; blanks: string[] }>,
+  ): void {
+    this.db.prepare('DELETE FROM questions WHERE session_id = ?').run(sessionId);
+    const insert = this.db.prepare(
+      `INSERT INTO questions (session_id, number, sheet_gid, blank_cells, blank_count)
+       VALUES (?, ?, ?, ?, ?)`,
+    );
+    for (const q of questions) {
+      insert.run(sessionId, q.number, sheetGid, JSON.stringify(q.blanks), q.blanks.length);
+    }
+    this.db.prepare('UPDATE sessions SET sheet_url = ? WHERE id = ?').run(sheetUrl, sessionId);
+  }
+
   /** 全部組別的提交（僅供老師端；呼叫者負責授權）。 */
   listSubmissions(sessionId: number): SubmissionRow[] {
     return this.mapSubmissions(
