@@ -366,7 +366,7 @@ components:
       required: [code, phase, groupCount, questions, version]
       properties:
         code: { type: string }
-        version: { type: integer, description: 快照當下的事件版本號，供 SSE 重連時排序（見 sse-events.md） }
+        version: { type: integer, description: 快照當下的同步游標，供 SSE 重連時排序（見 sse-events.md）。老師為全域版本號；學生為只含「公開變更加自己組別變更」的游標，**不是**全域版本號，也與 seq 無關 }
         phase: { type: string, enum: [NOT_STARTED, IN_PROGRESS, ENDED] }
         groupCount: { type: integer }
         questions:
