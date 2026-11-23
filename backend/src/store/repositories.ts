@@ -95,6 +95,14 @@ export class Repositories {
     ).map((r) => ({ number: r.number, blankCount: r.blank_count }));
   }
 
+  /** 題目所在工作表的 gid（匯入時記錄；同一活動的題目來自同一工作表）。尚未匯入時回 undefined。 */
+  getQuestionSheetGid(sessionId: number): number | undefined {
+    const r = this.db
+      .prepare('SELECT sheet_gid FROM questions WHERE session_id = ? LIMIT 1')
+      .get(sessionId) as { sheet_gid: number } | undefined;
+    return r?.sheet_gid;
+  }
+
   /** 寫入階段；必須在 withVersionBump 的交易內呼叫（前置條件檢查與寫入同一個交易）。 */
   setPhase(sessionId: number, phase: Phase): void {
     this.db.prepare('UPDATE sessions SET phase = ? WHERE id = ?').run(phase, sessionId);
