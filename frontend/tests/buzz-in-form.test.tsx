@@ -201,6 +201,38 @@ describe('送出與修改（FR-015）', () => {
     await act(async () => release({ accepted: true, revised: false }));
   });
 
+  it('等待回應期間繼續編輯：成功回應不會吃掉尚未送出的新草稿', async () => {
+    let release!: (v: { accepted: true; revised: boolean }) => void;
+    const submit = vi.fn(
+      () => new Promise<{ accepted: true; revised: boolean }>((r) => (release = r)),
+    );
+    await renderBoard(state(), { submit } as unknown as Partial<ApiClient>);
+    fill('A');
+    fireEvent.click(submitButton()!);
+    fill('B'); // 回應還沒回來，學生又改了內容
+    await act(async () => release({ accepted: true, revised: false }));
+    expect(values()).toEqual(['B']); // 新草稿保留
+    expect(screen.getByTestId('received-status').textContent).toBe('已收到'); // A 已被接受
+    expect(screen.queryByText(/同組成員剛更新/)).toBeNull(); // 這是自己的送出，不是隊友
+    expect(submitButton()?.textContent).toBe('重新送出');
+    expect(submitButton()!.disabled).toBe(false);
+  });
+
+  it('等待回應期間沒有編輯：成功後草稿清除，改由已送出的答案顯示', async () => {
+    let release!: (v: { accepted: true; revised: boolean }) => void;
+    const submit = vi.fn(
+      () => new Promise<{ accepted: true; revised: boolean }>((r) => (release = r)),
+    );
+    await renderBoard(state(), { submit } as unknown as Partial<ApiClient>);
+    fill(' A ');
+    fireEvent.click(submitButton()!);
+    await act(async () => release({ accepted: true, revised: false }));
+    expect(values()).toEqual(['A']);
+    // 之後隊友的 ack 能同步進來（代表草稿確實已清除，不再被視為編輯中）。
+    await emit('ack', { version: 11, question: 1, answers: ['隊友'], revised: true });
+    expect(values()).toEqual(['隊友']);
+  });
+
   it('用 Enter 觸發表單送出時，答案未填完也不會送出', async () => {
     const api = await renderBoard();
     select(2);

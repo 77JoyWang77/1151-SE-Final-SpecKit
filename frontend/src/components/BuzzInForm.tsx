@@ -93,11 +93,21 @@ export function BuzzInForm({ api, identity, phase, questions, mySubmissions, onA
       await api.submit(identity.code, identity.token, { question, answers });
       if (!mounted.current) return;
       onAccepted(question, answers);
-      // 草稿已成為伺服器上的答案，改由已送出的答案顯示（之後 ack 或修改都以它為準）。
       setDrafts((all) => {
-        const rest = { ...all };
-        delete rest[question];
-        return rest;
+        const draftNow = all[question];
+        if (!draftNow) return all;
+        const unchanged =
+          draftNow.values.length === answers.length &&
+          draftNow.values.every((v, i) => v.trim() === answers[i]);
+        if (unchanged) {
+          // 草稿已成為伺服器上的答案：改由已送出的答案顯示（之後 ack 或修改都以它為準）。
+          const rest = { ...all };
+          delete rest[question];
+          return rest;
+        }
+        // 等待回應期間又改了內容：保留新草稿，不可吃掉；基準換成自己剛送出的版本，
+        // 避免把自己的送出誤判成「同組成員剛更新」。
+        return { ...all, [question]: { ...draftNow, base: JSON.stringify(answers) } };
       });
     } catch (err) {
       if (!mounted.current) return;
