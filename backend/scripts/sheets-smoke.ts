@@ -1,6 +1,7 @@
 // 真實 Google Sheets 冒煙測試（T039；issue #9；SC-001、SC-005、FR-001、FR-002、FR-006）。
 //
 // 本機手動執行，不進自動化測試：npm --prefix backend run smoke
+// 首次準備 50 題試算表：npm --prefix backend run smoke -- --prepare-fifty
 // 需要：.env 的 GOOGLE_APPLICATION_CREDENTIALS（service account 金鑰檔，不 commit），
 //       以及 SMOKE_SINGLE_URL／SMOKE_GROUP_URL／SMOKE_FIFTY_URL（範本副本連結，只放 .env，不 commit）。
 //
@@ -28,6 +29,7 @@ import { parseGuidedNotes } from '../src/guided-notes/select-sheet.js';
 import { toA1 } from '../src/guided-notes/parser.js';
 
 const IMPORT_LIMIT_MS = 10_000;
+const FIFTY = 50;
 /** 依序用於每個填空的測試答案；前幾個以公式字元開頭，必須以純文字保存。 */
 const PROBES = ['=1+1', '+886', '-5', '@user', '=SUM(A1:A2)', '一般答案'];
 
@@ -208,12 +210,117 @@ async function smoke(label: string, sheetUrl: string, opts: { writeTest: boolean
   }
 }
 
+/**
+ * 準備 50 題試算表（只在帶 --prepare-fifty 時執行，且只作用於 SMOKE_FIFTY_URL 那份單題範本副本）。
+ * 把第 1 題那一組列（題目列＋其下分隔列）以 copyPaste 往下複製，合併範圍與格式一併帶過去，
+ * 再把題號改為 n、題目改為示例文字。已有 50 題以上時不做任何事，重複執行不會越長越多。
+ * 版面位置一律由解析結果與表頭文字動態判斷，不寫死列或欄。
+ */
+async function prepareFifty(sheetUrl: string): Promise<void> {
+  console.log('\n▶ 準備 50 題試算表');
+  const credentials = loadConfig().googleCredentialsPath!;
+  const spreadsheetId = spreadsheetIdFromUrl(sheetUrl);
+  if (!spreadsheetId) throw new Error('SMOKE_FIFTY_URL 不是 Google 試算表連結');
+  const sheets = await new GoogleSheetsGateway(credentials).read(sheetUrl);
+  const parsed = parseGuidedNotes(sheets);
+  if (!parsed.ok) throw new Error(`無法解析：${parsed.error}`);
+  const n = parsed.questions.length;
+  if (n >= FIFTY) {
+    console.log(`  已有 ${n} 題，略過`);
+    return;
+  }
+  if (n < 2 || parsed.questions.some((q) => q.blankCount !== 1)) {
+    throw new Error('請使用單題範本的副本（至少 2 題、每題 1 格）');
+  }
+  const sheet = sheets.find((s) => s.gid === parsed.gid)!;
+  const startRow = (q: { blanks: string[] }) => parseA1(q.blanks[0]!).row;
+  const first = parsed.questions[0]!;
+  const height = startRow(parsed.questions[1]!) - startRow(first);
+  const lastStart = startRow(parsed.questions[n - 1]!);
+  const header = sheet.values.findIndex((r) => r.some((v) => v.includes('題號')));
+  const numberCol = sheet.values[header]!.findIndex((v) => v.includes('題號'));
+  const textCol = sheet.values[header]!.findIndex((v) => v.includes('題目'));
+  const width = Math.max(...sheet.values.map((r) => r.length));
+
+  const api = await createSheetsClient(loadServiceAccount(credentials));
+  const meta = await api.spreadsheets.get({
+    spreadsheetId,
+    fields: 'sheets(properties(sheetId,gridProperties(rowCount)))',
+  });
+  const rowCount =
+    meta.data.sheets?.find((s) => s.properties?.sheetId === parsed.gid)?.properties?.gridProperties
+      ?.rowCount ?? 0;
+  const needed = lastStart + height * (FIFTY - n + 1);
+  const requests: sheets_v4.Schema$Request[] = [];
+  if (rowCount < needed) {
+    requests.push({
+      appendDimension: { sheetId: parsed.gid, dimension: 'ROWS', length: needed - rowCount },
+    });
+  }
+  const numbers = Array.from({ length: FIFTY - n }, (_, i) => n + 1 + i);
+  for (const [i] of numbers.entries()) {
+    const dest = lastStart + height * (i + 1);
+    requests.push({
+      copyPaste: {
+        source: {
+          sheetId: parsed.gid,
+          startRowIndex: startRow(first),
+          endRowIndex: startRow(first) + height,
+          startColumnIndex: 0,
+          endColumnIndex: width,
+        },
+        destination: {
+          sheetId: parsed.gid,
+          startRowIndex: dest,
+          endRowIndex: dest + height,
+          startColumnIndex: 0,
+          endColumnIndex: width,
+        },
+        pasteType: 'PASTE_NORMAL',
+      },
+    });
+  }
+  await api.spreadsheets.batchUpdate({ spreadsheetId, requestBody: { requests } });
+  await writeRaw(
+    api,
+    spreadsheetId,
+    numbers.flatMap((num, i) => {
+      const row = lastStart + height * (i + 1);
+      const cells = [{ range: sheetRef(sheet.title, toA1(row, numberCol)), value: String(num) }];
+      if (textCol >= 0) {
+        cells.push({
+          range: sheetRef(sheet.title, toA1(row, textCol)),
+          value: `示例題目 ${num}：請以簡答方式作答。`,
+        });
+      }
+      return cells;
+    }),
+  );
+  const after = parseGuidedNotes(await new GoogleSheetsGateway(credentials).read(sheetUrl));
+  check(
+    '準備 50 題：擴充後解析為 50 題、題號 1–50',
+    after.ok &&
+      after.questions.length === FIFTY &&
+      after.questions.every((q, i) => q.number === i + 1 && q.blankCount === 1),
+    after.ok ? `${after.questions.length} 題` : after.error,
+  );
+}
+
 async function main(): Promise<void> {
   const config = loadConfig();
   if (!config.googleCredentialsPath) {
     console.error('請先在 .env 設定 GOOGLE_APPLICATION_CREDENTIALS。');
     process.exit(1);
   }
+  if (process.argv.includes('--prepare-fifty')) {
+    const url = process.env.SMOKE_FIFTY_URL;
+    if (!url) {
+      console.error('請先在 .env 設定 SMOKE_FIFTY_URL。');
+      process.exit(1);
+    }
+    await prepareFifty(url);
+  }
+
   const targets: Array<[string, string | undefined, boolean]> = [
     ['單題範本', process.env.SMOKE_SINGLE_URL, true],
     ['題組範本', process.env.SMOKE_GROUP_URL, true],
