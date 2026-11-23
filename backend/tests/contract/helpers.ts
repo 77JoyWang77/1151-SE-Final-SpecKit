@@ -68,9 +68,9 @@ export interface ContractResult {
   raw: string;
 }
 
-function appendRecord(rec: { method: string; path: string; status: number }): void {
-  fs.mkdirSync(COVERAGE_DIR, { recursive: true });
-  fs.appendFileSync(COVERAGE_FILE, JSON.stringify(rec) + '\n');
+function appendRecord(rec: { method: string; path: string; status: number }, file: string): void {
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  fs.appendFileSync(file, JSON.stringify(rec) + '\n');
 }
 
 /**
@@ -82,7 +82,14 @@ export function assertMatchesContract(
   pathTemplate: string,
   status: number,
   body: unknown,
-  { record = true }: { record?: boolean } = {},
+  {
+    record = true,
+    coverageFile = COVERAGE_FILE,
+  }: {
+    record?: boolean;
+    /** 覆蓋紀錄檔位置；預設為正式紀錄檔，只有工具本身的單元測試會改用暫存檔。 */
+    coverageFile?: string;
+  } = {},
 ): void {
   const { doc, ajv } = load();
   const m = method.toLowerCase();
@@ -113,7 +120,7 @@ export function assertMatchesContract(
       );
     }
   }
-  if (record) appendRecord({ method: m.toUpperCase(), path: pathTemplate, status });
+  if (record) appendRecord({ method: m.toUpperCase(), path: pathTemplate, status }, coverageFile);
 }
 
 /** 以 inject() 發請求，並驗證回應符合契約（含紀錄覆蓋）。 */

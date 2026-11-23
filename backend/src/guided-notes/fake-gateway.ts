@@ -58,19 +58,25 @@ export class FakeGuidedNotesGateway implements GuidedNotesGateway {
       this.failWrites--;
       throw new GuidedNotesError('WRITE_FAILED', '寫入 Guided Notes 失敗，請稍後重試。');
     }
-    // 先全部驗證，再套用，確保失敗時不留下部分寫入。
-    for (const w of writes) {
-      if (!sheets.some((s) => s.gid === w.gid)) {
-        throw new GuidedNotesError('WRITE_FAILED', `找不到工作表 ${w.gid}。`);
+    // 第一階段：在修改任何資料前，先解析並驗證整批（工作表是否存在、A1 地址是否有效），
+    // 確保任何一筆無效都整批失敗，不留下部分寫入。
+    const planned = writes.map((w) => {
+      const sheet = sheets.find((s) => s.gid === w.gid);
+      if (!sheet) throw new GuidedNotesError('WRITE_FAILED', `找不到工作表 ${w.gid}。`);
+      let pos: { row: number; col: number };
+      try {
+        pos = parseA1(w.cell);
+      } catch {
+        throw new GuidedNotesError('WRITE_FAILED', `無效的儲存格地址：${w.cell}。`);
       }
-    }
-    for (const w of writes) {
-      const sheet = sheets.find((s) => s.gid === w.gid)!;
-      const { row, col } = parseA1(w.cell);
+      return { sheet, ...pos, value: w.value };
+    });
+    // 第二階段：全部驗證通過後才套用。
+    for (const { sheet, row, col, value } of planned) {
       while (sheet.values.length <= row) sheet.values.push([]);
       const r = sheet.values[row]!;
       while (r.length <= col) r.push('');
-      r[col] = w.value; // 純文字，不當公式求值
+      r[col] = value; // 純文字，不當公式求值
     }
     this.writes.push({ url, writes: clone(writes) });
   }

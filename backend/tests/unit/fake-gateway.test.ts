@@ -90,6 +90,31 @@ describe('FakeGuidedNotesGateway (T013/T014)', () => {
     expect(JSON.stringify(await gw.read(URL1))).toBe(once);
   });
 
+  it('整批寫入中任何一筆無效，整批失敗且表格保持不變、不記錄寫入（無部分寫入）', async () => {
+    const gw = makeGateway();
+    const before = JSON.stringify(await gw.read(URL1));
+
+    // 第一筆有效、第二筆地址無效
+    await expect(
+      gw.writeCells(URL1, [
+        { gid: 0, cell: 'A1', value: 'changed' },
+        { gid: 0, cell: 'INVALID', value: 'x' },
+      ]),
+    ).rejects.toMatchObject({ code: 'WRITE_FAILED' });
+    expect(JSON.stringify(await gw.read(URL1))).toBe(before);
+    expect(gw.writes).toEqual([]);
+
+    // 第一筆有效、第二筆工作表不存在
+    await expect(
+      gw.writeCells(URL1, [
+        { gid: 0, cell: 'A1', value: 'changed' },
+        { gid: 99, cell: 'A1', value: 'x' },
+      ]),
+    ).rejects.toMatchObject({ code: 'WRITE_FAILED' });
+    expect(JSON.stringify(await gw.read(URL1))).toBe(before);
+    expect(gw.writes).toEqual([]);
+  });
+
   it('寫入不存在的工作表 gid → WRITE_FAILED', async () => {
     const gw = makeGateway();
     await expect(gw.writeCells(URL1, [{ gid: 99, cell: 'A1', value: 'x' }])).rejects.toMatchObject({
