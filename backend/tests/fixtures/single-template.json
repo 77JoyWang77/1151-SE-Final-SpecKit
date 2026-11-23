@@ -1,0 +1,49 @@
+{
+  "description": "單題範本結構快照（依課程「單題範本」畫面重建；題目文字為示例）。表頭第 4 列：題號 B、題目 C:F、作答 G:H（合併）；6 題位於第 5、7、9、11、13、15 列，其間為分隔列。預期錨點 G5、G7、G9、G11、G13、G15。",
+  "sheets": [
+    {
+      "gid": 1167716485,
+      "title": "學習單",
+      "values": [
+        ["", "", "", "", "", "", "", ""],
+        ["", "計算機概論基礎 學習單", "", "", "", "", "", ""],
+        ["", "", "", "", "", "", "", ""],
+        ["", "題號", "題目", "", "", "", "作答", ""],
+        ["", "1", "示例題目 1：請以簡答方式作答。", "", "", "", "", ""],
+        ["", "", "", "", "", "", "", ""],
+        ["", "2", "示例題目 2：請以簡答方式作答。", "", "", "", "", ""],
+        ["", "", "", "", "", "", "", ""],
+        ["", "3", "示例題目 3：請以簡答方式作答。", "", "", "", "", ""],
+        ["", "", "", "", "", "", "", ""],
+        ["", "4", "示例題目 4：請以簡答方式作答。", "", "", "", "", ""],
+        ["", "", "", "", "", "", "", ""],
+        ["", "5", "示例題目 5：請以簡答方式作答。", "", "", "", "", ""],
+        ["", "", "", "", "", "", "", ""],
+        ["", "6", "示例題目 6：請以簡答方式作答。", "", "", "", "", ""]
+      ],
+      "merges": [
+        { "startRow": 1, "endRow": 2, "startCol": 1, "endCol": 8 },
+        { "startRow": 2, "endRow": 3, "startCol": 1, "endCol": 8 },
+        { "startRow": 3, "endRow": 4, "startCol": 2, "endCol": 6 },
+        { "startRow": 3, "endRow": 4, "startCol": 6, "endCol": 8 },
+        { "startRow": 4, "endRow": 5, "startCol": 2, "endCol": 6 },
+        { "startRow": 4, "endRow": 5, "startCol": 6, "endCol": 8 },
+        { "startRow": 5, "endRow": 6, "startCol": 1, "endCol": 8 },
+        { "startRow": 6, "endRow": 7, "startCol": 2, "endCol": 6 },
+        { "startRow": 6, "endRow": 7, "startCol": 6, "endCol": 8 },
+        { "startRow": 7, "endRow": 8, "startCol": 1, "endCol": 8 },
+        { "startRow": 8, "endRow": 9, "startCol": 2, "endCol": 6 },
+        { "startRow": 8, "endRow": 9, "startCol": 6, "endCol": 8 },
+        { "startRow": 9, "endRow": 10, "startCol": 1, "endCol": 8 },
+        { "startRow": 10, "endRow": 11, "startCol": 2, "endCol": 6 },
+        { "startRow": 10, "endRow": 11, "startCol": 6, "endCol": 8 },
+        { "startRow": 11, "endRow": 12, "startCol": 1, "endCol": 8 },
+        { "startRow": 12, "endRow": 13, "startCol": 2, "endCol": 6 },
+        { "startRow": 12, "endRow": 13, "startCol": 6, "endCol": 8 },
+        { "startRow": 13, "endRow": 14, "startCol": 1, "endCol": 8 },
+        { "startRow": 14, "endRow": 15, "startCol": 2, "endCol": 6 },
+        { "startRow": 14, "endRow": 15, "startCol": 6, "endCol": 8 }
+      ]
+    }
+  ]
+}
