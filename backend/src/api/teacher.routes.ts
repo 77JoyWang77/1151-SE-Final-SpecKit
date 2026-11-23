@@ -7,6 +7,7 @@ import { commitChange } from '../sync/commit.js';
 import { buildResults, viewSubmissions } from '../domain/visibility-policy.js';
 import { planExport } from '../guided-notes/export-plan.js';
 import type { QuestionInfo } from '../sync/event-bus.js';
+import { buildResultsCsv } from '../domain/csv-export.js';
 import { buildState } from '../sync/state.js';
 import { requireTeacher, sendError } from './auth.js';
 import { asRecord } from './sessions.routes.js';
@@ -184,6 +185,30 @@ export function registerTeacherRoutes(app: FastifyInstance): void {
         request.log.warn({ error: code }, 'guided notes export failed');
         return sendError(reply, 502, 'SHEETS_WRITE_FAILED', exportErrorMessage(err));
       }
+    },
+  );
+
+  /**
+   * 下載活動結果 CSV（T082；FR-026、FR-027）。僅限老師、僅限階段 ENDED；唯讀：
+   * 不變更資料、不 bump version、不發布事件。階段與提交在同一個讀取交易中取得。
+   */
+  app.get<{ Params: { code: string } }>(
+    '/api/sessions/:code/export.csv',
+    { preHandler: requireTeacher },
+    async (request, reply) => {
+      const { sessionId } = request.auth!;
+      const result = app.repos.readTransaction(() => {
+        const session = app.repos.getSessionById(sessionId)!;
+        if (session.phase !== 'ENDED') return null;
+        return { code: session.code, csv: buildResultsCsv(app.repos.listSubmissions(sessionId)) };
+      });
+      if (!result) return sendError(reply, 409, 'INVALID_PHASE', '搶答結束後才能下載 CSV。');
+      // 檔名取自資料庫中的活動代碼（只含英數字），不直接使用網址參數。
+      return reply
+        .code(200)
+        .header('content-type', 'text/csv; charset=utf-8')
+        .header('content-disposition', `attachment; filename="buzz-in-${result.code}-results.csv"`)
+        .send(result.csv);
     },
   );
 
