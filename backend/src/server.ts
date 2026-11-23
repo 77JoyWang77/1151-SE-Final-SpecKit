@@ -9,6 +9,7 @@ import { registerSessionRoutes } from './api/sessions.routes.js';
 import { registerEventRoutes } from './api/events.routes.js';
 import { registerTeacherRoutes } from './api/teacher.routes.js';
 import { registerStudentRoutes } from './api/student.routes.js';
+import { registerResultsRoutes } from './api/results.routes.js';
 import { EventBus } from './sync/event-bus.js';
 import { SseHub } from './sync/sse-hub.js';
 import { TicketStore } from './sync/tickets.js';
@@ -71,6 +72,7 @@ export async function buildApp(
   registerEventRoutes(app);
   registerTeacherRoutes(app);
   registerStudentRoutes(app);
+  registerResultsRoutes(app);
 
   // 展示模式：單一 port 同時提供 API 與 frontend/dist（路徑由模組位置解析，與 cwd 無關）。
   if (fs.existsSync(config.frontendDist)) {
