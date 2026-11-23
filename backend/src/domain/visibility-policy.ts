@@ -72,3 +72,31 @@ export function buildResults(
   }
   return { results, myResults };
 }
+
+// ── 學生部分（T061）──────────────────────────────────────────────────────────────
+// GET /state 的學生快照、GET /my-submissions 與 SSE 事件過濾都經過這裡，規則只有一份。
+
+/** 學生自己組別的提交：只有題號與答案（不含 seq、receivedAt、組別或順位），依題號排序。 */
+export function mySubmissionsView(
+  subs: SubmissionLike[],
+  groupNumber: number,
+): Array<{ question: number; answers: string[] }> {
+  return subs
+    .filter((s) => s.groupNumber === groupNumber)
+    .sort((a, b) => a.question - b.question)
+    .map((s) => ({ question: s.question, answers: [...s.answers] }));
+}
+
+/**
+ * 某連線是否有資格收到這個狀態變更。
+ * - 老師：全部。
+ * - 學生：phase、questions 皆可；提交只有「提交者所屬組別」收得到（以 ack 形式），他組完全收不到。
+ */
+export function canReceive(
+  change: { kind: 'phase' | 'questions' | 'submission'; groupNumber?: number },
+  audience: { role: Role; groupNumber: number | null },
+): boolean {
+  if (audience.role === 'TEACHER') return true;
+  if (change.kind !== 'submission') return true;
+  return audience.groupNumber !== null && change.groupNumber === audience.groupNumber;
+}

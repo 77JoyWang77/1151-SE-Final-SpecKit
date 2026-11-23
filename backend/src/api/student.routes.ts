@@ -1,11 +1,23 @@
 import type { FastifyInstance } from 'fastify';
 import { SubmissionError, validateSubmission } from '../domain/submission-policy.js';
+import { mySubmissionsView } from '../domain/visibility-policy.js';
 import { commitChange } from '../sync/commit.js';
 import { requireStudent, sendError } from './auth.js';
 
 // 學生專屬操作（T053）：POST /submissions，以組別為單位送出或修改答案。
 
 export function registerStudentRoutes(app: FastifyInstance): void {
+  // T062：學生檢視自己組別的提交（FR-022）。只含題號與答案，不含順位或序號；唯讀。
+  app.get<{ Params: { code: string } }>(
+    '/api/sessions/:code/my-submissions',
+    { preHandler: requireStudent },
+    async (request, reply) => {
+      const { sessionId, groupNumber } = request.auth!;
+      const mine = app.repos.listGroupSubmissions(sessionId, groupNumber!);
+      return reply.code(200).send({ submissions: mySubmissionsView(mine, groupNumber!) });
+    },
+  );
+
   app.post<{ Params: { code: string } }>(
     '/api/sessions/:code/submissions',
     { preHandler: requireStudent },

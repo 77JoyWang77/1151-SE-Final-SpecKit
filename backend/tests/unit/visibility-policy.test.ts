@@ -111,3 +111,52 @@ describe('結果 (T056)：學生只多出自己組別的 myResults（含順位�
     expect(text).not.toContain('g2');
   });
 });
+
+// T061：學生部分——自己組別的提交與可接收的事件（單一來源，GET /state 與 SSE 共用）。
+import { canReceive, mySubmissionsView } from '../../src/domain/visibility-policy.js';
+
+describe('學生的提交檢視 (T061)', () => {
+  const subs = [sub(1, 1, 3, ['甲']), sub(1, 2, 1, ['乙']), sub(2, 1, 4, ['甲2'])];
+
+  it('只含自己組別，只有題號與答案；依題號排序', () => {
+    expect(mySubmissionsView(subs, 1)).toEqual([
+      { question: 1, answers: ['甲'] },
+      { question: 2, answers: ['甲2'] },
+    ]);
+  });
+
+  it('不含 seq、receivedAt、groupNumber，也不含他組的答案', () => {
+    const text = JSON.stringify(mySubmissionsView(subs, 1));
+    for (const forbidden of ['seq', 'receivedAt', 'groupNumber', 'rank', '乙']) {
+      expect(text).not.toContain(forbidden);
+    }
+  });
+
+  it('沒有提交的組別回空陣列', () => {
+    expect(mySubmissionsView(subs, 7)).toEqual([]);
+  });
+});
+
+describe('事件接收資格 (T061)', () => {
+  const submission = { kind: 'submission' as const, groupNumber: 2 };
+
+  it('老師收到所有種類的事件', () => {
+    for (const kind of ['phase', 'questions', 'submission'] as const) {
+      expect(canReceive({ kind, groupNumber: 2 }, { role: 'TEACHER', groupNumber: null })).toBe(
+        true,
+      );
+    }
+  });
+
+  it('學生收得到 phase 與 questions', () => {
+    for (const kind of ['phase', 'questions'] as const) {
+      expect(canReceive({ kind }, { role: 'STUDENT', groupNumber: 1 })).toBe(true);
+    }
+  });
+
+  it('學生只收得到自己組別的提交確認；他組的提交完全收不到', () => {
+    expect(canReceive(submission, { role: 'STUDENT', groupNumber: 2 })).toBe(true);
+    expect(canReceive(submission, { role: 'STUDENT', groupNumber: 1 })).toBe(false);
+    expect(canReceive(submission, { role: 'STUDENT', groupNumber: null })).toBe(false);
+  });
+});

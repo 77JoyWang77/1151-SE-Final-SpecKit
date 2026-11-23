@@ -1,4 +1,5 @@
 import type { AuthContext } from '../domain/access.js';
+import { mySubmissionsView } from '../domain/visibility-policy.js';
 import type { Repositories, SessionRow } from '../store/repositories.js';
 
 // GET /state 的快照組裝（T028）：單一資料庫交易內讀取，因此內容與 version 互相一致。
@@ -26,9 +27,8 @@ export function buildState(repos: Repositories, session: SessionRow, auth: AuthC
     return {
       ...base,
       version: repos.studentCursor(fresh.id, group),
-      mySubmissions: repos
-        .listGroupSubmissions(fresh.id, group)
-        .map(({ question, answers }) => ({ question, answers })),
+      // 只取自己組別，再經可見性模組去除 seq 等欄位。
+      mySubmissions: mySubmissionsView(repos.listGroupSubmissions(fresh.id, group), group),
     };
   });
 }
