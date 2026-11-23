@@ -6,8 +6,9 @@ import type { Identity, QuestionInfo, SessionState } from '../api/types';
 import { PhaseControl } from '../components/PhaseControl';
 import { PHASE_LABEL, SessionPending } from '../components/SessionStatus';
 import { QuestionImport } from '../components/QuestionImport';
+import { ResultsExport } from '../components/ResultsExport';
 
-// 老師端（T018 空殼＋T019 恢復＋T038 匯入＋T046 階段控制）：監看與匯出由 US4、US6 補上。
+// 老師端（T018 空殼＋T019 恢復＋T038 匯入＋T046 階段控制＋T069／T083 匯出）：監看由 US4 補上。
 
 export function TeacherConsole({ api }: { api: ApiClient }) {
   const session = useRestoredSession('TEACHER', api);
@@ -69,6 +70,7 @@ function LiveConsole({
         questions={questions}
         onImported={(list) => setImported({ questions: list, atVersion: state.version })}
       />
+      <ResultsExport api={api} identity={identity} phase={state.phase} />
     </main>
   );
 }

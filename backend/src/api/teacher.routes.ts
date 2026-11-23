@@ -4,8 +4,10 @@ import { GuidedNotesError } from '../guided-notes/gateway.js';
 import { parseGuidedNotes } from '../guided-notes/select-sheet.js';
 import type { Phase } from '../store/repositories.js';
 import { commitChange } from '../sync/commit.js';
-import { viewSubmissions } from '../domain/visibility-policy.js';
+import { buildResults, viewSubmissions } from '../domain/visibility-policy.js';
+import { planExport } from '../guided-notes/export-plan.js';
 import type { QuestionInfo } from '../sync/event-bus.js';
+import { buildResultsCsv } from '../domain/csv-export.js';
 import { buildState } from '../sync/state.js';
 import { requireTeacher, sendError } from './auth.js';
 import { asRecord } from './sessions.routes.js';
@@ -45,6 +47,22 @@ function validSheetUrl(value: unknown): string | null {
     return protocol === 'https:' || protocol === 'http:' ? url : null;
   } catch {
     return null;
+  }
+}
+
+/**
+ * 匯出時與 Google 互動失敗（重新讀取或寫入）→ 502 SHEETS_WRITE_FAILED（契約唯一的錯誤代碼），
+ * 以訊息區分原因；皆可重試，重試不會造成重複或錯置（寫入為覆寫）。訊息為固定文字。
+ */
+function exportErrorMessage(err: unknown): string {
+  const code = err instanceof GuidedNotesError ? err.code : 'WRITE_FAILED';
+  switch (code) {
+    case 'NO_ACCESS':
+      return '系統沒有寫入這份 Guided Notes 的權限，請以「編輯者」身分共用給系統的服務帳戶後重試。';
+    case 'INVALID_URL':
+      return '找不到原本的 Guided Notes，請確認文件仍存在後重試。';
+    default:
+      return '寫入 Guided Notes 失敗，請稍後重試。';
   }
 }
 
@@ -116,6 +134,81 @@ export function registerTeacherRoutes(app: FastifyInstance): void {
       }
 
       return reply.code(200).send({ questions });
+    },
+  );
+
+  /**
+   * 匯出搶答成功答案至原 Guided Notes（T068；FR-005～FR-007、research D10、sequence-export）。
+   * 階段須為 ENDED（終態，之後不會再有提交）。勝者與 GET /results 同一個函式計算。
+   * 重新讀取並重新解析匯入時的工作表，依題號比對後以單一批次寫入；無法定位或填空數量不一致的題目
+   * 整題不寫入並回報。只寫入 Google，本系統資料不變：不 bump version、不發布事件。
+   */
+  app.post<{ Params: { code: string } }>(
+    '/api/sessions/:code/export',
+    { preHandler: requireTeacher },
+    async (request, reply) => {
+      const { sessionId } = request.auth!;
+      const source = app.repos.readTransaction(() => {
+        const session = app.repos.getSessionById(sessionId)!;
+        if (session.phase !== 'ENDED') return null;
+        const numbers = app.repos.listQuestions(sessionId).map((q) => q.number);
+        const { results } = buildResults(
+          numbers.map((number) => ({ number })),
+          app.repos.listSubmissions(sessionId),
+          { role: 'TEACHER', groupNumber: null },
+        );
+        return {
+          sheetUrl: session.sheetUrl,
+          sheetGid: app.repos.getQuestionSheetGid(sessionId),
+          numbers,
+          winners: results.flatMap((r) =>
+            r.winner ? [{ question: r.question, answers: r.winner.answers }] : [],
+          ),
+        };
+      });
+      if (!source) {
+        return sendError(reply, 409, 'INVALID_PHASE', '搶答結束後才能匯出。');
+      }
+      if (!source.sheetUrl || source.sheetGid === undefined) {
+        return reply.code(200).send({ written: [], skipped: [] });
+      }
+
+      try {
+        const sheets = await app.gateway.read(source.sheetUrl);
+        const plan = planExport(sheets, source.sheetGid, source.numbers, source.winners);
+        // 沒有可寫入的題目時不呼叫 Google 寫入。
+        if (plan.writes.length > 0) await app.gateway.writeCells(source.sheetUrl, plan.writes);
+        return reply.code(200).send({ written: plan.written, skipped: plan.skipped });
+      } catch (err) {
+        // 只記錄錯誤分類，不記錄連結、Google 原始回應或憑證資訊。
+        const code = err instanceof GuidedNotesError ? err.code : 'UNKNOWN';
+        request.log.warn({ error: code }, 'guided notes export failed');
+        return sendError(reply, 502, 'SHEETS_WRITE_FAILED', exportErrorMessage(err));
+      }
+    },
+  );
+
+  /**
+   * 下載活動結果 CSV（T082；FR-026、FR-027）。僅限老師、僅限階段 ENDED；唯讀：
+   * 不變更資料、不 bump version、不發布事件。階段與提交在同一個讀取交易中取得。
+   */
+  app.get<{ Params: { code: string } }>(
+    '/api/sessions/:code/export.csv',
+    { preHandler: requireTeacher },
+    async (request, reply) => {
+      const { sessionId } = request.auth!;
+      const result = app.repos.readTransaction(() => {
+        const session = app.repos.getSessionById(sessionId)!;
+        if (session.phase !== 'ENDED') return null;
+        return { code: session.code, csv: buildResultsCsv(app.repos.listSubmissions(sessionId)) };
+      });
+      if (!result) return sendError(reply, 409, 'INVALID_PHASE', '搶答結束後才能下載 CSV。');
+      // 檔名取自資料庫中的活動代碼（只含英數字），不直接使用網址參數。
+      return reply
+        .code(200)
+        .header('content-type', 'text/csv; charset=utf-8')
+        .header('content-disposition', `attachment; filename="buzz-in-${result.code}-results.csv"`)
+        .send(result.csv);
     },
   );
 

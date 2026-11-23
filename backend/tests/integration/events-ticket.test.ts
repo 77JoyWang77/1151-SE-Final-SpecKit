@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AddressInfo } from 'node:net';
 import type { FastifyInstance } from 'fastify';
 import { Writable } from 'node:stream';
@@ -196,8 +196,10 @@ describe('GET /events?ticket=', () => {
     const ticket = await getTicket(teacherToken);
     const conn = await connectSse(`${base}/api/sessions/${code}/events?ticket=${ticket}`);
     await conn.close();
+    // 請求日誌在回應結束後才非同步寫出：等到 SSE 這一筆（不是 /events-ticket）真的出現再檢查，
+    // 否則負載高時日誌尚未寫入，「確實有記錄請求」的前提會偶爾不成立。
+    await vi.waitFor(() => expect(logs.join('\n')).toMatch(/\/events(?!-)/), { timeout: 2000 });
     const all = logs.join('\n');
-    expect(all).toContain('/events'); // 確實有記錄請求
     expect(all).not.toContain(ticket);
     expect(all).not.toContain('ticket=');
     expect(all).not.toContain(teacherToken);

@@ -3,6 +3,7 @@ import type { sheets_v4 } from 'googleapis';
 import {
   GuidedNotesError,
   type CellMerge,
+  type CellWrite,
   type GuidedNotesGateway,
   type SheetData,
 } from './gateway.js';
@@ -131,6 +132,27 @@ export function classifyReadError(err: unknown): GuidedNotesError {
   return new GuidedNotesError('READ_FAILED', '讀取 Guided Notes 失敗，請稍後再試。');
 }
 
+/** 寫入時的 Google API 錯誤 → 無效連結／無權存取／寫入失敗（可重試）。訊息為固定文字。 */
+export function classifyWriteError(err: unknown): GuidedNotesError {
+  if (err instanceof GuidedNotesError) return err;
+  const status = httpStatus(err);
+  if (status === 404) {
+    return new GuidedNotesError('INVALID_URL', '找不到這份 Guided Notes，請確認連結是否正確。');
+  }
+  if (status === 401 || status === 403) {
+    return new GuidedNotesError(
+      'NO_ACCESS',
+      '系統沒有寫入這份 Guided Notes 的權限，請以「編輯者」身分共用給系統的服務帳戶。',
+    );
+  }
+  return new GuidedNotesError('WRITE_FAILED', '寫入 Guided Notes 失敗，請稍後重試。');
+}
+
+/** A1 表示法的工作表名稱一律加單引號，名稱內的單引號以兩個單引號跳脫。 */
+export function quoteSheetTitle(title: string): string {
+  return `'${title.replace(/'/g, "''")}'`;
+}
+
 export class GoogleSheetsGateway implements GuidedNotesGateway {
   private client: sheets_v4.Sheets | undefined;
 
@@ -173,8 +195,43 @@ export class GoogleSheetsGateway implements GuidedNotesGateway {
     return (res.data.sheets ?? []).map(toSheetData);
   }
 
-  async writeCells(): Promise<void> {
-    // 匯出（RAW 批次寫入）屬 US6，於 feat/guided-notes-sheets 的匯出任務實作。
-    throw new GuidedNotesError('WRITE_FAILED', '匯出功能尚未提供。');
+  /**
+   * 匯出（T067，research D10）：以單一 values.batchUpdate、valueInputOption RAW 寫入各填空錨點，
+   * `=`、`+`、`-`、`@` 開頭的答案以純文字保存，不會被當成公式（FR-006）。
+   * 對同一儲存格覆寫相同內容為冪等操作（FR-007）；單一請求由 Google 整批套用。
+   */
+  async writeCells(sheetUrl: string, writes: CellWrite[]): Promise<void> {
+    if (writes.length === 0) return;
+    const spreadsheetId = spreadsheetIdFromUrl(sheetUrl);
+    if (!spreadsheetId) {
+      throw new GuidedNotesError('INVALID_URL', '這不是 Google 試算表的連結。');
+    }
+    const api = await this.api();
+    try {
+      // A1 範圍需要工作表名稱；CellWrite 只帶 gid，先查出 gid → 名稱。
+      const meta = await api.spreadsheets.get({
+        spreadsheetId,
+        fields: 'sheets(properties(sheetId,title))',
+      });
+      const titles = new Map(
+        (meta.data.sheets ?? []).map((s) => [
+          s.properties?.sheetId ?? 0,
+          s.properties?.title ?? '',
+        ]),
+      );
+      const data = writes.map((w) => {
+        const title = titles.get(w.gid);
+        if (title === undefined) {
+          throw new GuidedNotesError('WRITE_FAILED', '找不到要寫入的工作表，文件可能已被修改。');
+        }
+        return { range: `${quoteSheetTitle(title)}!${w.cell}`, values: [[w.value]] };
+      });
+      await api.spreadsheets.values.batchUpdate({
+        spreadsheetId,
+        requestBody: { valueInputOption: 'RAW', data },
+      });
+    } catch (err) {
+      throw classifyWriteError(err);
+    }
   }
 }

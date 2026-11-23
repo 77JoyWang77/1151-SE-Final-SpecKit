@@ -246,6 +246,27 @@ describe('REST 回應先到、舊的同步資料後到（不可倒退，constitu
   });
 });
 
+describe('階段控制與匯出（US6）的整合', () => {
+  const exportButtons = () =>
+    ['匯出至 Guided Notes', '下載 CSV'].map(
+      (name) => screen.getByRole('button', { name }) as HTMLButtonElement,
+    );
+
+  it('進行中匯出與下載 CSV 都停用；老師按下結束後，不需重新整理就變可用', async () => {
+    await renderConsole(fakeApi({ getState: vi.fn(async () => state({ phase: 'IN_PROGRESS' })) }));
+    expect(exportButtons().map((b) => b.disabled)).toEqual([true, true]);
+    fireEvent.click(screen.getByRole('button', { name: '結束搶答' }));
+    await waitFor(() => expect(phaseText()).toBe('已結束'));
+    expect(exportButtons().map((b) => b.disabled)).toEqual([false, false]);
+  });
+
+  it('其他裝置結束搶答（phase 事件）時，匯出按鈕同樣即時變可用', async () => {
+    await renderConsole(fakeApi({ getState: vi.fn(async () => state({ phase: 'IN_PROGRESS' })) }));
+    await act(async () => FakeEventSource.current().emit('phase', { version: 6, phase: 'ENDED' }));
+    expect(exportButtons().map((b) => b.disabled)).toEqual([false, false]);
+  });
+});
+
 describe('老師端即時同步（FR-011）', () => {
   it('其他分頁或裝置造成的 phase 事件，不需重新整理就更新階段與按鈕', async () => {
     await renderConsole(fakeApi());
