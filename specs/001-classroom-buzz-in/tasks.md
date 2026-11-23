@@ -109,7 +109,7 @@
 - [X] T036 [US1] 實作 `backend/src/guided-notes/google-sheets-gateway.ts` 的讀取部分：以 service account 讀取試算表網址對應的儲存格值與合併範圍；錯誤分類為「無效連結」「無權存取」「讀取失敗」
 - [X] T037 [US1] 實作 `POST /api/sessions/{code}/import`（`backend/src/api/teacher.routes.ts`）：`requireTeacher`、階段須為 `NOT_STARTED`、`sheetUrl` 最長 2048、呼叫 gateway 與 parser、成功時以 `withVersionBump` 在同一交易內寫入 `questions` 與 `sheet_url`，**commit 後**才依回傳值推送 `questions` 事件；失敗不寫入任何資料，也不發布事件
 - [X] T038 [P] [US1] 老師端匯入畫面 `frontend/src/pages/TeacherConsole.tsx`：貼上連結、匯入、顯示題號清單與明確錯誤；題號清單顯示各題填空數量；重新匯入以新清單取代舊清單
-- [ ] T039 [P] [US1] 撰寫 `backend/scripts/sheets-smoke.ts`（與 googleapis、tsx 同在 `backend/` 套件內，並在 `backend/package.json` 加 `smoke` 指令，從 repo 根目錄以 `npm --prefix backend run smoke` 執行）：以真實憑證讀取與寫入範本副本的作答儲存格（含合併儲存格、`=1+1` 以純文字寫入）；另須對一份**真實的 50 題 Google Sheet**（以單題範本副本擴充到 50 題，由使用者準備）走完整匯入流程（讀取、解析、列出題號），量測並印出耗時，**超過 10 秒即視為不通過**（SC-001），結果記錄於 issue #9；本機執行、不進自動化測試（對應 issue #9；**憑證由使用者本機提供，不得 commit**）；另對**真實的題組範本副本**執行匯入，須正確列出各題號與填空數量，並對其題組題號寫入與讀回每個子題格，確認寫入位置正確（驗證 SC-005 的題組部分）
+- [X] T039 [P] [US1] 撰寫 `backend/scripts/sheets-smoke.ts`（與 googleapis、tsx 同在 `backend/` 套件內，並在 `backend/package.json` 加 `smoke` 指令，從 repo 根目錄以 `npm --prefix backend run smoke` 執行）：以真實憑證讀取與寫入範本副本的作答儲存格（含合併儲存格、`=1+1` 以純文字寫入）；另須對一份**真實的 50 題 Google Sheet**（以單題範本副本擴充到 50 題，由使用者準備）走完整匯入流程（讀取、解析、列出題號），量測並印出耗時，**超過 10 秒即視為不通過**（SC-001），結果記錄於 issue #9；本機執行、不進自動化測試（對應 issue #9；**憑證由使用者本機提供，不得 commit**）；另對**真實的題組範本副本**執行匯入，須正確列出各題號與填空數量，並對其題組題號寫入與讀回每個子題格，確認寫入位置正確（驗證 SC-005 的題組部分）
 
 **Checkpoint**: US1 可獨立驗證（V2–V4）。
 
