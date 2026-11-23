@@ -1,3 +1,4 @@
+import fs from 'node:fs';
 import type { sheets_v4 } from 'googleapis';
 import {
   GuidedNotesError,
@@ -16,6 +17,47 @@ const SCOPES = ['https://www.googleapis.com/auth/spreadsheets'];
 /** 只取解析需要的欄位：工作表識別、合併範圍、各儲存格的顯示值。 */
 const READ_FIELDS =
   'sheets(properties(sheetId,title),merges,data(startRow,startColumn,rowData(values(formattedValue))))';
+
+export interface ServiceAccount {
+  email: string;
+  key: string;
+}
+
+/**
+ * 讀取 service account 金鑰檔，只取出 email 與私鑰。
+ * 檔案不存在、不是合法 JSON 或不是 service account 時回 READ_FAILED；
+ * 錯誤訊息為固定文字，絕不包含檔案內容或路徑。
+ */
+export function loadServiceAccount(credentialsPath: string): ServiceAccount {
+  let json: unknown;
+  try {
+    json = JSON.parse(fs.readFileSync(credentialsPath, 'utf8'));
+  } catch {
+    throw new GuidedNotesError('READ_FAILED', '伺服器的 Google 憑證無法讀取。');
+  }
+  const j = (typeof json === 'object' && json !== null ? json : {}) as Record<string, unknown>;
+  if (
+    j.type !== 'service_account' ||
+    typeof j.client_email !== 'string' ||
+    typeof j.private_key !== 'string' ||
+    j.client_email === '' ||
+    j.private_key === ''
+  ) {
+    throw new GuidedNotesError('READ_FAILED', '伺服器的 Google 憑證格式不正確。');
+  }
+  return { email: j.client_email, key: j.private_key };
+}
+
+/**
+ * 以 service account 建立 Sheets 用戶端。直接建構 JWT 用戶端，而不是把金鑰檔路徑或內容交給
+ * GoogleAuth（`keyFile`／`credentials` 選項已被 google-auth-library 標為 deprecated）。
+ * googleapis 延遲載入：體積大，且只有真正連 Google 時才需要。
+ */
+export async function createSheetsClient(account: ServiceAccount): Promise<sheets_v4.Sheets> {
+  const { google } = await import('googleapis');
+  const auth = new google.auth.JWT({ email: account.email, key: account.key, scopes: SCOPES });
+  return google.sheets({ version: 'v4', auth });
+}
 
 /** 從試算表網址取出 spreadsheetId；不是 Google 試算表網址時回 null。 */
 export function spreadsheetIdFromUrl(sheetUrl: string): string | null {
@@ -108,10 +150,7 @@ export class GoogleSheetsGateway implements GuidedNotesGateway {
     if (!this.credentialsPath) {
       throw new GuidedNotesError('READ_FAILED', '伺服器尚未設定 Google 憑證。');
     }
-    // 延遲載入 googleapis：體積大，且只有真正連 Google 時才需要。
-    const { google } = await import('googleapis');
-    const auth = new google.auth.GoogleAuth({ keyFile: this.credentialsPath, scopes: SCOPES });
-    this.client = google.sheets({ version: 'v4', auth });
+    this.client = await createSheetsClient(loadServiceAccount(this.credentialsPath));
     return this.client;
   }
 

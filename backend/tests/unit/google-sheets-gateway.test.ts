@@ -1,9 +1,14 @@
-import { describe, expect, it } from 'vitest';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { sheets_v4 } from 'googleapis';
 import { GuidedNotesError } from '../../src/guided-notes/gateway.js';
 import {
   classifyReadError,
+  createSheetsClient,
   GoogleSheetsGateway,
+  loadServiceAccount,
   spreadsheetIdFromUrl,
   toSheetData,
 } from '../../src/guided-notes/google-sheets-gateway.js';
@@ -157,6 +162,76 @@ describe('GoogleSheetsGateway.read', () => {
     const read = new GoogleSheetsGateway(undefined).read(URL_OK);
     await expect(read).rejects.toBeInstanceOf(GuidedNotesError);
     await expect(new GoogleSheetsGateway(undefined).read(URL_OK)).rejects.toMatchObject({
+      code: 'READ_FAILED',
+    });
+  });
+});
+
+// 金鑰檔讀取與用戶端建立：只用暫存資料夾裡的假金鑰檔，絕不讀取真實憑證。
+describe('loadServiceAccount / createSheetsClient', () => {
+  let dir: string;
+  const FAKE = {
+    type: 'service_account',
+    client_email: 'fake@example.iam.gserviceaccount.com',
+    private_key: 'FAKE-KEY-FOR-TESTS-ONLY',
+    project_id: 'fake-project',
+  };
+  const write = (name: string, content: string) => {
+    const file = path.join(dir, name);
+    fs.writeFileSync(file, content);
+    return file;
+  };
+
+  beforeEach(() => {
+    dir = fs.mkdtempSync(path.join(os.tmpdir(), 'sa-test-'));
+  });
+  afterEach(() => {
+    fs.rmSync(dir, { recursive: true, force: true });
+    vi.restoreAllMocks();
+  });
+
+  it('只取出 email 與私鑰', () => {
+    const file = write('sa.json', JSON.stringify(FAKE));
+    expect(loadServiceAccount(file)).toEqual({
+      email: FAKE.client_email,
+      key: FAKE.private_key,
+    });
+  });
+
+  it.each([
+    ['檔案不存在', null],
+    ['不是合法 JSON', '{not json'],
+    ['不是 service account', JSON.stringify({ ...FAKE, type: 'authorized_user' })],
+    ['缺少私鑰', JSON.stringify({ ...FAKE, private_key: undefined })],
+    ['email 為空字串', JSON.stringify({ ...FAKE, client_email: '' })],
+    ['JSON 不是物件', '"just a string"'],
+  ])('%s → READ_FAILED，訊息不含檔案內容與路徑', (_label, content) => {
+    const file = content === null ? path.join(dir, 'missing.json') : write('bad.json', content);
+    let caught: unknown;
+    try {
+      loadServiceAccount(file);
+    } catch (err) {
+      caught = err;
+    }
+    expect(caught).toBeInstanceOf(GuidedNotesError);
+    const err = caught as GuidedNotesError;
+    expect(err.code).toBe('READ_FAILED');
+    expect(err.message).not.toContain(dir);
+    expect(err.message).not.toContain(FAKE.private_key);
+    expect(err.message).not.toContain(FAKE.client_email);
+  });
+
+  it('建立 Sheets 用戶端時不觸發 google-auth-library 的 deprecated 警告（不使用 keyFile／credentials）', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const client = await createSheetsClient({ email: FAKE.client_email, key: FAKE.private_key });
+    expect(client.spreadsheets).toBeDefined();
+    expect(warn).not.toHaveBeenCalled();
+    // 首次載入 googleapis 體積大，整套測試平行執行時可能超過預設 5 秒。
+  }, 30_000);
+
+  it('gateway 讀取時憑證格式錯誤 → READ_FAILED，且不嘗試連線', async () => {
+    const file = write('bad.json', JSON.stringify({ ...FAKE, type: 'other' }));
+    await expect(new GoogleSheetsGateway(file).read(URL_OK)).rejects.toMatchObject({
       code: 'READ_FAILED',
     });
   });
