@@ -100,6 +100,49 @@ export class Repositories {
     this.db.prepare('UPDATE sessions SET phase = ? WHERE id = ?').run(phase, sessionId);
   }
 
+  /** 題目的填空數；題號不存在回 undefined。 */
+  getBlankCount(sessionId: number, questionNumber: number): number | undefined {
+    const r = this.db
+      .prepare('SELECT blank_count FROM questions WHERE session_id = ? AND number = ?')
+      .get(sessionId, questionNumber) as { blank_count: number } | undefined;
+    return r?.blank_count;
+  }
+
+  /**
+   * 寫入或整筆取代同組同題的提交（只保留最新一筆）；回傳是否為修改（已存在舊答案）。
+   * 必須在 withVersionBump 的交易內呼叫，seq 傳入該交易內的新 version。
+   */
+  upsertSubmission(args: {
+    sessionId: number;
+    question: number;
+    groupNumber: number;
+    answers: string[];
+    seq: number;
+    receivedAt: number;
+  }): boolean {
+    const existed = this.db
+      .prepare(
+        'SELECT 1 FROM submissions WHERE session_id = ? AND question_number = ? AND group_number = ?',
+      )
+      .get(args.sessionId, args.question, args.groupNumber);
+    this.db
+      .prepare(
+        `INSERT INTO submissions (session_id, question_number, group_number, answers, seq, received_at)
+         VALUES (?, ?, ?, ?, ?, ?)
+         ON CONFLICT (session_id, question_number, group_number)
+         DO UPDATE SET answers = excluded.answers, seq = excluded.seq, received_at = excluded.received_at`,
+      )
+      .run(
+        args.sessionId,
+        args.question,
+        args.groupNumber,
+        JSON.stringify(args.answers),
+        args.seq,
+        args.receivedAt,
+      );
+    return existed !== undefined;
+  }
+
   /** 全部組別的提交（僅供老師端；呼叫者負責授權）。 */
   listSubmissions(sessionId: number): SubmissionRow[] {
     return this.mapSubmissions(
