@@ -350,6 +350,29 @@ describe('錯誤處理', () => {
     expect(window.sessionStorage.getItem('buzz-in.identity')).toBeNull();
   });
 
+  it('404 UNKNOWN_QUESTION（題號清單過期）：顯示伺服器訊息，不登出，其他題草稿保留', async () => {
+    await renderBoard(state(), failWith(new ApiError(404, 'UNKNOWN_QUESTION', '找不到這個題號。')));
+    select(2);
+    fill('題組一', '題組二', '題組三');
+    select(1);
+    fill('第一題');
+    fireEvent.click(submitButton()!);
+    expect((await screen.findByRole('alert')).textContent).toBe('找不到這個題號。');
+    expect(window.location.pathname).toBe('/student');
+    expect(window.sessionStorage.getItem('buzz-in.identity')).not.toBeNull();
+    expect(values()).toEqual(['第一題']);
+    select(2);
+    expect(values()).toEqual(['題組一', '題組二', '題組三']);
+  });
+
+  it('404 NOT_FOUND（活動不存在）：清除身分並回 Home', async () => {
+    await renderBoard(state(), failWith(new ApiError(404, 'NOT_FOUND', '找不到這個活動。')));
+    fill('x');
+    fireEvent.click(submitButton()!);
+    await waitFor(() => expect(window.location.pathname).toBe('/'));
+    expect(window.sessionStorage.getItem('buzz-in.identity')).toBeNull();
+  });
+
   it('錯誤後重試成功，舊錯誤訊息消失', async () => {
     const submit = vi
       .fn()
