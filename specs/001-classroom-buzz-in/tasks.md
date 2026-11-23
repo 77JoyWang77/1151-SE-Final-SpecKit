@@ -76,15 +76,15 @@
 
 **Purpose**: 這是 PR #14 三輪審查的核心，涉及 `version`、票券、快照與重連；先寫測試，再實作。
 
-- [ ] T022 [P] 單元測試 `backend/tests/unit/version.test.ts`：三種狀態變更（階段變更、匯入成功、接受提交）各使 `sessions.version` **恰好 +1**；失敗交易不遞增；階段變更與匯入使 `public_version` +1、接受提交使該組 `own_version` +1 而 `public_version` 不變；**學生游標（`public_version + own_version`）不因他組的提交而改變**（讓他組提交多次後，該學生游標數值不變）；**交易 rollback 時不發布任何事件**（以注入失敗的 callback 驗證）；先寫並確認失敗
-- [ ] T023 [P] 整合測試 `backend/tests/integration/events-ticket.test.ts`：票券 60 秒有效、僅能使用一次（第二次 `401`）、逾時 `401`、無效 `401`；票券綁定原 token 的角色與組別；日誌不含完整查詢字串；先寫並確認失敗（對應 quickstart V15）；`POST /events-ticket` 的成功與 `401` 回應須符合 openapi.yaml schema；`GET /events` 另驗證 `Content-Type: text/event-stream` 與事件格式（對照 sse-events.md）
-- [ ] T024 [P] 整合測試 `backend/tests/integration/sse-visibility.test.ts`：學生連線收不到 `submission` 事件，只收到自己組別的 `ack`；`phase`、`questions` 兩種事件老師與學生皆收到；**收到任一事件後立即呼叫 `GET /state`，其 `version` 必須 ≥ 該事件的 `version`（同一角色的游標）**；**學生收到的所有事件與 `GET /state` 都不含全域 `sessions.version`，且學生游標在他組提交前後不變**（事件只在 commit 後發布）；先寫並確認失敗；另加：進行中以學生 token 呼叫 `GET /state`，回應不得含他組的組別、順序或答案（完整的逐端點隔離測試仍在 T059，此處先擋住基礎設施層的洩漏）
-- [ ] T025 建立 `backend/src/sync/event-bus.ts`：事件型別 `phase`、`questions`、`submission`、`ack`，每個事件都帶**該連線角色的同步游標**（老師為 `sessions.version`，學生為 `public_version + own_version`）作為 `version`，並以 `id:` 欄位送出；不得把全域 `version` 或 `seq` 送給學生
-- [ ] T026 建立 `backend/src/sync/sse-hub.ts`：管理連線、依角色與組別過濾、每 15 秒送 `: keep-alive`、移除斷線連線
-- [ ] T027 建立 `backend/src/api/events.routes.ts`：`POST /events-ticket`（Bearer 換取 60 秒單次票券，僅存記憶體）與 `GET /events?ticket=`（票券驗證後建立 SSE）；日誌序列化器不得記錄查詢字串
-- [ ] T028 建立 `GET /api/sessions/{code}/state`（放在 `backend/src/api/sessions.routes.ts`）：單一資料庫交易內讀取，回傳 `version`（老師為全域版本號，學生為學生游標）、階段、題號清單與組數；老師附 `submissions`、學生附 `mySubmissions`，其餘不得回傳（可見性細節在 US5 補測試）
-- [ ] T029 建立前端 `frontend/src/api/sync.ts`：依 sse-events.md 的「連線與同步流程」實作——先暫存事件、再抓 `GET /state`、取代本地狀態、只套用 `version > V` 者、之後僅套用大於本地最新 `version` 者；收到 `error` 一律 `close()`、重新取得票券並重連，退避 1→10 秒，同步成功後歸零，不依賴原生自動重連與 `Last-Event-ID`
-- [ ] T030 [P] 前端單元測試 `frontend/tests/sync.test.ts`：快照 `V` 之前的事件被丟棄、之後的被套用、亂序與重複被丟棄、`ack` 版本不連號仍可套用、重連前先 `close()`；以假 `EventSource` 與假 API 驗證
+- [X] T022 [P] 單元測試 `backend/tests/unit/version.test.ts`：三種狀態變更（階段變更、匯入成功、接受提交）各使 `sessions.version` **恰好 +1**；失敗交易不遞增；階段變更與匯入使 `public_version` +1、接受提交使該組 `own_version` +1 而 `public_version` 不變；**學生游標（`public_version + own_version`）不因他組的提交而改變**（讓他組提交多次後，該學生游標數值不變）；**交易 rollback 時不發布任何事件**（以注入失敗的 callback 驗證）；先寫並確認失敗
+- [X] T023 [P] 整合測試 `backend/tests/integration/events-ticket.test.ts`：票券 60 秒有效、僅能使用一次（第二次 `401`）、逾時 `401`、無效 `401`；票券綁定原 token 的角色與組別；日誌不含完整查詢字串；先寫並確認失敗（對應 quickstart V15）；`POST /events-ticket` 的成功與 `401` 回應須符合 openapi.yaml schema；`GET /events` 另驗證 `Content-Type: text/event-stream` 與事件格式（對照 sse-events.md）
+- [X] T024 [P] 整合測試 `backend/tests/integration/sse-visibility.test.ts`：學生連線收不到 `submission` 事件，只收到自己組別的 `ack`；`phase`、`questions` 兩種事件老師與學生皆收到；**收到任一事件後立即呼叫 `GET /state`，其 `version` 必須 ≥ 該事件的 `version`（同一角色的游標）**；**學生收到的所有事件與 `GET /state` 都不含全域 `sessions.version`，且學生游標在他組提交前後不變**（事件只在 commit 後發布）；先寫並確認失敗；另加：進行中以學生 token 呼叫 `GET /state`，回應不得含他組的組別、順序或答案（完整的逐端點隔離測試仍在 T059，此處先擋住基礎設施層的洩漏）
+- [X] T025 建立 `backend/src/sync/event-bus.ts`：事件型別 `phase`、`questions`、`submission`、`ack`，每個事件都帶**該連線角色的同步游標**（老師為 `sessions.version`，學生為 `public_version + own_version`）作為 `version`，並以 `id:` 欄位送出；不得把全域 `version` 或 `seq` 送給學生
+- [X] T026 建立 `backend/src/sync/sse-hub.ts`：管理連線、依角色與組別過濾、每 15 秒送 `: keep-alive`、移除斷線連線
+- [X] T027 建立 `backend/src/api/events.routes.ts`：`POST /events-ticket`（Bearer 換取 60 秒單次票券，僅存記憶體）與 `GET /events?ticket=`（票券驗證後建立 SSE）；日誌序列化器不得記錄查詢字串
+- [X] T028 建立 `GET /api/sessions/{code}/state`（放在 `backend/src/api/sessions.routes.ts`）：單一資料庫交易內讀取，回傳 `version`（老師為全域版本號，學生為學生游標）、階段、題號清單與組數；老師附 `submissions`、學生附 `mySubmissions`，其餘不得回傳（可見性細節在 US5 補測試）
+- [X] T029 建立前端 `frontend/src/api/sync.ts`：依 sse-events.md 的「連線與同步流程」實作——先暫存事件、再抓 `GET /state`、取代本地狀態、只套用 `version > V` 者、之後僅套用大於本地最新 `version` 者；收到 `error` 一律 `close()`、重新取得票券並重連，退避 1→10 秒，同步成功後歸零，不依賴原生自動重連與 `Last-Event-ID`
+- [X] T030 [P] 前端單元測試 `frontend/tests/sync.test.ts`：快照 `V` 之前的事件被丟棄、之後的被套用、亂序與重複被丟棄、`ack` 版本不連號仍可套用、重連前先 `close()`；以假 `EventSource` 與假 API 驗證
 
 **Checkpoint**: PR-1 至 PR-4 都 merge 後，各 story 才能全面平行開發（例外：US1 的 T031、T032、T035——範本快照、解析器單元測試、解析器純函式——只依賴 PR-1，可在 PR-2 至 PR-4 進行期間先做；T033、T034、T036 以後的任務需要 `FakeGuidedNotesGateway`、資料庫與路由，須等 PR-2 至 PR-4 merge）。
 

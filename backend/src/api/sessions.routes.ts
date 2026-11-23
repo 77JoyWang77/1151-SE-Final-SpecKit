@@ -8,7 +8,8 @@ import {
   validateTeacherPassword,
   verifyPassword,
 } from '../domain/access.js';
-import { sendError } from './auth.js';
+import { authenticate, sendError } from './auth.js';
+import { buildState } from '../sync/state.js';
 
 // POST /api/sessions、POST /teacher-login、POST /join（T016，contracts/openapi.yaml）。
 
@@ -29,6 +30,17 @@ function isUniqueViolation(err: unknown): boolean {
 }
 
 export function registerSessionRoutes(app: FastifyInstance): void {
+  // 重新整理與 SSE 連線／重連後的唯一快照端點（FR-011、FR-024）：依角色過濾，學生只看得到自己組別。
+  app.get<{ Params: { code: string } }>(
+    '/api/sessions/:code/state',
+    { preHandler: authenticate },
+    async (request, reply) => {
+      const auth = request.auth!;
+      const session = app.repos.getSessionById(auth.sessionId)!;
+      return reply.code(200).send(buildState(app.repos, session, auth));
+    },
+  );
+
   // 建立活動：驗證密碼與組數，回 6 碼活動代碼與老師 token。
   app.post('/api/sessions', async (request, reply) => {
     const body = asRecord(request.body);

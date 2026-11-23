@@ -2,6 +2,9 @@ import type { FastifyReply, FastifyRequest } from 'fastify';
 import { hashToken, isStudent, isTeacher, type AuthContext } from '../domain/access.js';
 import type { Db } from '../store/db.js';
 import type { Repositories } from '../store/repositories.js';
+import type { EventBus } from '../sync/event-bus.js';
+import type { SseHub } from '../sync/sse-hub.js';
+import type { TicketStore } from '../sync/tickets.js';
 
 declare module 'fastify' {
   interface FastifyRequest {
@@ -11,6 +14,9 @@ declare module 'fastify' {
   interface FastifyInstance {
     db: Db;
     repos: Repositories;
+    bus: EventBus;
+    hub: SseHub;
+    tickets: TicketStore;
   }
 }
 
