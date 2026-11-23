@@ -91,7 +91,58 @@ async function writeRaw(
   });
 }
 
-async function smoke(label: string, sheetUrl: string, opts: { writeTest: boolean }) {
+/** 讀取各儲存格的原始輸入值（userEnteredValue）；空白儲存格為 undefined。順序與 cells 相同。 */
+async function readUserEntered(
+  api: sheets_v4.Sheets,
+  spreadsheetId: string,
+  title: string,
+  cells: string[],
+): Promise<Array<sheets_v4.Schema$ExtendedValue | undefined>> {
+  const res = await api.spreadsheets.get({
+    spreadsheetId,
+    ranges: cells.map((c) => sheetRef(title, c)),
+    includeGridData: true,
+    fields: 'sheets(data(rowData(values(userEnteredValue))))',
+  });
+  const data = res.data.sheets?.[0]?.data ?? [];
+  return cells.map((_, i) => data[i]?.rowData?.[0]?.values?.[0]?.userEnteredValue ?? undefined);
+}
+
+/** 以 updateCells 寫回原始輸入值（保留型別）；原本空白者清除為空白。 */
+async function restoreUserEntered(
+  api: sheets_v4.Sheets,
+  spreadsheetId: string,
+  sheetId: number,
+  cells: Array<{ cell: string; value: sheets_v4.Schema$ExtendedValue | undefined }>,
+): Promise<void> {
+  await api.spreadsheets.batchUpdate({
+    spreadsheetId,
+    requestBody: {
+      requests: cells.map(({ cell, value }) => {
+        const { row, col } = parseA1(cell);
+        return {
+          updateCells: {
+            range: {
+              sheetId,
+              startRowIndex: row,
+              endRowIndex: row + 1,
+              startColumnIndex: col,
+              endColumnIndex: col + 1,
+            },
+            rows: [{ values: [value ? { userEnteredValue: value } : {}] }],
+            fields: 'userEnteredValue',
+          },
+        };
+      }),
+    },
+  });
+}
+
+async function smoke(
+  label: string,
+  sheetUrl: string,
+  opts: { writeTest: boolean; expectNumbers?: number[] },
+) {
   console.log(`\n▶ ${label}`);
   const credentials = loadConfig().googleCredentialsPath;
   const gateway = new GoogleSheetsGateway(credentials);
@@ -119,6 +170,15 @@ async function smoke(label: string, sheetUrl: string, opts: { writeTest: boolean
     imported.ms <= IMPORT_LIMIT_MS,
     `${imported.ms} ms`,
   );
+  if (opts.expectNumbers) {
+    // 題號必須與預期完全一致（例如 50 題目標必須剛好是 1–50），否則視為不通過。
+    const got = questions.map((q) => q.number);
+    check(
+      `${label}：題號為預期的 ${opts.expectNumbers.length} 題`,
+      JSON.stringify(got) === JSON.stringify(opts.expectNumbers),
+      `實際 ${got.length} 題`,
+    );
+  }
   if (imported.status !== 200 || !opts.writeTest) return;
 
   // 2. 寫入測試：每題每個填空寫入不同的測試答案
@@ -134,12 +194,19 @@ async function smoke(label: string, sheetUrl: string, opts: { writeTest: boolean
   );
   const planned = anchors.map((a, k) => ({
     ...a,
-    original: cellAt(sheet, a.cell),
     // 依序輪流使用測試答案；相鄰填空（同一題組）的答案必不相同，可驗證第 i 個答案落在第 i 個填空。
     probe: PROBES[k % PROBES.length]!,
   }));
 
   const api = await createSheetsClient(loadServiceAccount(credentials!));
+  // 寫入前保存各作答格的原始輸入值（userEnteredValue：保留公式、數字、文字等型別），
+  // 還原時原封不動寫回；只還原顯示文字會把公式或數字永久變成文字。
+  const originals = await readUserEntered(
+    api,
+    spreadsheetId,
+    sheet.title,
+    planned.map((p) => p.cell),
+  );
   try {
     const writes = planned.map((p) => ({ range: sheetRef(sheet.title, p.cell), value: p.probe }));
     await writeRaw(api, spreadsheetId, writes);
@@ -195,15 +262,26 @@ async function smoke(label: string, sheetUrl: string, opts: { writeTest: boolean
         JSON.stringify(afterSheet.values),
     );
   } finally {
-    // 4. 還原填空原本的內容
-    await writeRaw(
+    // 4. 以原始輸入值（含型別）還原填空，並驗證原始輸入值與顯示值都與寫入前相同
+    await restoreUserEntered(
       api,
       spreadsheetId,
-      planned.map((p) => ({ range: sheetRef(sheet.title, p.cell), value: p.original })),
+      parsed.gid,
+      planned.map((p, i) => ({ cell: p.cell, value: originals[i] })),
+    );
+    const restoredRaw = await readUserEntered(
+      api,
+      spreadsheetId,
+      sheet.title,
+      planned.map((p) => p.cell),
+    );
+    check(
+      `${label}：已還原原始輸入值（含公式、數字等型別）`,
+      JSON.stringify(restoredRaw) === JSON.stringify(originals),
     );
     const restored = await gateway.read(sheetUrl);
     check(
-      `${label}：已還原為原本內容`,
+      `${label}：已還原顯示內容`,
       JSON.stringify(restored.find((s) => s.gid === parsed.gid)!.values) ===
         JSON.stringify(sheet.values),
     );
@@ -321,18 +399,21 @@ async function main(): Promise<void> {
     await prepareFifty(url);
   }
 
-  const targets: Array<[string, string | undefined, boolean]> = [
-    ['單題範本', process.env.SMOKE_SINGLE_URL, true],
-    ['題組範本', process.env.SMOKE_GROUP_URL, true],
-    ['50 題', process.env.SMOKE_FIFTY_URL, false],
+  const fifty = Array.from({ length: FIFTY }, (_, i) => i + 1);
+  const targets: Array<
+    [string, string | undefined, { writeTest: boolean; expectNumbers?: number[] }]
+  > = [
+    ['單題範本', process.env.SMOKE_SINGLE_URL, { writeTest: true }],
+    ['題組範本', process.env.SMOKE_GROUP_URL, { writeTest: true }],
+    ['50 題', process.env.SMOKE_FIFTY_URL, { writeTest: false, expectNumbers: fifty }],
   ];
-  for (const [label, url, writeTest] of targets) {
+  for (const [label, url, opts] of targets) {
     if (!url) {
       console.log(`\n▶ ${label}：未設定連結，略過`);
       continue;
     }
     try {
-      await smoke(label, url, { writeTest });
+      await smoke(label, url, opts);
     } catch (err) {
       check(
         `${label}：執行`,
