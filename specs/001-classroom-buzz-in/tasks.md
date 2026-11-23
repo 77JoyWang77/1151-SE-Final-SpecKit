@@ -123,15 +123,15 @@
 
 ### Tests（先寫、確認失敗）
 
-- [ ] T040 [P] [US2] 單元測試 `backend/tests/unit/session.test.ts`：狀態機 `NOT_STARTED → IN_PROGRESS → ENDED` 只能前進；`start()` 需至少一題（`409 NO_QUESTIONS_IMPORTED`）與階段正確（`409 INVALID_PHASE`）；`end()` 階段須為 `IN_PROGRESS`
-- [ ] T041 [P] [US2] 整合測試 `backend/tests/integration/phase.test.ts`：開啟與結束使 `version` +1 並推送 `phase` 事件；學生 token 或無 token 呼叫 `start`/`end` 回 `403`/`401` 且階段不變（SC-009、V6）；新連線與重新整理立即取得目前階段；回應須符合 `contracts/openapi.yaml` 的 schema（使用 T015 的工具）；`GET /state` 的老師版與學生版回應也須各自符合 `SessionState` schema
-- [ ] T042 [P] [US2] 整合測試 `backend/tests/integration/reconnect.test.ts`：連線中斷期間發生階段變更與匯入，重連後依同步流程得到與伺服器一致的快照與 `version`，無遺漏無重複（V14、V16）
-- [ ] T043 [P] [US2] 負載測試 `backend/tests/load/sse-fanout.test.ts`：500 條 SSE 連線，量測階段變更到全部收到的延遲，斷言 ≤ 2 秒（SC-002）；以 `npm --prefix backend run test:load` 執行
+- [X] T040 [P] [US2] 單元測試 `backend/tests/unit/session.test.ts`：狀態機 `NOT_STARTED → IN_PROGRESS → ENDED` 只能前進；`start()` 需至少一題（`409 NO_QUESTIONS_IMPORTED`）與階段正確（`409 INVALID_PHASE`）；`end()` 階段須為 `IN_PROGRESS`
+- [X] T041 [P] [US2] 整合測試 `backend/tests/integration/phase.test.ts`：開啟與結束使 `version` +1 並推送 `phase` 事件；學生 token 或無 token 呼叫 `start`/`end` 回 `403`/`401` 且階段不變（SC-009、V6）；新連線與重新整理立即取得目前階段；回應須符合 `contracts/openapi.yaml` 的 schema（使用 T015 的工具）；`GET /state` 的老師版與學生版回應也須各自符合 `SessionState` schema
+- [X] T042 [P] [US2] 整合測試 `backend/tests/integration/reconnect.test.ts`：連線中斷期間發生階段變更與匯入，重連後依同步流程得到與伺服器一致的快照與 `version`，無遺漏無重複（V14、V16）
+- [X] T043 [P] [US2] 負載測試 `backend/tests/load/sse-fanout.test.ts`：500 條 SSE 連線，量測階段變更到全部收到的延遲，斷言 ≤ 2 秒（SC-002）；以 `npm --prefix backend run test:load` 執行
 
 ### Implementation
 
-- [ ] T044 [US2] 實作 `backend/src/domain/session.ts`：階段狀態機與前置條件，錯誤碼 `INVALID_PHASE`、`NO_QUESTIONS_IMPORTED`
-- [ ] T045 [US2] 實作 `POST /start`、`POST /end`（`backend/src/api/teacher.routes.ts`）：`requireTeacher`，以 `withVersionBump` 變更階段，**commit 後**才透過 `event-bus` 推送 `phase`
+- [X] T044 [US2] 實作 `backend/src/domain/session.ts`：階段狀態機與前置條件，錯誤碼 `INVALID_PHASE`、`NO_QUESTIONS_IMPORTED`
+- [X] T045 [US2] 實作 `POST /start`、`POST /end`（`backend/src/api/teacher.routes.ts`）：`requireTeacher`，以 `withVersionBump` 變更階段，**commit 後**才透過 `event-bus` 推送 `phase`
 - [ ] T046 [P] [US2] 老師端 `frontend/src/pages/TeacherConsole.tsx` 加入開啟／結束按鈕與目前階段顯示（使用 `frontend/src/api/sync.ts`）
 - [ ] T047 [P] [US2] 學生端 `frontend/src/pages/StudentBoard.tsx`：階段為 `NOT_STARTED` 顯示等待畫面；題號清單由 `questions` 事件即時更新，不需重新整理（V16）
 

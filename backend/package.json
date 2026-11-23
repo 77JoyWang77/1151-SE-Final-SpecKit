@@ -11,7 +11,7 @@
     "build": "tsc -p tsconfig.json --noEmit",
     "start": "tsx src/server.ts",
     "test": "vitest run --passWithNoTests",
-    "test:load": "vitest run --dir tests/load --passWithNoTests",
+    "test:load": "vitest run --config vitest.load.config.ts",
     "lint": "eslint .",
     "format": "prettier --write ."
   },

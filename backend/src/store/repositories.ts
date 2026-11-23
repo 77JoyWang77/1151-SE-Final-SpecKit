@@ -95,6 +95,11 @@ export class Repositories {
     ).map((r) => ({ number: r.number, blankCount: r.blank_count }));
   }
 
+  /** 寫入階段；必須在 withVersionBump 的交易內呼叫（前置條件檢查與寫入同一個交易）。 */
+  setPhase(sessionId: number, phase: Phase): void {
+    this.db.prepare('UPDATE sessions SET phase = ? WHERE id = ?').run(phase, sessionId);
+  }
+
   /** 全部組別的提交（僅供老師端；呼叫者負責授權）。 */
   listSubmissions(sessionId: number): SubmissionRow[] {
     return this.mapSubmissions(
