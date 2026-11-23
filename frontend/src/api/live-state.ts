@@ -19,6 +19,12 @@ export function useLiveState(api: ApiClient, identity: Identity, initial: Sessio
   const [state, setState] = useState<SessionState>(initial);
   const { code, token, role } = identity;
 
+  // 唯一的寫入點：版本較舊的狀態一律丟棄，不論來自同步事件、快照或 REST 回應。
+  // SyncClient 只知道自己收到的事件，不知道 REST 已採用的新版本，所以防倒退必須在這裡做。
+  const accept = useCallback((next: SessionState) => {
+    setState((current) => (next.version >= current.version ? next : current));
+  }, []);
+
   useEffect(() => {
     const client = new SyncClient({
       role,
@@ -27,15 +33,11 @@ export function useLiveState(api: ApiClient, identity: Identity, initial: Sessio
         getState: () => api.getState(code, token),
       },
       createEventSource: browserEventSourceFactory(code),
-      onState: setState,
+      onState: accept,
     });
     void client.start();
     return () => client.stop();
-  }, [api, code, token, role]);
+  }, [api, code, token, role, accept]);
 
-  const adopt = useCallback((next: SessionState) => {
-    setState((current) => (next.version >= current.version ? next : current));
-  }, []);
-
-  return { state, adopt };
+  return { state, adopt: accept };
 }

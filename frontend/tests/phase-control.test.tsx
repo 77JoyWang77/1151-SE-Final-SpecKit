@@ -180,6 +180,72 @@ describe('老師端階段按鈕', () => {
   });
 });
 
+describe('REST 回應先到、舊的同步資料後到（不可倒退，constitution V）', () => {
+  async function endedViaRest() {
+    const api = fakeApi();
+    await renderConsole(api); // 同步端目前 version 5
+    fireEvent.click(screen.getByRole('button', { name: '開啟搶答' }));
+    await waitFor(() => expect(phaseText()).toBe('進行中')); // REST 回應 v6
+    fireEvent.click(screen.getByRole('button', { name: '結束搶答' }));
+    await waitFor(() => expect(phaseText()).toBe('已結束')); // REST 回應 v7
+    return api;
+  }
+
+  it('延遲抵達的舊 phase 事件（version 6）不會把已結束的畫面倒退成進行中', async () => {
+    await endedViaRest();
+    await act(async () =>
+      FakeEventSource.current().emit('phase', { version: 6, phase: 'IN_PROGRESS' }),
+    );
+    expect(phaseText()).toBe('已結束');
+    expect(screen.queryByRole('button', { name: '結束搶答' })).toBeNull();
+  });
+
+  it('延遲抵達的舊 questions 事件也不會覆蓋較新的狀態', async () => {
+    await endedViaRest();
+    await act(async () =>
+      FakeEventSource.current().emit('questions', {
+        version: 6,
+        questions: [
+          { number: 7, blankCount: 1 },
+          { number: 8, blankCount: 1 },
+          { number: 9, blankCount: 1 },
+        ],
+      }),
+    );
+    expect(screen.getByTestId('question-count').textContent).toBe('1');
+  });
+
+  it('重連時較舊的快照（version 5）不會覆蓋已採用的 REST 結果', async () => {
+    const api = await endedViaRest();
+    (api.getState as ReturnType<typeof vi.fn>).mockResolvedValue(state({ version: 5 }));
+    const first = FakeEventSource.current();
+    vi.useFakeTimers();
+    await act(async () => {
+      first.fail();
+      await vi.advanceTimersByTimeAsync(1100);
+    });
+    vi.useRealTimers();
+    await waitFor(() => expect(FakeEventSource.instances.length).toBe(2));
+    await act(async () => FakeEventSource.current().open());
+    await waitFor(() => expect(api.getState).toHaveBeenCalledTimes(3));
+    expect(phaseText()).toBe('已結束');
+  });
+
+  it('更新的同步事件（version 8）仍會正常套用', async () => {
+    await endedViaRest();
+    await act(async () =>
+      FakeEventSource.current().emit('questions', {
+        version: 8,
+        questions: [
+          { number: 1, blankCount: 1 },
+          { number: 2, blankCount: 1 },
+        ],
+      }),
+    );
+    expect(screen.getByTestId('question-count').textContent).toBe('2');
+  });
+});
+
 describe('老師端即時同步（FR-011）', () => {
   it('其他分頁或裝置造成的 phase 事件，不需重新整理就更新階段與按鈕', async () => {
     await renderConsole(fakeApi());
