@@ -109,7 +109,7 @@ it('完整流程的日誌不含密碼、老師與學生 token、試算表連結�
   ]);
 });
 
-it('Google 讀取與寫入失敗時，日誌只記錄錯誤分類，不含連結或 Google 的原始訊息', async () => {
+it('Google 讀取失敗時（匯入），日誌只記錄錯誤分類，不含連結或 Google 的原始訊息', async () => {
   await app.close();
   logs.length = 0;
   const leaky = `quota exceeded for ${SHEET_URL} sa@proj.iam`;
@@ -136,4 +136,47 @@ it('Google 讀取與寫入失敗時，日誌只記錄錯誤分類，不含連結
   await waitForLog(/guided notes import failed/);
   expect(logs.join('\n')).toContain('SHEET_UNREADABLE'); // 只記錄錯誤分類
   expectNoSecrets([SHEET_URL, SHEET_ID, 'sa@proj.iam', 'quota exceeded', PASSWORD, teacherToken]);
+});
+
+it('Google 寫入失敗時（匯出），日誌只記錄錯誤分類，不含連結或 Google 的原始訊息', async () => {
+  // 讀取正常（真的走到寫入），只有 writeCells 拋出含敏感內容的錯誤。
+  await app.close();
+  logs.length = 0;
+  const leaky = `permission denied writing ${SHEET_URL} as sa@proj.iam`;
+  const writeCells = vi.fn(async () => {
+    throw new GuidedNotesError('WRITE_FAILED', leaky);
+  });
+  await start({ read: (url) => gateway.read(url), writeCells });
+
+  const created = await call('POST', '/api/sessions', undefined, {
+    teacherPassword: PASSWORD,
+    groupCount: 2,
+  });
+  const { code, teacherToken } = created.json() as { code: string; teacherToken: string };
+  const base = `/api/sessions/${code}`;
+  expect(
+    (await call('POST', `${base}/import`, teacherToken, { sheetUrl: SHEET_URL })).statusCode,
+  ).toBe(200);
+  const joined = await call('POST', `${base}/join`, undefined, { groupNumber: 1 });
+  const { studentToken } = joined.json() as { studentToken: string };
+  await call('POST', `${base}/start`, teacherToken);
+  await call('POST', `${base}/submissions`, studentToken, { question: 1, answers: [ANSWER] });
+  await call('POST', `${base}/end`, teacherToken);
+
+  const res = await call('POST', `${base}/export`, teacherToken);
+  expect(res.statusCode).toBe(502);
+  expect(writeCells).toHaveBeenCalledTimes(1);
+
+  await waitForLog(/guided notes export failed/);
+  expect(logs.join('\n')).toContain('WRITE_FAILED'); // 只記錄錯誤分類
+  expectNoSecrets([
+    SHEET_URL,
+    SHEET_ID,
+    'sa@proj.iam',
+    'permission denied',
+    ANSWER,
+    PASSWORD,
+    teacherToken,
+    studentToken,
+  ]);
 });
