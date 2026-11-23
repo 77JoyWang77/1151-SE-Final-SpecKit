@@ -197,7 +197,7 @@
 
 - [X] T061 [US5] 擴充 `backend/src/domain/visibility-policy.ts` 的學生部分，並讓 `GET /state` 與 SSE 事件過濾都通過同一個模組，符合 data-model「可見性規則」表；所有過濾在伺服器端完成
 - [X] T062 [US5] 實作 `GET /my-submissions`（`backend/src/api/student.routes.ts`）；`GET /results` 已由 T057 的共用路由提供，此處不得重複註冊，只需確認學生角色的回應經過 `visibility-policy.ts`
-- [ ] T063 [P] [US5] 學生端結果畫面 `frontend/src/pages/StudentBoard.tsx`：進行中只顯示自己組別的狀態；`ENDED` 顯示每題勝者與自己組別各題的答案與順位；沒有任何結果、或某題無人作答時顯示空狀態
+- [X] T063 [P] [US5] 學生端結果畫面 `frontend/src/pages/StudentBoard.tsx`：進行中只顯示自己組別的狀態；`ENDED` 顯示每題勝者與自己組別各題的答案與順位；沒有任何結果、或某題無人作答時顯示空狀態
 
 **Checkpoint**: 學生端與隔離完成。
 

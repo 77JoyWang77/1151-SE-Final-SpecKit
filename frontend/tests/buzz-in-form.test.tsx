@@ -31,6 +31,7 @@ function fakeApi(initial: SessionState, overrides: Partial<ApiClient> = {}): Api
   return {
     getState: vi.fn(async () => initial),
     getEventsTicket: vi.fn(async () => ({ ticket: 't', expiresInSeconds: 60 })),
+    getResults: vi.fn(async () => ({ results: [], myResults: [] })),
     submit: vi.fn(async () => ({ accepted: true as const, revised: false })),
     ...overrides,
   } as unknown as ApiClient;

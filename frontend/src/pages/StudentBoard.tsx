@@ -4,6 +4,7 @@ import { useRestoredSession } from '../api/session-store';
 import type { Identity, SessionState } from '../api/types';
 import { BuzzInForm } from '../components/BuzzInForm';
 import { QuestionList } from '../components/QuestionList';
+import { StudentResults } from '../components/StudentResults';
 import { PHASE_LABEL, SessionPending } from '../components/SessionStatus';
 
 // 學生端（T018 空殼＋T019 恢復＋T047 階段與題號即時更新）：作答與結果檢視由 US3、US5 補上。
@@ -37,6 +38,12 @@ function LiveBoard({
 
   // 送出成功後立即顯示已收到：以目前版本補上自己組別的答案。
   // 版本不新於目前狀態才會被採用，之後的 ack 或快照（版本更大）會照常取代它。
+  // 進行中只顯示自己組別的狀態（FR-021、FR-029）：已送出幾題，不含任何他組資訊。
+  const questionNumbers = new Set(state.questions.map((q) => q.number));
+  const submittedCount = (state.mySubmissions ?? []).filter((s) =>
+    questionNumbers.has(s.question),
+  ).length;
+
   function handleAccepted(question: number, answers: string[]) {
     adopt({
       ...state,
@@ -68,6 +75,12 @@ function LiveBoard({
         mySubmissions={state.mySubmissions ?? []}
         onAccepted={handleAccepted}
       />
+      {state.phase === 'IN_PROGRESS' && (
+        <p data-testid="own-status">
+          本組已送出 {submittedCount} / {state.questions.length} 題
+        </p>
+      )}
+      {state.phase === 'ENDED' && <StudentResults api={api} identity={identity} />}
     </>
   );
 }
