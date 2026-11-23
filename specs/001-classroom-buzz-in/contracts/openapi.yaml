@@ -63,7 +63,7 @@ paths:
 
   /api/sessions/{code}/join:
     post:
-      summary: 學生以組別編號加入（FR-017）
+      summary: 學生以組別編號加入或重新進入（FR-017、FR-028）。`NOT_STARTED`、`IN_PROGRESS` 與 `ENDED` 皆可；`ENDED` 時只提供結果檢視，提交端點仍回 `409`。
       parameters: [{ $ref: '#/components/parameters/Code' }]
       requestBody:
         required: true
@@ -366,7 +366,7 @@ components:
       required: [code, phase, groupCount, questions, version]
       properties:
         code: { type: string }
-        version: { type: integer, description: 快照當下的事件版本號，供 SSE 重連時排序（見 sse-events.md） }
+        version: { type: integer, description: 快照當下的同步游標，供 SSE 重連時排序（見 sse-events.md）。老師為全域版本號；學生為只含「公開變更加自己組別變更」的游標，**不是**全域版本號，也與 seq 無關 }
         phase: { type: string, enum: [NOT_STARTED, IN_PROGRESS, ENDED] }
         groupCount: { type: integer }
         questions:

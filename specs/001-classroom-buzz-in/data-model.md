@@ -17,7 +17,18 @@
 | `group_count` | integer | 1–100（FR-017） |
 | `sheet_url` | text, nullable | 匯入成功後保存的 Guided Notes 連結 |
 | `created_at` | integer | 伺服器時間（毫秒） |
-| `version` | integer | 事件版本號，初始 0；每次階段變更、題目匯入成功、接受提交（含修改）時，於**同一個資料庫交易內** +1，供即時同步排序（見 `contracts/sse-events.md`） |
+| `version` | integer | **全域**事件版本號，初始 0；每次階段變更、題目匯入成功、接受提交（含修改）時，於**同一個資料庫交易內** +1。**僅老師端可見**，同時作為 `submissions.seq` 的來源；**學生端絕不可見**（它會隨他組的提交遞增，洩漏他組動態與自己的序號） |
+| `public_version` | integer | 學生可見變更的計數，初始 0；只在階段變更與題目匯入成功時，於同一交易內 +1（這兩種變更對所有人可見） |
+
+### GroupVersion（組別自己的變更計數）
+
+| 欄位 | 型別 | 說明 / 規則 |
+| --- | --- | --- |
+| `session_id` | FK → Session | |
+| `group_number` | integer | 1..`group_count`；`PRIMARY KEY(session_id, group_number)` |
+| `own_version` | integer | 初始 0；**該組**每次提交被接受（含修改）時，於同一交易內 +1。只計算自己組別的變更，不受他組影響 |
+
+**學生同步游標** = `sessions.public_version + group_versions.own_version`（讀取時推導，不另外儲存）。它只會因「對所有人可見的變更」與「自己組別的提交」遞增，因此學生無法從中推知他組動態，也與 `seq` 無關。老師端游標仍是 `sessions.version`。
 
 ### Question（題目）
 
@@ -58,7 +69,7 @@ Group（組別）不單獨建表：組別僅以 `1..group_count` 的編號表示
 
 約束：`PRIMARY KEY(session_id, question_number, group_number)`，保證同組同題只存在一筆（只保留最新一筆，不保留修改歷史）；`UNIQUE(session_id, seq)`，保證序號不重複。
 
-寫入規則（FR-015）：在**單一資料庫交易**內，依序 (1) 檢查階段為 `IN_PROGRESS`、(2) 驗證題號與答案、(3) `sessions.version` +1、(4) 以 upsert 寫入該組該題：不存在則新增，已存在則整筆取代 `answers`，兩者都把 `seq` 設為新的 `version`、`received_at` 設為現在。任一步驟失敗整個交易回復，既有答案與 `seq` 不變。階段檢查與寫入在同一交易內，因此「結束搶答」與送出／修改不會交錯（交易序列化）。
+寫入規則（FR-015）：在**單一資料庫交易**內，依序 (1) 檢查階段為 `IN_PROGRESS`、(2) 驗證題號與答案、(3) `sessions.version` +1 並使該組 `group_versions.own_version` +1、(4) 以 upsert 寫入該組該題：不存在則新增，已存在則整筆取代 `answers`，兩者都把 `seq` 設為新的 `version`、`received_at` 設為現在。任一步驟失敗整個交易回復，既有答案與 `seq` 不變。階段檢查與寫入在同一交易內，因此「結束搶答」與送出／修改不會交錯（交易序列化）。
 
 ### QuestionResult（搶答結果，衍生）
 
@@ -79,7 +90,7 @@ NOT_STARTED ──start()──▶ IN_PROGRESS ──end()──▶ ENDED
 
 階段只能前進，不可倒退或重開（FR-009）。
 
-匯入成功與每次階段轉換都屬於狀態變更：都會使 `sessions.version` +1，並透過 SSE 通知所有連線（`questions`、`phase` 事件，見 `contracts/sse-events.md`）。
+匯入成功與每次階段轉換都屬於狀態變更：都會使 `sessions.version` 與 `sessions.public_version` 各 +1，並透過 SSE 通知所有連線（`questions`、`phase` 事件，見 `contracts/sse-events.md`）。接受一筆提交（含修改）使 `sessions.version` 與該組 `group_versions.own_version` 各 +1；`public_version` 不變。
 
 ## 驗證規則
 
