@@ -1,4 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import type { AddressInfo } from 'node:net';
 import type { FastifyInstance } from 'fastify';
 import { buildApp } from '../../src/server.js';
@@ -223,13 +226,6 @@ describe('階段事件與快照', () => {
     await post('end', teacherToken);
     expect((await state(studentToken)).body).toMatchObject({ phase: 'ENDED' });
   });
-
-  it('階段在伺服器重新載入資料庫後仍保留（同一個資料庫）', async () => {
-    addQuestion(1);
-    await post('start', teacherToken);
-    const s = app.repos.getSessionByCode(code)!;
-    expect(s.phase).toBe('IN_PROGRESS');
-  });
 });
 
 describe('併發', () => {
@@ -249,5 +245,64 @@ describe('併發', () => {
     // 若 end 先到會失敗（尚未開始），因此不可能停在 ENDED 而沒經過 IN_PROGRESS 的版本跳躍。
     const v = versionOf();
     expect(v === 1 || v === 2).toBe(true);
+  });
+});
+
+describe('重啟恢復', () => {
+  it('以檔案資料庫：開啟後關閉伺服器、重新啟動，階段與 version 不變，原 token 仍有效', async () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'phase-restart-'));
+    const dbPath = path.join(dir, 'buzz.sqlite');
+    const first = await buildApp({ ...loadConfig(), dbPath }, { keepAliveMs: 60_000 });
+    try {
+      const s = first.repos.createSession({
+        code: 'RESTRT',
+        teacherPasswordHash: 'h',
+        groupCount: 3,
+        now: 1,
+      });
+      const token = generateToken();
+      first.repos.insertToken({
+        tokenHash: hashToken(token),
+        sessionId: s.id,
+        role: 'TEACHER',
+        groupNumber: null,
+        now: 1,
+      });
+      first.db
+        .prepare(
+          'INSERT INTO questions (session_id, number, sheet_gid, blank_cells, blank_count) VALUES (?, 1, 0, ?, 1)',
+        )
+        .run(s.id, JSON.stringify(['G5']));
+      const started = await first.inject({
+        method: 'POST',
+        url: '/api/sessions/RESTRT/start',
+        headers: { authorization: `Bearer ${token}` },
+      });
+      expect(started.statusCode).toBe(200);
+      const before = started.json() as { phase: string; version: number };
+      await first.close();
+
+      const second = await buildApp({ ...loadConfig(), dbPath }, { keepAliveMs: 60_000 });
+      try {
+        const res = await second.inject({
+          method: 'GET',
+          url: '/api/sessions/RESTRT/state',
+          headers: { authorization: `Bearer ${token}` },
+        });
+        expect(res.statusCode).toBe(200);
+        expect(res.json()).toMatchObject({ phase: 'IN_PROGRESS', version: before.version });
+        // 重啟後不可重開已結束的活動，也不可重複開啟進行中的活動。
+        const again = await second.inject({
+          method: 'POST',
+          url: '/api/sessions/RESTRT/start',
+          headers: { authorization: `Bearer ${token}` },
+        });
+        expect(again.statusCode).toBe(409);
+      } finally {
+        await second.close();
+      }
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
   });
 });
