@@ -10,15 +10,21 @@ import { registerEventRoutes } from './api/events.routes.js';
 import { registerTeacherRoutes } from './api/teacher.routes.js';
 import { registerStudentRoutes } from './api/student.routes.js';
 import { registerResultsRoutes } from './api/results.routes.js';
+import type { GuidedNotesGateway } from './guided-notes/gateway.js';
+import { GoogleSheetsGateway } from './guided-notes/google-sheets-gateway.js';
 import { EventBus } from './sync/event-bus.js';
 import { SseHub } from './sync/sse-hub.js';
 import { TicketStore } from './sync/tickets.js';
 
-/** 供測試注入：時鐘（票券逾期）、日誌輸出目標、keep-alive 間隔。正式執行一律使用預設值。 */
+/**
+ * 供測試注入：時鐘（票券逾期）、日誌輸出目標、keep-alive 間隔、Guided Notes gateway
+ * （測試用 FakeGuidedNotesGateway，不接觸 Google）。正式執行一律使用預設值。
+ */
 export interface AppDeps {
   now?: () => number;
   logStream?: NodeJS.WritableStream;
   keepAliveMs?: number;
+  gateway?: GuidedNotesGateway;
 }
 
 export async function buildApp(
@@ -50,6 +56,9 @@ export async function buildApp(
   app.decorate('bus', bus);
   app.decorate('hub', hub);
   app.decorate('tickets', new TicketStore(deps.now));
+
+  // 唯一與 Google 接觸的邊界；憑證路徑來自 .env（不 commit），未設定時匯入回明確錯誤。
+  app.decorate('gateway', deps.gateway ?? new GoogleSheetsGateway(config.googleCredentialsPath));
 
   app.addHook('onClose', async () => {
     hub.closeAll();
