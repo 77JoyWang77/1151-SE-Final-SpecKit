@@ -176,7 +176,7 @@
 
 - [X] T056 [US4] 實作 `backend/src/domain/visibility-policy.ts` 的老師部分：`ENDED` 後老師可見每題勝者；進行中老師可見全部提交
 - [X] T057 [US4] 實作 `GET /submissions`（篩選與排序，`backend/src/api/teacher.routes.ts`），以及**唯一一個** `GET /results`（`backend/src/api/results.routes.ts`，老師與學生共用，由 `visibility-policy.ts` 決定內容；階段非 `ENDED` 回 `403 RESULTS_NOT_AVAILABLE`，與 `contracts/openapi.yaml` 一致）。此路由只註冊一次，避免 Fastify duplicate route
-- [ ] T058 [P] [US4] 老師端監看畫面 `frontend/src/pages/TeacherConsole.tsx`：每題各組提交狀況、題號篩選、搶答順序排序、`submission` 事件 2 秒內更新（FR-019）；結束後顯示每題勝者與「無人作答」（FR-020）；畫面資料以快照與事件為準，`GET /submissions` 僅供檢視；沒有任何提交時顯示空狀態
+- [X] T058 [P] [US4] 老師端監看畫面 `frontend/src/pages/TeacherConsole.tsx`：每題各組提交狀況、題號篩選、搶答順序排序、`submission` 事件 2 秒內更新（FR-019）；結束後顯示每題勝者與「無人作答」（FR-020）；畫面資料以快照與事件為準，`GET /submissions` 僅供檢視；沒有任何提交時顯示空狀態
 
 **Checkpoint**: 老師端功能完整。
 
