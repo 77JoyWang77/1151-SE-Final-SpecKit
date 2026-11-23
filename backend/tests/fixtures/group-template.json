@@ -1,0 +1,52 @@
+{
+  "description": "題組＋單題範本結構快照（依 spec Assumptions 的版面描述重建，題目文字為示例；真實題組範本副本由 T039 驗證）。題號儲存格垂直合併者為題組，作答欄每列一個合併格並預放「（n）」標記。預期：1→[G5]、2→[G7,G8,G9]、3→[G11]、4→[G13,G14]、5→[G16]。",
+  "sheets": [
+    {
+      "gid": 0,
+      "title": "學習單",
+      "values": [
+        ["", "", "", "", "", "", "", ""],
+        ["", "計算機概論基礎 學習單（題組）", "", "", "", "", "", ""],
+        ["", "", "", "", "", "", "", ""],
+        ["", "題號", "題目", "", "", "", "作答", ""],
+        ["", "1", "示例題目 1：請以簡答方式作答。", "", "", "", "", ""],
+        ["", "", "", "", "", "", "", ""],
+        ["", "2", "示例題組 2：請依序回答（1）至（3）。", "", "", "", "（1）", ""],
+        ["", "", "", "", "", "", "（2）", ""],
+        ["", "", "", "", "", "", "（3）", ""],
+        ["", "", "", "", "", "", "", ""],
+        ["", "3", "示例題目 3：請以簡答方式作答。", "", "", "", "", ""],
+        ["", "", "", "", "", "", "", ""],
+        ["", "4", "示例題組 4：請依序回答（1）至（2）。", "", "", "", "（1）", ""],
+        ["", "", "", "", "", "", "（2）", ""],
+        ["", "", "", "", "", "", "", ""],
+        ["", "5", "示例題目 5：請以簡答方式作答。", "", "", "", "", ""]
+      ],
+      "merges": [
+        { "startRow": 1, "endRow": 2, "startCol": 1, "endCol": 8 },
+        { "startRow": 2, "endRow": 3, "startCol": 1, "endCol": 8 },
+        { "startRow": 3, "endRow": 4, "startCol": 2, "endCol": 6 },
+        { "startRow": 3, "endRow": 4, "startCol": 6, "endCol": 8 },
+        { "startRow": 4, "endRow": 5, "startCol": 2, "endCol": 6 },
+        { "startRow": 4, "endRow": 5, "startCol": 6, "endCol": 8 },
+        { "startRow": 5, "endRow": 6, "startCol": 1, "endCol": 8 },
+        { "startRow": 6, "endRow": 9, "startCol": 1, "endCol": 2 },
+        { "startRow": 6, "endRow": 9, "startCol": 2, "endCol": 6 },
+        { "startRow": 6, "endRow": 7, "startCol": 6, "endCol": 8 },
+        { "startRow": 7, "endRow": 8, "startCol": 6, "endCol": 8 },
+        { "startRow": 8, "endRow": 9, "startCol": 6, "endCol": 8 },
+        { "startRow": 9, "endRow": 10, "startCol": 1, "endCol": 8 },
+        { "startRow": 10, "endRow": 11, "startCol": 2, "endCol": 6 },
+        { "startRow": 10, "endRow": 11, "startCol": 6, "endCol": 8 },
+        { "startRow": 11, "endRow": 12, "startCol": 1, "endCol": 8 },
+        { "startRow": 12, "endRow": 14, "startCol": 1, "endCol": 2 },
+        { "startRow": 12, "endRow": 14, "startCol": 2, "endCol": 6 },
+        { "startRow": 12, "endRow": 13, "startCol": 6, "endCol": 8 },
+        { "startRow": 13, "endRow": 14, "startCol": 6, "endCol": 8 },
+        { "startRow": 14, "endRow": 15, "startCol": 1, "endCol": 8 },
+        { "startRow": 15, "endRow": 16, "startCol": 2, "endCol": 6 },
+        { "startRow": 15, "endRow": 16, "startCol": 6, "endCol": 8 }
+      ]
+    }
+  ]
+}
