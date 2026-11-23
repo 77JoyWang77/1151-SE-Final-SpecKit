@@ -132,8 +132,8 @@
 
 - [X] T044 [US2] 實作 `backend/src/domain/session.ts`：階段狀態機與前置條件，錯誤碼 `INVALID_PHASE`、`NO_QUESTIONS_IMPORTED`
 - [X] T045 [US2] 實作 `POST /start`、`POST /end`（`backend/src/api/teacher.routes.ts`）：`requireTeacher`，以 `withVersionBump` 變更階段，**commit 後**才透過 `event-bus` 推送 `phase`
-- [ ] T046 [P] [US2] 老師端 `frontend/src/pages/TeacherConsole.tsx` 加入開啟／結束按鈕與目前階段顯示（使用 `frontend/src/api/sync.ts`）
-- [ ] T047 [P] [US2] 學生端 `frontend/src/pages/StudentBoard.tsx`：階段為 `NOT_STARTED` 顯示等待畫面；題號清單由 `questions` 事件即時更新，不需重新整理（V16）
+- [X] T046 [P] [US2] 老師端 `frontend/src/pages/TeacherConsole.tsx` 加入開啟／結束按鈕與目前階段顯示（使用 `frontend/src/api/sync.ts`）
+- [X] T047 [P] [US2] 學生端 `frontend/src/pages/StudentBoard.tsx`：階段為 `NOT_STARTED` 顯示等待畫面；題號清單由 `questions` 事件即時更新，不需重新整理（V16）
 
 **Checkpoint**: US1 與 US2 合起來可演示「匯入→開啟→結束」。
 
