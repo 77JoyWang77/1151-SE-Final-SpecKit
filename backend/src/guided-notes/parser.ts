@@ -45,7 +45,17 @@ interface Span {
   end: number;
 }
 
-export function parse(values: string[][], merges: CellMerge[]): ParseResult {
+/** 逐題定位結果：blanks 為空陣列代表該題號找不到任何填空格。 */
+export interface LocatedQuestion {
+  number: number;
+  blanks: string[];
+}
+
+/**
+ * 逐題定位題號與填空錨點，不因單一題找不到填空而整份失敗（匯出重新定位時使用，research D10）。
+ * 找不到表頭時回 null。parse() 以此為基礎，再套用匯入的嚴格規則。
+ */
+export function locateQuestions(values: string[][], merges: CellMerge[]): LocatedQuestion[] | null {
   const text = (row: number, col: number) => normalize(values[row]?.[col]);
   const mergeAt = (row: number, col: number): CellMerge | undefined =>
     merges.find((m) => row >= m.startRow && row < m.endRow && col >= m.startCol && col < m.endCol);
@@ -56,10 +66,10 @@ export function parse(values: string[][], merges: CellMerge[]): ParseResult {
   };
 
   const header = findHeader(values, text, colSpan);
-  if (!header) return noQuestions();
+  if (!header) return null;
   const { row: headerRow, questionCol, answerCol } = header;
 
-  const questions: ParsedQuestion[] = [];
+  const questions: LocatedQuestion[] = [];
   let row = headerRow + 1;
   while (row < values.length) {
     // Google 只在合併範圍的左上角放值，被合併蓋住的儲存格一律是空字串，不會被當成題號。
@@ -88,6 +98,17 @@ export function parse(values: string[][], merges: CellMerge[]): ParseResult {
       if (startsHere) blanks.push(toA1(r, answerCol));
     }
 
+    questions.push({ number, blanks });
+    row = rows.end;
+  }
+  return questions;
+}
+
+export function parse(values: string[][], merges: CellMerge[]): ParseResult {
+  const located = locateQuestions(values, merges);
+  if (!located || located.length === 0) return noQuestions();
+  const questions: ParsedQuestion[] = [];
+  for (const { number, blanks } of located) {
     if (blanks.length === 0) {
       return {
         ok: false,
@@ -97,10 +118,8 @@ export function parse(values: string[][], merges: CellMerge[]): ParseResult {
       };
     }
     questions.push({ number, blanks, blankCount: blanks.length });
-    row = rows.end;
   }
-
-  return questions.length > 0 ? { ok: true, questions } : noQuestions();
+  return { ok: true, questions };
 }
 
 function noQuestions(): ParseResult {
