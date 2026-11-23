@@ -51,3 +51,10 @@ pdf/
 
 # Claude Code local settings
 .claude/settings.local.json
+
+# Contract-test coverage records (generated, T015)
+.contract-coverage/
+
+# SQLite WAL/SHM sidecar files
+*.sqlite-wal
+*.sqlite-shm

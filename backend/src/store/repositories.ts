@@ -1,0 +1,201 @@
+import type { Db } from './db.js';
+
+export type Role = 'TEACHER' | 'STUDENT';
+export type Phase = 'NOT_STARTED' | 'IN_PROGRESS' | 'ENDED';
+
+export interface SessionRow {
+  id: number;
+  code: string;
+  phase: Phase;
+  teacherPasswordHash: string;
+  groupCount: number;
+  sheetUrl: string | null;
+  createdAt: number;
+  version: number;
+  publicVersion: number;
+}
+
+export interface TokenRow {
+  tokenHash: string;
+  sessionId: number;
+  role: Role;
+  groupNumber: number | null;
+  createdAt: number;
+}
+
+/** 版本遞增選項。version 恆 +1；public 另使 public_version +1；groupNumber 另使該組 own_version +1。 */
+export interface BumpOptions {
+  public?: boolean;
+  groupNumber?: number;
+}
+
+/** fn 在交易內收到的內容：version 為本次遞增後的新值（可作為 submissions.seq）。 */
+export interface BumpContext {
+  version: number;
+  publicVersion: number;
+  ownVersion: number | undefined;
+}
+
+export interface BumpResult<T> extends BumpContext {
+  result: T;
+}
+
+interface RawSession {
+  id: number;
+  code: string;
+  phase: Phase;
+  teacher_password_hash: string;
+  group_count: number;
+  sheet_url: string | null;
+  created_at: number;
+  version: number;
+  public_version: number;
+}
+
+function toSession(r: RawSession): SessionRow {
+  return {
+    id: r.id,
+    code: r.code,
+    phase: r.phase,
+    teacherPasswordHash: r.teacher_password_hash,
+    groupCount: r.group_count,
+    sheetUrl: r.sheet_url,
+    createdAt: r.created_at,
+    version: r.version,
+    publicVersion: r.public_version,
+  };
+}
+
+export class Repositories {
+  constructor(private readonly db: Db) {}
+
+  createSession(input: {
+    code: string;
+    teacherPasswordHash: string;
+    groupCount: number;
+    now: number;
+  }): SessionRow {
+    const info = this.db
+      .prepare(
+        `INSERT INTO sessions (code, teacher_password_hash, group_count, created_at)
+         VALUES (?, ?, ?, ?)`,
+      )
+      .run(input.code, input.teacherPasswordHash, input.groupCount, input.now);
+    return this.getSessionById(Number(info.lastInsertRowid))!;
+  }
+
+  getSessionById(id: number): SessionRow | undefined {
+    const r = this.db.prepare('SELECT * FROM sessions WHERE id = ?').get(id) as
+      RawSession | undefined;
+    return r && toSession(r);
+  }
+
+  getSessionByCode(code: string): SessionRow | undefined {
+    const r = this.db.prepare('SELECT * FROM sessions WHERE code = ?').get(code) as
+      RawSession | undefined;
+    return r && toSession(r);
+  }
+
+  insertToken(input: {
+    tokenHash: string;
+    sessionId: number;
+    role: Role;
+    groupNumber: number | null;
+    now: number;
+  }): void {
+    this.db
+      .prepare(
+        `INSERT INTO auth_tokens (token_hash, session_id, role, group_number, created_at)
+         VALUES (?, ?, ?, ?, ?)`,
+      )
+      .run(input.tokenHash, input.sessionId, input.role, input.groupNumber, input.now);
+  }
+
+  getToken(tokenHash: string): TokenRow | undefined {
+    const r = this.db
+      .prepare(
+        'SELECT token_hash, session_id, role, group_number, created_at FROM auth_tokens WHERE token_hash = ?',
+      )
+      .get(tokenHash) as
+      | {
+          token_hash: string;
+          session_id: number;
+          role: Role;
+          group_number: number | null;
+          created_at: number;
+        }
+      | undefined;
+    return (
+      r && {
+        tokenHash: r.token_hash,
+        sessionId: r.session_id,
+        role: r.role,
+        groupNumber: r.group_number,
+        createdAt: r.created_at,
+      }
+    );
+  }
+
+  /**
+   * 學生同步游標 = public_version + 該組 own_version（讀取時推導）。
+   * 只會因公開變更與自己組別的提交遞增，與他組提交、全域 version、seq 無關。
+   */
+  studentCursor(sessionId: number, groupNumber: number): number {
+    const r = this.db
+      .prepare(
+        `SELECT s.public_version + COALESCE(g.own_version, 0) AS cursor
+         FROM sessions s
+         LEFT JOIN group_versions g ON g.session_id = s.id AND g.group_number = ?
+         WHERE s.id = ?`,
+      )
+      .get(groupNumber, sessionId) as { cursor: number } | undefined;
+    return r?.cursor ?? 0;
+  }
+
+  /**
+   * 在單一資料庫交易內遞增版本並執行 fn。
+   * - 只在交易成功 commit 後才回傳；fn 拋錯則整個交易回復，version 與計數都不變，錯誤原樣拋出。
+   * - 函式內部絕不發布事件：發布由呼叫者在收到回傳值（已 commit）之後進行。
+   * - fn 必須是同步函式（better-sqlite3 的交易不能跨 await）。
+   */
+  withVersionBump<T>(
+    sessionId: number,
+    opts: BumpOptions,
+    fn: (ctx: BumpContext) => T,
+  ): BumpResult<T> {
+    const run = this.db.transaction((): BumpResult<T> => {
+      const updated = this.db
+        .prepare(
+          `UPDATE sessions
+           SET version = version + 1,
+               public_version = public_version + ?
+           WHERE id = ?
+           RETURNING version, public_version`,
+        )
+        .get(opts.public ? 1 : 0, sessionId) as
+        { version: number; public_version: number } | undefined;
+      if (!updated) throw new Error(`session ${sessionId} not found`);
+
+      let ownVersion: number | undefined;
+      if (opts.groupNumber !== undefined) {
+        const g = this.db
+          .prepare(
+            `INSERT INTO group_versions (session_id, group_number, own_version)
+             VALUES (?, ?, 1)
+             ON CONFLICT (session_id, group_number) DO UPDATE SET own_version = own_version + 1
+             RETURNING own_version`,
+          )
+          .get(sessionId, opts.groupNumber) as { own_version: number };
+        ownVersion = g.own_version;
+      }
+
+      const ctx: BumpContext = {
+        version: updated.version,
+        publicVersion: updated.public_version,
+        ownVersion,
+      };
+      return { ...ctx, result: fn(ctx) };
+    });
+    return run.immediate();
+  }
+}
