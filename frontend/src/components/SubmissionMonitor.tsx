@@ -8,6 +8,9 @@ import { navigate } from '../router';
 // 提交狀況來自頁面的同步狀態（GET /state 快照＋SSE submission 事件），不呼叫 GET /submissions；
 // 篩選與排序只在畫面上進行。名次為該題所有提交依有效序號由小到大的位置。
 // 結束後以 GET /results 顯示每題勝者（與學生端、匯出共用同一個伺服器計算）。
+// 002 FR-020：老師端常投影給全班看，進行中作答狀況預設收起，老師點開才在自己的畫面顯示；
+// 收起時內容不渲染（不是 CSS 隱藏），投影、螢幕閱讀器與複製貼上都取不到他組狀態（SC-007）。
+// 切換只存在元件記憶體中，不呼叫 API、不保存，重新整理後恢復收起；結束後一律顯示。
 
 interface Props {
   api: ApiClient;
@@ -30,6 +33,8 @@ export function SubmissionMonitor({ api, identity, phase, questions, submissions
   const [order, setOrder] = useState<Order>('asc');
   const [results, setResults] = useState<ResultsState | null>(null);
   const [attempt, setAttempt] = useState(0);
+  const [revealed, setRevealed] = useState(false);
+  const hidden = phase === 'IN_PROGRESS' && !revealed;
 
   // 結束後才查詢結果；重試會重新查詢。卸載或階段改變後回來的回應一律忽略。
   useEffect(() => {
@@ -79,61 +84,80 @@ export function SubmissionMonitor({ api, identity, phase, questions, submissions
     <section aria-labelledby="monitor-heading">
       <h2 id="monitor-heading">作答狀況</h2>
 
-      <ul aria-label="各題作答組數">
-        {questions.map((q) => (
-          <li key={q.number}>
-            第 {q.number} 題：{countOf(q.number)} 組
-          </li>
-        ))}
-      </ul>
-
-      <label>
-        題號
-        <select
-          value={question}
-          onChange={(e) => setQuestion(e.target.value === 'all' ? 'all' : Number(e.target.value))}
+      {phase === 'IN_PROGRESS' && (
+        <button
+          type="button"
+          aria-expanded={revealed}
+          aria-controls="monitor-body"
+          onClick={() => setRevealed((r) => !r)}
         >
-          <option value="all">全部題目</option>
-          {questions.map((q) => (
-            <option key={q.number} value={q.number}>
-              第 {q.number} 題
-            </option>
-          ))}
-        </select>
-      </label>
-      <label>
-        排序
-        <select value={order} onChange={(e) => setOrder(e.target.value as Order)}>
-          <option value="asc">先送出在前</option>
-          <option value="desc">後送出在前</option>
-        </select>
-      </label>
+          {revealed ? '隱藏作答狀況' : '顯示作答狀況'}
+        </button>
+      )}
 
-      {submissions.length === 0 ? (
-        <p>目前還沒有任何提交。</p>
-      ) : visible.length === 0 ? (
-        <p>第 {question} 題目前還沒有任何提交。</p>
+      {hidden ? (
+        <p>搶答進行中，作答狀況已隱藏。</p>
       ) : (
-        <table aria-label="提交狀況">
-          <thead>
-            <tr>
-              <th>題號</th>
-              <th>組別</th>
-              <th>答案</th>
-              <th>名次</th>
-            </tr>
-          </thead>
-          <tbody>
-            {visible.map((s) => (
-              <tr key={`${s.question}-${s.groupNumber}`}>
-                <td>{s.question}</td>
-                <td>第 {s.groupNumber} 組</td>
-                <td>{formatAnswers(s.answers)}</td>
-                <td>{rankOf.get(s)}</td>
-              </tr>
+        <div id="monitor-body">
+          <ul aria-label="各題作答組數">
+            {questions.map((q) => (
+              <li key={q.number}>
+                第 {q.number} 題：{countOf(q.number)} 組
+              </li>
             ))}
-          </tbody>
-        </table>
+          </ul>
+
+          <label>
+            題號
+            <select
+              value={question}
+              onChange={(e) =>
+                setQuestion(e.target.value === 'all' ? 'all' : Number(e.target.value))
+              }
+            >
+              <option value="all">全部題目</option>
+              {questions.map((q) => (
+                <option key={q.number} value={q.number}>
+                  第 {q.number} 題
+                </option>
+              ))}
+            </select>
+          </label>
+          <label>
+            排序
+            <select value={order} onChange={(e) => setOrder(e.target.value as Order)}>
+              <option value="asc">先送出在前</option>
+              <option value="desc">後送出在前</option>
+            </select>
+          </label>
+
+          {submissions.length === 0 ? (
+            <p>目前還沒有任何提交。</p>
+          ) : visible.length === 0 ? (
+            <p>第 {question} 題目前還沒有任何提交。</p>
+          ) : (
+            <table aria-label="提交狀況">
+              <thead>
+                <tr>
+                  <th>題號</th>
+                  <th>組別</th>
+                  <th>答案</th>
+                  <th>名次</th>
+                </tr>
+              </thead>
+              <tbody>
+                {visible.map((s) => (
+                  <tr key={`${s.question}-${s.groupNumber}`}>
+                    <td>{s.question}</td>
+                    <td>第 {s.groupNumber} 組</td>
+                    <td>{formatAnswers(s.answers)}</td>
+                    <td>{rankOf.get(s)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+        </div>
       )}
 
       {phase === 'ENDED' && (

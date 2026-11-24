@@ -90,6 +90,9 @@ function rows(): string[][] {
     );
 }
 
+/** 002 FR-020：進行中的作答狀況預設收起，檢查內容前先展開（只多這一步，斷言不變）。 */
+const expand = () => fireEvent.click(screen.getByRole('button', { name: '顯示作答狀況' }));
+
 afterEach(() => {
   cleanup();
   window.sessionStorage.clear();
@@ -98,12 +101,14 @@ afterEach(() => {
 describe('SubmissionMonitor：提交狀況', () => {
   it('沒有任何提交時顯示空狀態', () => {
     renderMonitor({ submissions: [] });
+    expand();
     expect(screen.getByText('目前還沒有任何提交。')).toBeTruthy();
     expect(screen.queryByRole('table', { name: '提交狀況' })).toBeNull();
   });
 
   it('預設依搶答順序（有效序號由小到大）列出：題號、組別、答案、該題名次', () => {
     renderMonitor();
+    expand();
     expect(rows()).toEqual([
       ['1', '第 2 組', '二組答一', '1'],
       ['2', '第 1 組', '子一／子二', '1'],
@@ -114,12 +119,14 @@ describe('SubmissionMonitor：提交狀況', () => {
 
   it('可改為由大到小（後送出在前）', () => {
     renderMonitor();
+    expand();
     fireEvent.change(screen.getByLabelText('排序'), { target: { value: 'desc' } });
     expect(rows().map((r) => r[1])).toEqual(['第 3 組', '第 1 組', '第 1 組', '第 2 組']);
   });
 
   it('依題號篩選，只列出該題的提交（名次不變）', () => {
     renderMonitor();
+    expand();
     fireEvent.change(screen.getByLabelText('題號'), { target: { value: '1' } });
     expect(rows()).toEqual([
       ['1', '第 2 組', '二組答一', '1'],
@@ -130,12 +137,14 @@ describe('SubmissionMonitor：提交狀況', () => {
 
   it('篩選的題目沒有提交時顯示該題的空狀態', () => {
     renderMonitor();
+    expand();
     fireEvent.change(screen.getByLabelText('題號'), { target: { value: '3' } });
     expect(screen.getByText('第 3 題目前還沒有任何提交。')).toBeTruthy();
   });
 
   it('每題顯示已作答組數（含 0 組）', () => {
     renderMonitor();
+    expand();
     const summary = within(screen.getByRole('list', { name: '各題作答組數' }))
       .getAllByRole('listitem')
       .map((li) => li.textContent);
@@ -204,6 +213,97 @@ describe('SubmissionMonitor：結束後的結果（FR-020）', () => {
   });
 });
 
+// ---- 002 FR-020、SC-007：進行中作答狀況預設收起（投影時不揭露他組狀態） ----
+
+describe('進行中預設收起（FR-020、SC-007）', () => {
+  const toggle = (name: '顯示作答狀況' | '隱藏作答狀況') => screen.getByRole('button', { name });
+
+  it('預設收起：只有說明與「顯示作答狀況」，看不到任何組別的作答狀況', () => {
+    const { container } = renderMonitor();
+    expect(screen.getByText('搶答進行中，作答狀況已隱藏。')).toBeTruthy();
+    expect(toggle('顯示作答狀況').getAttribute('aria-expanded')).toBe('false');
+    expect(screen.queryByRole('table', { name: '提交狀況' })).toBeNull();
+    expect(screen.queryByRole('list', { name: '各題作答組數' })).toBeNull();
+    expect(screen.queryByLabelText('題號')).toBeNull();
+    expect(screen.queryByLabelText('排序')).toBeNull();
+    // SC-007：整個區塊的文字不含組別、答案、名次或作答組數（不是 CSS 隱藏，而是不存在於 DOM）。
+    const text = container.textContent ?? '';
+    expect(text).not.toMatch(/第 \d+ 組/);
+    for (const s of SUBS) for (const a of s.answers) expect(text).not.toContain(a);
+    expect(text).not.toMatch(/\d+ 組/);
+  });
+
+  it('點擊後展開（aria-expanded、aria-controls），再點一次收起', () => {
+    renderMonitor();
+    const button = toggle('顯示作答狀況');
+    fireEvent.click(button);
+    expect(screen.getByRole('table', { name: '提交狀況' })).toBeTruthy();
+    expect(screen.getByRole('list', { name: '各題作答組數' })).toBeTruthy();
+    const hide = toggle('隱藏作答狀況');
+    expect(hide.getAttribute('aria-expanded')).toBe('true');
+    const controls = hide.getAttribute('aria-controls');
+    expect(controls).toBeTruthy();
+    expect(document.getElementById(controls!)?.contains(screen.getByRole('table'))).toBe(true);
+    fireEvent.click(hide);
+    expect(screen.queryByRole('table', { name: '提交狀況' })).toBeNull();
+    expect(toggle('顯示作答狀況').getAttribute('aria-expanded')).toBe('false');
+  });
+
+  it('不保存：重新掛載後恢復收起', () => {
+    const first = renderMonitor();
+    expand();
+    first.unmount();
+    renderMonitor();
+    expect(screen.queryByRole('table', { name: '提交狀況' })).toBeNull();
+    expect(toggle('顯示作答狀況')).toBeTruthy();
+  });
+
+  it('已結束：自動展開，沒有切換按鈕', async () => {
+    renderMonitor({ phase: 'ENDED' });
+    expect(screen.getByRole('table', { name: '提交狀況' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /作答狀況/ })).toBeNull();
+    await waitFor(() => expect(screen.getByRole('list', { name: '搶答結果' })).toBeTruthy());
+  });
+
+  it('進行中收起後階段變為已結束：自動展開', () => {
+    const api = fakeApi();
+    const { rerender } = render(
+      <SubmissionMonitor
+        api={api}
+        identity={identity}
+        phase="IN_PROGRESS"
+        questions={QUESTIONS}
+        submissions={SUBS}
+      />,
+    );
+    expect(screen.queryByRole('table', { name: '提交狀況' })).toBeNull();
+    rerender(
+      <SubmissionMonitor
+        api={api}
+        identity={identity}
+        phase="ENDED"
+        questions={QUESTIONS}
+        submissions={SUBS}
+      />,
+    );
+    expect(screen.getByRole('table', { name: '提交狀況' })).toBeTruthy();
+  });
+
+  it('尚未開始：照常顯示（空狀態），沒有切換按鈕', () => {
+    renderMonitor({ phase: 'NOT_STARTED', submissions: [] });
+    expect(screen.getByText('目前還沒有任何提交。')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /作答狀況/ })).toBeNull();
+  });
+
+  it('切換只在畫面上，不呼叫任何 API', () => {
+    const { api } = renderMonitor();
+    expand();
+    fireEvent.click(toggle('隱藏作答狀況'));
+    expect(api.getResults).not.toHaveBeenCalled();
+    expect(api.listSubmissions).not.toHaveBeenCalled();
+  });
+});
+
 // ---- TeacherConsole：SSE 即時同步 ----
 
 describe('TeacherConsole：以 SSE 即時更新（T058）', () => {
@@ -240,6 +340,7 @@ describe('TeacherConsole：以 SSE 即時更新（T058）', () => {
       getEventsTicket: vi.fn(async () => ({ ticket: 'tk-1', expiresInSeconds: 60 })),
     });
     await connect(api);
+    fireEvent.click(await screen.findByRole('button', { name: '顯示作答狀況' }));
     await waitFor(() => expect(rows()).toEqual([['1', '第 2 組', '二組答一', '1']]));
 
     await act(async () =>
