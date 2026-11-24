@@ -3,6 +3,8 @@ import { ApiError, type ApiClient } from '../api/client';
 import { clearIdentity } from '../api/session-store';
 import type { Identity, MySubmission, Phase, QuestionInfo } from '../api/types';
 import { navigate } from '../router';
+import { FeedbackMessage } from './ui/FeedbackMessage';
+import { ReceivedBadge } from './ui/ReceivedBadge';
 
 // 學生端搶答表單（T054；US3、FR-013～FR-018、FR-024、FR-029）。
 // - 單題一格、題組多格；全部填完才可一次送出整題（FR-018）。
@@ -143,7 +145,7 @@ export function BuzzInForm({
   }
 
   return (
-    <section aria-labelledby="buzz-heading">
+    <section aria-labelledby="buzz-heading" className="card">
       <h2 id="buzz-heading">{locked ? '本組送出的答案' : '搶答'}</h2>
       <label>
         選擇題號
@@ -162,12 +164,9 @@ export function BuzzInForm({
         </select>
       </label>
 
-      {submitted && (
-        <p role="status" data-testid="received-status">
-          已收到
-        </p>
-      )}
-      {locked && !submitted && <p>本組未作答此題。</p>}
+      {submitted && <ReceivedBadge received />}
+      {editable && !submitted && <ReceivedBadge received={false} />}
+      {locked && !submitted && <FeedbackMessage kind="notice">本組未作答此題。</FeedbackMessage>}
 
       <form
         onSubmit={(e) => {
@@ -176,8 +175,8 @@ export function BuzzInForm({
         }}
       >
         {shown.map((value, i) => (
-          <div key={i}>
-            <label>
+          <div key={i} className="grid grid-cols-[minmax(0,1fr)_auto] items-end gap-x-2">
+            <label className="col-span-2">
               第 {i + 1} 格
               <input
                 type="text"
@@ -188,7 +187,7 @@ export function BuzzInForm({
               />
             </label>
             {editable && (
-              <span>
+              <span className="col-span-2 text-end text-sm tabular-nums text-ink-muted">
                 {charCount(value.trim())}/{MAX_ANSWER_CHARS}
               </span>
             )}
@@ -196,17 +195,35 @@ export function BuzzInForm({
         ))}
         {editable && (
           <>
-            {tooLong && <p>每格最多 {MAX_ANSWER_CHARS} 字，請縮短後再送出。</p>}
-            {!allFilled && <p>每一格都要填寫才能送出。</p>}
-            {submitted && <p>重新送出後，搶答順序以最後一次送出為準。</p>}
-            {staleBase && <p>同組成員剛更新了這題的答案；送出後會覆蓋他們的版本。</p>}
-            <button type="submit" disabled={!canSubmit}>
+            {tooLong && (
+              <FeedbackMessage kind="notice">
+                每格最多 {MAX_ANSWER_CHARS} 字，請縮短後再送出。
+              </FeedbackMessage>
+            )}
+            {!allFilled && (
+              <FeedbackMessage kind="notice">每一格都要填寫才能送出。</FeedbackMessage>
+            )}
+            {submitted && (
+              <FeedbackMessage kind="notice">
+                重新送出後，搶答順序以最後一次送出為準。
+              </FeedbackMessage>
+            )}
+            {staleBase && (
+              <FeedbackMessage kind="notice">
+                同組成員剛更新了這題的答案；送出後會覆蓋他們的版本。
+              </FeedbackMessage>
+            )}
+            <button type="submit" className="btn-primary w-full sm:w-auto" disabled={!canSubmit}>
               {submitted ? '重新送出' : '送出'}
             </button>
           </>
         )}
       </form>
-      {error && <p role="alert">{error}</p>}
+      {error && (
+        <FeedbackMessage kind="error" role="alert">
+          {error}
+        </FeedbackMessage>
+      )}
     </section>
   );
 }

@@ -198,12 +198,12 @@
 
 ### Tests（先寫、確認失敗）
 
-- [ ] T030 [P] [US3] 在 `frontend/tests/buzz-in-form.test.tsx` 新增：進行中、目前題目尚未送出時，畫面有文字「尚未送出」且其元素 `data-received="false"`，同時 `queryByTestId('received-status')` 仍為 null；送出成功後 `getByTestId('received-status')` 的 `data-received` 為 `"true"` 且「尚未送出」消失
-- [ ] T031 [P] [US3] 在 `frontend/tests/a11y.test.tsx` 加入學生端 `NOT_STARTED`、`IN_PROGRESS`（含題組 3 格）兩個案例
+- [X] T030 [P] [US3] 在 `frontend/tests/buzz-in-form.test.tsx` 新增：進行中、目前題目尚未送出時，畫面有文字「尚未送出」且其元素 `data-received="false"`，同時 `queryByTestId('received-status')` 仍為 null；送出成功後 `getByTestId('received-status')` 的 `data-received` 為 `"true"` 且「尚未送出」消失
+- [X] T031 [P] [US3] 在 `frontend/tests/a11y.test.tsx` 加入學生端 `NOT_STARTED`、`IN_PROGRESS`（含題組 3 格）兩個案例
 
 ### Implementation
 
-- [ ] T032 [US3] 修改 `frontend/src/components/BuzzInForm.tsx`：
+- [X] T032 [US3] 修改 `frontend/src/components/BuzzInForm.tsx`：
   - 外層 `<section>` 加 `card`。
   - 既有的 `{submitted && <p role="status" data-testid="received-status">已收到</p>}` 改為 `<ReceivedBadge received />`。
   - 在 `editable && !submitted` 時加入 `<ReceivedBadge received={false} />`。
@@ -212,14 +212,14 @@
   - 每格的 `<div>` 以 grid 排列標籤、輸入欄與字數，字數加 `tabular-nums`。
   - 送出按鈕加 `btn-primary`，在 360px 寬時為全寬。
   - 下拉選單的 option 文字（含「（已收到）」）不變（FR-011、FR-012）。
-- [ ] T033 [US3] 修改 `frontend/src/components/QuestionList.tsx`：清單改為可換行的標籤排列，項目文字「第 N 題：M 格」不變；「老師尚未匯入題目。」改用 `EmptyState`
-- [ ] T034 [US3] 修改 `frontend/src/pages/StudentBoard.tsx` 的 `LiveBoard`：
+- [X] T033 [US3] 修改 `frontend/src/components/QuestionList.tsx`：清單改為可換行的標籤排列，項目文字「第 N 題：M 格」不變；「老師尚未匯入題目。」改用 `EmptyState`
+- [X] T034 [US3] 修改 `frontend/src/pages/StudentBoard.tsx` 的 `LiveBoard`：
   - 活動資訊 `<dl>` 加 `session-info card`。
   - `data-testid="phase"` 的 `<dd>` 內容改為 `<PhaseBadge phase={state.phase} />`。
   - 「等待老師開始搶答。」與「搶答已結束，僅提供結果檢視。」改用 `FeedbackMessage kind="notice"`（不加 role），文字不變。
   - `data-testid="own-status"` 加 `tabular-nums`，文字不變。
   - 不新增任何他組資訊（FR-002、FR-012、FR-015、FR-018）。
-- [ ] T035 [US3] 執行 `npm --prefix frontend test`（T030、T031 通過，001 測試全過），並依 quickstart Q4 的學生流程在 DevTools 360×740 下走一次，包含載入中與錯誤畫面（T013 的 `SessionPending`），確認整頁沒有水平捲動（SC-003、FR-011）
+- [X] T035 [US3] 執行 `npm --prefix frontend test`（T030、T031 通過，001 測試全過），並依 quickstart Q4 的學生流程在 DevTools 360×740 下走一次，包含載入中與錯誤畫面（T013 的 `SessionPending`），確認整頁沒有水平捲動（SC-003、FR-011）
 
 **Checkpoint**: 學生端主流程在手機寬度可用；`feat/ui-student-board` 繼續加入 US5。
 
@@ -261,18 +261,18 @@
 
 ### Tests（先寫、確認失敗）
 
-- [ ] T041 [P] [US5] 在 `frontend/tests/student-results.test.tsx` 新增：「每題搶答成功」清單中勝者為本組的列有 `data-own="true"`、其他列沒有；有勝者的列 `data-result="winner"`、無人作答 `data-result="none"`；並在 `frontend/tests/a11y.test.tsx` 加入學生端 `ENDED` 案例
+- [X] T041 [P] [US5] 在 `frontend/tests/student-results.test.tsx` 新增：「每題搶答成功」清單中勝者為本組的列有 `data-own="true"`、其他列沒有；有勝者的列 `data-result="winner"`、無人作答 `data-result="none"`；並在 `frontend/tests/a11y.test.tsx` 加入學生端 `ENDED` 案例
 
 ### Implementation
 
-- [ ] T042 [US5] 修改 `frontend/src/components/StudentResults.tsx`：
+- [X] T042 [US5] 修改 `frontend/src/components/StudentResults.tsx`：
   - 外層 `<section>` 加 `card`。
   - 「每題搶答成功」的 `<li>` 加 `data-result`，勝者為本組時再加 `data-own="true"`，以主色左框線與粗體標示；文字（含「（本組）」）不變。
   - 「本組的答案與順位」清單以淡色底區塊與其他資訊區隔。
   - 「載入結果中…」改用 `FeedbackMessage kind="busy"`（不加 role），錯誤改用 `FeedbackMessage kind="error" role="alert"`。
   - 「沒有任何題目或結果。」與「本組沒有作答任何題目。」改用 `EmptyState`（data-model §6、FR-018）。
-- [ ] T043 [US5] 確認 `frontend/tests/student-phase.test.tsx` 的「頁面不含 seq、rank 或順位」與 `student-results.test.tsx` 既有隔離測試全數通過；若任何樣式改動導致失敗，修正樣式而非測試（FR-018）
-- [ ] T044 [US5] 執行 `npm --prefix frontend test`、`lint`、`build`，並依 quickstart Q4 的學生結果步驟在 360×740 下檢查
+- [X] T043 [US5] 確認 `frontend/tests/student-phase.test.tsx` 的「頁面不含 seq、rank 或順位」與 `student-results.test.tsx` 既有隔離測試全數通過；若任何樣式改動導致失敗，修正樣式而非測試（FR-018）
+- [X] T044 [US5] 執行 `npm --prefix frontend test`、`lint`、`build`，並依 quickstart Q4 的學生結果步驟在 360×740 下檢查
 
 **Checkpoint**: 學生端完整；`feat/ui-student-board` 可開 PR。
 
@@ -285,7 +285,7 @@
 - [ ] T047 [P] 搜尋 `frontend/src` 中是否有任意色碼或內建調色盤 utility（例如 `rg "\[#|bg-(red|green|blue|gray|slate)-[0-9]" frontend/src`），全部改為 `--ui-*` 主題 utility（ui-contract §3）
 - [ ] T048 執行 `npm --prefix backend test`、`npm --prefix frontend test`、`npm --prefix frontend run lint`、`npm --prefix frontend run build`，全部通過（SC-006）
 - [ ] T049 依 `specs/002-ui-ux-design/quickstart.md` 完成手動情境 Q1–Q9（Q1 與 001 T073 共用同一份紀錄、Q2 需 3 位觀察者、Q6 兩種配色各跑一次 Lighthouse 或 axe DevTools），結果記錄於最後一個 PR 的「驗證」段落。對應：Q1→SC-001、Q2→SC-002、Q3→SC-007／FR-020、Q4→SC-003／FR-011／FR-021、Q5→SC-004、Q6→SC-005／FR-014／FR-016、Q7→SC-005／FR-013、Q8→FR-010 與 Edge Cases、Q9→SC-006
-- [ ] T050 [P] 於 issue #8 告知 OpenSpec 組：002 為外觀調整，不屬功能一致性範圍；唯一新增操作為 FR-020「作答狀況預設收起」（投影時不揭露他組狀態），供對方參考
+- [X] T050 [P] 於 issue #8 告知 OpenSpec 組：002 為外觀調整，不屬功能一致性範圍；唯一新增操作為 FR-020「作答狀況預設收起」（投影時不揭露他組狀態），供對方參考
 - [X] T051 [P] 另開 docs PR 更新根目錄 `AGENTS.md`：Project Context 補上 `specs/002-ui-ux-design/`，技術棧加入 Tailwind CSS v4；更新 `README.md` 的技術棧說明（若有列出）
 
 ---
