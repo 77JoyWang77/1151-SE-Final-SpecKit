@@ -1,0 +1,131 @@
+# Research: 介面與使用體驗設計（002）
+
+本文件記錄 `/speckit-plan` Phase 0 的技術決定。Technical Context 沒有留下 NEEDS CLARIFICATION；
+以下每一項都依「Decision／Rationale／Alternatives considered」記錄。編號 U-D1 起，避免與 001 research 的 D1–D14 混淆。
+
+## U-D1 樣式技術：Tailwind CSS v4＋設計 token，不引入元件庫
+
+- **Decision**: 採用 Tailwind CSS v4（`tailwindcss`＋`@tailwindcss/vite`，皆為 devDependency；4.3.x 的 peer 依賴已涵蓋 Vite 8）。
+  顏色、字型與間距先以原始 CSS 變數 `--ui-*` 定義在 `frontend/src/styles/tokens.css`（淺色為預設、深色在 media query 內覆寫），
+  再於 `frontend/src/styles/app.css` 以 `@theme inline` 對應為 Tailwind 的主題值（`--ui-surface` → `bg-surface`、`text-surface` 等）。
+  元件只使用這些主題 utility，不寫任意色碼（`bg-[#...]`）。`app.css` 由 `main.tsx` 匯入一次。
+- **Rationale**: 依使用者決定採用 Tailwind：樣式寫在元件旁、一致的間距與字級尺度、建置時只輸出用到的 class，產物小。
+  Tailwind 是建置期工具而非元件庫，不改變 DOM 結構、文字與可存取名稱，與 FR-017、spec Assumptions「不引入大型介面元件庫」相容；
+  執行期不新增依賴，符合 constitution VII（理由記錄於 plan Constitution Check）。
+  token 仍集中在一個檔案，淺色／深色只換一組值（U-D3），對比也能自動檢查（U-D9）。
+- **Alternatives considered**:
+  - 原生 CSS＋token（原方案）：依賴最少，但需自行維護一套間距、字級與響應式工具類別；使用者選擇 Tailwind。
+  - shadcn/ui、MUI 等元件庫：會改寫既有元件的 DOM 與可存取名稱，違反 FR-017。
+  - Tailwind v3＋`tailwind.config.js`：v4 以 CSS 內的 `@theme` 設定，少一個設定檔且與 Vite 外掛整合較簡單。
+
+## U-D2 標記調整原則：只加 className 與 data 屬性，不改文字與結構
+
+- **Decision**: 樣式以 Tailwind utility 寫在既有元素的 `className` 上；狀態以 data 屬性表示
+  （例如 `data-phase="IN_PROGRESS"`、`data-step="current"`、`data-received="true"`），
+  並以 Tailwind 的 data 變體套用樣式（例如 `data-[step=upcoming]:border-dashed`）。
+  重複出現的組合（卡片、按鈕、輸入欄、狀態標示）收斂在 `components/ui/` 的展示元件或 `app.css` 的 `@layer components` 中，避免各處抄寫。
+  不改動既有文字、`role`、`aria-*`、`data-testid`、標籤結構與元素順序以外的 DOM（FR-017；老師端區塊順序調整見 U-D6）。
+- **Rationale**: 001 的測試以角色、標籤、可存取名稱與 testid 定位元素；只加屬性、不改文字與結構，可確保 SC-006。
+  data 屬性是狀態的唯一來源，樣式與測試都看同一個值。
+- **Alternatives considered**: 以條件拼接 className 表示狀態（例如 `phase === 'ENDED' ? 'bg-…' : …`）：狀態散在字串裡，測試無法直接斷言。
+
+## U-D3 淺色／深色：`prefers-color-scheme` 自動切換
+
+- **Decision**: `:root` 設 `color-scheme: light dark`，`tokens.css` 的淺色 `--ui-*` 為預設值，
+  `@media (prefers-color-scheme: dark)` 內覆寫同名變數。因為 Tailwind 主題值引用這些變數，`bg-surface` 等 utility 會自動跟著切換，
+  元件不需要另寫 `dark:` 變體（Tailwind v4 的 `dark:` 預設也是依 `prefers-color-scheme`，只在個別例外時使用）。`index.html` 加兩個 `<meta name="theme-color">`（分別帶 media 條件）。
+  不提供手動切換（FR-016）。
+- **Rationale**: 符合 clarify 的決定（依系統設定自動切換）；`color-scheme` 讓捲軸、表單控制項的原生外觀也跟著切換。
+  `<select>` 的背景與文字顏色明確指定，避免 Windows 深色模式下原生下拉選單出現白底白字。
+- **Alternatives considered**: 以 class 切換主題並存在 localStorage：需要新增操作，違反 FR-016／FR-017。
+
+## U-D4 字型：系統內建的繁體中文字型，不從網路載入
+
+- **Decision**: `font-family: "Noto Sans TC", "Microsoft JhengHei", "PingFang TC", "Heiti TC", system-ui, sans-serif`；
+  活動代碼另用等寬字型堆疊（`ui-monospace, "Cascadia Mono", Consolas, monospace`），數字欄位加 `font-variant-numeric: tabular-nums`。
+- **Rationale**: 系統須在單機、可能離線的教室環境運作（constitution VII）；Windows、macOS 都內建上列字型之一，
+  不會缺字（FR-006）。活動代碼的字元集已排除 `I`、`O`、`0`、`1`（`backend/src/domain/access.ts` 的 `CODE_ALPHABET`），
+  再配合等寬字型與字距，可滿足 US2 情境 1「不會看錯」。
+- **Alternatives considered**: Google Fonts 載入 Noto Sans TC：離線時失效，且中文字型檔大、首次載入慢。
+
+## U-D5 色彩與狀態標示
+
+- **Decision**: 中性色（背景、文字、邊框）＋一個主色（主要按鈕與焦點框）＋狀態色。
+  - 階段：尚未開始＝灰（slate）、進行中＝綠、已結束＝靛藍；標籤一律「色點＋文字」，色點以 CSS `::before` 繪製。
+  - 訊息：成功＝綠、錯誤＝紅、提醒＝琥珀、處理中＝主色；均為「淡色底＋深色字＋左側色條」。
+  - 已收到＝綠色實心標籤，尚未送出＝灰色外框標籤。
+  深色模式使用同色相、提高亮度的版本。所有文字／背景組合須通過 U-D9 的對比檢查。
+- **Rationale**: FR-002 要求文字與顏色並用、三種階段明顯可分；選擇色相差距大的三色，色覺差異者仍可靠文字辨識。
+  色點用 `::before` 產生，`textContent` 與可存取名稱不變（`data-testid="phase"` 的 `textContent` 仍是「進行中」），
+  符合 FR-017 與 001 既有測試。
+- **Alternatives considered**: 以圖示字型或 SVG 圖示表示狀態：需新增資源或依賴，且可能改變可存取名稱。
+
+## U-D6 老師端版面與流程引導
+
+- **Decision**:
+  - 老師端依 FR-009 排序為：活動資訊與階段 → 匯入題目 → 階段控制 → 作答狀況 → 匯出結果。
+    目前程式中「階段控制」在「匯入題目」之前，只調整 JSX 順序，不改任何元件內容。
+  - 以純函式 `currentStep(phase, questionCount)` 算出目前該做的步驟（無題目→匯入；有題目且未開始→開始；
+    進行中→結束；已結束→匯出），結果以 `data-step="current|upcoming|done"` 標在各區塊上，CSS 依此調整區塊外觀：`current` 主色粗左框線＋陰影、`done` 一般外框、`upcoming` 虛線外框、無陰影、`canvas` 底色。以區塊外框、陰影與底色區分，不得用 `opacity`、`filter` 或改變文字顏色降低強度（透明度會連文字、錯誤訊息與焦點外框一起淡化，使實際對比低於 FR-014，而 T004 只檢查原始 token）（PR #58 審查）。
+    函式不呼叫 API、不改資料，只是由既有狀態推導（FR-017）。
+  - 活動資訊區以大字顯示活動代碼與階段：`font-size: clamp(2.5rem, 6vw, 5rem)`，在 1920×1080 下約 115px 高，
+    依「8 公尺外可讀」約需 7cm 以上字高的經驗值保有餘裕（SC-002；以 quickstart Q2 實測驗證）。
+  - 版面行動優先：單欄、`max-width: 72rem` 置中；寬螢幕（≥ 64rem）時活動資訊區固定在頂端（`position: sticky`），
+    投影時捲動也看得到代碼與階段。
+- **Rationale**: 引導與排序只靠既有狀態與 CSS，不新增操作；sticky 資訊區直接服務投影情境。
+- **Alternatives considered**: 兩欄式儀表板：360px 寬度需另一套排版，且投影時資訊分散。
+
+## U-D7 作答狀況預設收起（FR-020、SC-007）
+
+- **Decision**: `SubmissionMonitor` 新增元件內的 `revealed` 狀態（`useState(false)`，不保存）。
+  `phase === 'IN_PROGRESS' && !revealed` 時，**不渲染**作答組數、篩選、排序與提交表格，只顯示說明
+  「搶答進行中，作答狀況已隱藏。」與按鈕「顯示作答狀況」（`aria-expanded="false"`、`aria-controls` 指向內容區）；
+  展開後按鈕文字為「隱藏作答狀況」。`NOT_STARTED` 時沒有提交，照常顯示空狀態；`ENDED` 一律顯示（自動展開）。
+- **Rationale**: 從 DOM 移除而非以 CSS 隱藏，投影、螢幕閱讀器與瀏覽器尋找功能都找不到他組資訊，
+  SC-007 也能以自動化測試檢查（斷言畫面文字不含組別、答案或名次）。只是畫面切換，不呼叫 API（FR-017）。
+- **影響 001 測試**: `frontend/tests/teacher-monitor.test.tsx` 中以 `IN_PROGRESS` 渲染並檢查表格的測試，
+  須在斷言前加上「點擊顯示作答狀況」一步；斷言內容不變。001 quickstart V9 的手動步驟同樣加上「先展開作答狀況」。
+  spec SC-006 已註明此例外。
+- **Alternatives considered**:
+  - 用 CSS `display:none` 收起：元素仍在 DOM，SC-007 難以證明，也可能被輔助科技或複製貼上取得。
+  - 另開「投影模式」畫面：等於新增畫面，clarify 時已排除（選項 D）。
+
+## U-D8 版面細節的通用規則（Web Interface Guidelines）
+
+- **Decision**: 下列規則寫進 `app.css` 的 `@layer base`／`@layer components`，於 `/speckit-implement` 後以 web-design-guidelines 審查一次。
+  Tailwind 的 Preflight 會清除瀏覽器預設樣式（標題字級、清單符號、表格框線等），因此標題層次、清單與表格須在 `@layer base` 重新定義：
+  - `:focus-visible` 一律有 3px 主色外框與 2px 間距；不使用沒有替代樣式的 `outline: none`（FR-013）。
+  - 按鈕、輸入欄、下拉選單最小高度 44px，`touch-action: manipulation`（FR-011、FR-021）。
+  - flex／grid 子元素加 `min-width: 0`；長文字（答案、連結、錯誤訊息）`overflow-wrap: anywhere`（Edge Cases）。
+  - 表格外包 `.table-scroll`（`overflow-x: auto`），清單過長時在區塊內捲動（FR-010）。
+  - 只用 `transition-colors` 做短轉場，並加 `motion-reduce:transition-none`；不使用 `transition-all`。
+  - viewport 不加 `user-scalable=no`，確保瀏覽器 200% 縮放可用（Edge Cases）。
+- **Rationale**: 這些是 FR-010～FR-015 與 Edge Cases 的直接做法，集中在基礎樣式即可全站套用。
+- **Alternatives considered**: 逐元件個別處理：容易漏掉，也違反 FR-001 的一致性。
+
+## U-D9 驗證方式
+
+- **Decision**:
+  1. **001 回歸**：前端、後端全部既有測試照常執行（SC-006）。
+  2. **對比自動檢查**：新增單元測試 `frontend/tests/design-tokens.test.ts`，讀取 `src/styles/tokens.css` 的淺色與深色 `--ui-*` 值，
+     依 WCAG 2.x 相對亮度公式計算各「文字／背景」與「圖形／背景」組合，斷言 ≥ 4.5:1 或 ≥ 3:1（FR-014、FR-016、SC-005）。
+  3. **結構性無障礙檢查**：新增 devDependency `axe-core`，在 jsdom 中對首頁、老師端、學生端各狀態執行 axe，
+     斷言沒有 `serious`／`critical` 等級問題（SC-005）。jsdom 無法計算實際顏色，color-contrast 規則改由第 2 點負責。
+  4. **新行為測試**：`currentStep` 單元測試；老師端區塊排序與 `data-step` 測試（`teacher-flow.test.tsx`）；四個狀態元件的文字、角色與 data 屬性測試（`ui-status.test.tsx`）；作答狀況收起／展開／結束後自動展開／收起時畫面不含他組資訊（SC-007）的元件測試。
+  5. **人工驗證**：依本功能 `quickstart.md` 的 Q1–Q9（第一次使用者計時、投影可讀、投影不洩漏、360px、2 秒辨識、深色模式、鍵盤操作、長內容、001 回歸）。
+
+  SC-005 由三者合起來滿足：第 2 點（兩種配色的對比）、第 3 點（結構性檢查，jsdom 不套用配色）、quickstart Q6（真瀏覽器中兩種配色各跑一次 Lighthouse 或 axe DevTools）。
+- **Rationale**: 對比與結構可以自動化且可重複；可讀性、上手時間與實機外觀只能人工驗證，分開處理。
+- **Alternatives considered**:
+  - Playwright＋axe 的真瀏覽器檢查：較完整，但 001 T074 E2E 仍為選做，為此新增整套瀏覽器測試環境不符 VII；列為人工步驟。
+  - 視覺回歸截圖測試：需要基準圖管理，本專案時程內不划算。
+
+## U-D10 檔案與元件的組織（對應 ui-class 圖）
+
+- **Decision**: `ui-class.puml` 的四種狀態標示各對應一個小型展示元件（第五種 `ResultRow` 只是結果清單 `<li>` 上的 data 屬性，不另建元件），放在 `frontend/src/components/ui/`：
+  `PhaseBadge`、`FeedbackMessage`、`ReceivedBadge`、`EmptyState`。它們只負責輸出既有的元素與屬性
+  （例如 `FeedbackMessage kind="error"` 輸出 `<p role="alert" data-kind="error">`），文字由呼叫端照舊傳入。
+  樣式檔只有兩個：`tokens.css`（`--ui-*` 原始值與深色覆寫）與 `app.css`（`@import "tailwindcss"`、`@theme inline` 對應、
+  `@layer base` 元素基礎樣式、`@layer components` 的少量共用組合）。版面與狀態樣式以 utility 寫在元件上。
+- **Rationale**: 讓 Diagram First 的對應一目了然（plan「元件對應表」），也讓訊息與狀態樣式只有一個實作（FR-001、FR-003）。
+- **Alternatives considered**: 不抽元件、直接在每個 `<p role="alert">` 加 className：重複且容易不一致。

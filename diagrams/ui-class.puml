@@ -22,6 +22,11 @@ enum ReceivedState {
   RECEIVED  已收到
 }
 
+enum ResultKind {
+  WINNER  有勝者
+  NONE    無人作答
+}
+
 abstract class StatusIndicator <<呈現規則>> {
   文字標籤 : 必有
   顏色 : 輔助，不可單獨傳達
@@ -34,6 +39,7 @@ class PhaseBadge {
   --
   老師端：大字、投影可讀
   學生端：說明目前能否作答
+  階段改變時播報（aria-live）
 }
 
 class FeedbackMessage {
@@ -54,17 +60,30 @@ class EmptyState {
   說明尚無資料的原因
 }
 
+class ResultRow {
+  kind : ResultKind
+  own : 勝者是否為本組（僅學生端）
+  --
+  老師端與學生端的結果清單共用
+}
+
 StatusIndicator <|-- PhaseBadge
 StatusIndicator <|-- FeedbackMessage
 StatusIndicator <|-- ReceivedBadge
 StatusIndicator <|-- EmptyState
+StatusIndicator <|-- ResultRow
 PhaseBadge ..> Phase
 FeedbackMessage ..> FeedbackKind
 ReceivedBadge ..> ReceivedState
+ResultRow ..> ResultKind
 
 note bottom of ReceivedBadge
   不顯示序號、順位或他組資訊
   （001 FR-021、FR-029）
+end note
+note bottom of ResultRow
+  只在搶答結束後出現；own 只標示
+  回應中原本就有的資料
 end note
 note right of Phase
   沿用 001 class.puml 的 Phase；

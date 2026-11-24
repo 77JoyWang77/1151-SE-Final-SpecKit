@@ -1,0 +1,105 @@
+# UI Contract: 介面與使用體驗設計（002）
+
+本功能不新增或改變任何 HTTP API 與 SSE 事件；001 `contracts/` 全部不變。
+本文件定義的是**畫面層級的契約**：001 測試與使用者賴以操作的標記（必須維持不變），
+以及本功能新增、讓樣式與測試共同依賴的屬性與 token。違反第 1 節即違反 FR-017。
+
+## 1. 必須維持不變的標記（FR-017、SC-006）
+
+### 1.1 `data-testid`
+
+| testid | 位置 | `textContent` 規則 |
+| --- | --- | --- |
+| `session-code` | 老師端、學生端活動資訊 | 只有 6 碼活動代碼 |
+| `phase` | 老師端、學生端活動資訊 | 只有「尚未開始／進行中／已結束」；色點以 `::before` 繪製，不得加入文字 |
+| `question-count` | 老師端活動資訊 | 只有題數數字 |
+| `group-number` | 學生端活動資訊 | 「第 N 組」 |
+| `received-status` | 學生端作答區 | 只在該題已被接受時存在，文字為「已收到」；尚未送出時**不得**存在（001 測試以 `queryByTestId` 斷言為 null） |
+| `own-status` | 學生端（進行中） | 「本組已送出 X / Y 題」 |
+
+### 1.2 可存取名稱（role＋name）
+
+| 角色 | 名稱 |
+| --- | --- |
+| button | 建立活動、老師重新登入、加入活動、匯入、開啟搶答、結束搶答、送出／重新送出、匯出至 Guided Notes、下載 CSV、重試 |
+| list | 題號清單、各題作答組數、搶答結果、每題搶答成功、本組各題答案與順位 |
+| table | 提交狀況 |
+| heading | 各 `<h1>`–`<h3>` 現有文字（例如「老師端」「匯入題目」「階段控制」「作答狀況」「匯出結果」「搶答」「搶答結果」） |
+| alert／status | 各既有訊息的角色與文字維持原樣；原本沒有 role 的提示文字不得新增 role |
+
+表單控制項的 `<label>` 文字（例如「題號」「排序」「組別」「活動代碼」「老師密碼」「第 N 格」等）不變。
+
+## 2. 本功能新增的標記
+
+### 2.1 狀態屬性（CSS 與測試共同依賴）
+
+既有的 `role`、`aria-*` 與可存取名稱不得修改或刪除；本功能只**新增**下列屬性。可新增的 ARIA 屬性限於
+`aria-live`（`PhaseBadge`，FR-015）以及 FR-020 切換按鈕的 `aria-expanded`、`aria-controls`。
+
+| 屬性 | 所在元素 | 值 | 對應 |
+| --- | --- | --- | --- |
+| `data-phase` | 階段標示（`PhaseBadge`） | `NOT_STARTED`／`IN_PROGRESS`／`ENDED` | FR-002 |
+| `aria-live` | 階段標示（`PhaseBadge`） | `polite`（階段改變時播報；不加 role，`textContent` 不變） | FR-015 |
+| `data-step` | 老師端各流程區塊 `<section>` | `current`／`upcoming`／`done` | FR-009；推導規則見 data-model §2 |
+| `data-kind` | 訊息（`FeedbackMessage`） | `success`／`error`／`notice`／`busy` | FR-003 |
+| `data-received` | 學生端作答狀態（`ReceivedBadge`） | `true`（即 `received-status` 元素）／`false`（另一個不帶 testid 的元素，文字「尚未送出」） | FR-012 |
+| `data-result` | 老師端與學生端「搶答結果」清單的每一列 | `winner`／`none`（無人作答） | US4 情境 3 |
+| `data-own` | 學生端「每題搶答成功」中勝者為本組的列 | `true` | US5 情境 1 |
+
+### 2.2 新增的可見文字與控制項（FR-020）
+
+| 元素 | 角色與名稱 | 出現條件 |
+| --- | --- | --- |
+| 切換按鈕 | button「顯示作答狀況」（`aria-expanded="false"`）／「隱藏作答狀況」（`aria-expanded="true"`），`aria-controls` 指向內容區 | 僅 `IN_PROGRESS` |
+| 說明文字 | 「搶答進行中，作答狀況已隱藏。」 | `IN_PROGRESS` 且未展開 |
+| 作答狀態文字 | 「尚未送出」（`data-received="false"`，不帶 testid、不帶 role） | 學生端進行中、目前選取的題目尚未送出 |
+
+收起時，作答組數清單、題號篩選、排序與「提交狀況」表格**不存在於 DOM**。
+
+### 2.3 className
+
+樣式以 Tailwind utility 撰寫，utility 組合本身**不是**契約（可隨設計調整，測試不得依賴）。
+下列語意 className 定義於 `app.css` 的 `@layer components`，作為穩定的版面掛點：
+
+| className | 用途 |
+| --- | --- |
+| `card` | 區塊外框（首頁三區、老師端各步驟、學生端各區） |
+| `table-scroll` | 表格外層，表格過寬時在區塊內水平捲動（FR-010） |
+| `session-info` | 活動資訊區（大字代碼＋階段；寬螢幕時 sticky） |
+| `home-grid` | 首頁老師區／學生區的分組版面（FR-007） |
+| `btn-primary` | 每個區塊的主要按鈕（FR-004）；其餘按鈕為次要樣式 |
+
+### 2.4 對比不得被樣式削弱
+
+含文字的元素與其祖先**不得**使用 `opacity`（`opacity-*`）、`filter`（例如 `brightness-*`、`grayscale`）或混合模式降低強度；
+需要區分強弱時，改用外框、陰影與 token 底色。原因：token 對比測試（T004）只檢查原始色值，無法檢查透明度合成後的實際對比。
+停用中的控制項（`:disabled`）不在此限。
+
+## 3. 設計 token（`frontend/src/styles/tokens.css`）
+
+原始值以 `--ui-` 為前綴：淺色值定義於 `:root`，深色值在 `@media (prefers-color-scheme: dark)` 內覆寫**同名**變數。
+`app.css` 以 `@theme inline` 把 `--ui-<名稱>` 對應為 Tailwind 主題值 `<名稱>`（顏色 `--ui-surface` → `bg-surface`、`text-surface`、`border-surface`；
+字型 `--ui-font-sans` → `font-sans`）。元件只能使用這些主題 utility，不得使用任意色碼（`bg-[#…]`）或 Tailwind 內建調色盤（`bg-green-600` 等），
+否則深色模式與對比檢查都會失效。下表省略 `--ui-` 前綴。
+
+| 群組 | token |
+| --- | --- |
+| 中性色 | `canvas`、`surface`、`ink`、`ink-muted`、`line` |
+| 主色與焦點 | `primary`、`on-primary`（主色上的文字）、`focus` |
+| 階段 | `phase-not-started-bg`／`-fg`、`phase-in-progress-bg`／`-fg`、`phase-ended-bg`／`-fg` |
+| 訊息 | `msg-success-bg`／`-fg`、`msg-error-bg`／`-fg`、`msg-notice-bg`／`-fg`、`msg-busy-bg`／`-fg` |
+| 已收到 | `received-bg`／`-fg`、`not-sent-fg` |
+| 字型與字級 | `font-sans`、`font-mono`、`text-display`（活動代碼大字）；其餘字級使用 Tailwind 預設尺度 |
+| 間距與形狀 | 使用 Tailwind 預設間距尺度；`radius`、`tap-min`（44px，觸控最小尺寸） |
+
+**對比契約**（由 `frontend/tests/design-tokens.test.ts` 於兩種配色下檢查）：
+
+| 前景 | 背景 | 最低對比 |
+| --- | --- | --- |
+| `ink`、`ink-muted` | `canvas`、`surface` | 4.5:1 |
+| `on-primary` | `primary` | 4.5:1 |
+| 各 `phase-*-fg` | 對應 `phase-*-bg` | 4.5:1 |
+| 各 `msg-*-fg` | 對應 `msg-*-bg` | 4.5:1 |
+| `received-fg` | `received-bg` | 4.5:1 |
+| `not-sent-fg` | `surface` | 4.5:1 |
+| `focus`、`line`（輸入欄外框） | `surface` | 3:1 |
