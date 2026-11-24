@@ -6,9 +6,11 @@
 ## Project Context
 
 - 本專案採用 Spec Kit 與 Diagram First Development 流程。
-- 規格位於 `specs/<NNN-feature>/`（目前只有 `specs/001-classroom-buzz-in/`，涵蓋整個系統；各子功能以 user story 區分，不另開目錄）。若日後新增其他 feature 目錄，審查時以變更所屬的那個目錄為準。課程需求摘要位於 `docs/requirements.md`。
+- 規格位於 `specs/<NNN-feature>/`，審查時以變更所屬的那個目錄為準：
+  - `specs/001-classroom-buzz-in/`：整個系統的功能（各子功能以 user story 區分，不另開目錄）。
+  - `specs/002-ui-ux-design/`：介面與使用體驗（只處理呈現，不改變 001 的行為、API 與資料；唯一新增的操作是 FR-020 作答狀況的顯示切換）。課程需求摘要位於 `docs/requirements.md`。
 - 架構與互動藍圖位於 `diagrams/*.puml`；同名 PNG 是由 PlantUML 產生的圖像產物。
-- 規劃中的技術棧為 TypeScript、Fastify、React、SQLite、SSE 與 Google Sheets API。
+- 規劃中的技術棧為 TypeScript、Fastify、React、SQLite、SSE 與 Google Sheets API；前端樣式使用 Tailwind CSS v4（002，建置期依賴，不使用元件庫）。
 - 系統只需在單一本機執行，使用多個瀏覽器視窗模擬老師與學生。
 - 答案評分、完整帳號系統與對外部署目前不在範圍內（題組版面見 spec FR-018，CSV 匯出見 FR-026、FR-027，兩者皆已納入範圍）。
 
@@ -19,7 +21,7 @@
 - 變更需求或行為前，先同步更新適用的 spec、contract、data model、tasks 與圖表。
 - 程式結構或互動流程偏離 `diagrams/*.puml` 時，必須在同一個 PR 更新圖表並重新產生 PNG。
 - 不得將密碼、API key、token、Google service-account JSON、`.env` 內容或其他機敏資料加入程式碼、文件、日誌或提交紀錄。
-- 完成功能前必須執行適用的自動化測試，並依該 feature 的 `quickstart.md`（目前為 `specs/001-classroom-buzz-in/quickstart.md`）完成人工驗證。
+- 完成功能前必須執行適用的自動化測試，並依該 feature 的 `quickstart.md`（`specs/001-classroom-buzz-in/quickstart.md` 或 `specs/002-ui-ux-design/quickstart.md`）完成人工驗證。
 
 ## Review guidelines
 
@@ -89,11 +91,19 @@
 - Flag implementations that rely on frontend state as the source of truth for authorization, phase, ranking, or persistence.
 - The safe path is to keep the server and database authoritative and test refresh, disconnect, reconnect, and restart scenarios.
 
+### UI and styling (002)
+
+- Styling must not change existing text, `role`, `aria-*`, `data-testid`, form labels or accessible names (002 FR-017, `ui-contract.md` §1). Only the attributes listed in `ui-contract.md` §2 may be added; flag any 001 test edited for a styling change, except the documented "顯示作答狀況" step (002 SC-006).
+- While the phase is `in_progress`, the teacher monitor's counts, filters, submission list, groups, ranks and answers must not be rendered until the teacher expands it; CSS-only hiding is not enough (002 FR-020, SC-007). Flag any regression as P0, because the teacher console is projected to students.
+- Student screens must not show any data they could not see before (002 FR-018; 001 FR-021, FR-029).
+- Colours must come from the `--ui-*` tokens through Tailwind theme utilities; flag arbitrary colour values (`bg-[#…]`) or the default palette (`bg-green-600`), which bypass dark mode and the contrast test. Flag `opacity`, `filter` or blend modes on text or its ancestors (disabled controls excepted), which lower the real contrast below FR-014.
+- Flag `outline: none` without a visible replacement, `transition-all`, `user-scalable=no`, and status shown by colour alone (002 FR-002, FR-013).
+
 ### Tests and verification
 
 - Require tests for changed behavior, with priority on Google Sheets parsing, export safety, phase transitions, concurrent submissions, uniqueness, authorization, visibility, SSE synchronization, and restart recovery.
 - A bug fix must include a regression test that fails before the fix and passes afterward when practical.
-- Contract or externally visible behavior changes must update the feature's `contracts/` directory (currently `specs/001-classroom-buzz-in/contracts/`) and their affected tests.
+- Contract or externally visible behavior changes must update the feature's `contracts/` directory (`specs/001-classroom-buzz-in/contracts/` for API and SSE, `specs/002-ui-ux-design/contracts/ui-contract.md` for UI markup and design tokens) and their affected tests.
 - Do not treat formatting, lint, or compilation success as evidence that acceptance criteria are satisfied.
 - AI-generated changes require human confirmation against the requirements, diagrams, and applicable quickstart scenarios before merge.
 
