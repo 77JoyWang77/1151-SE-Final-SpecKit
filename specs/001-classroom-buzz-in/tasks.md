@@ -239,7 +239,7 @@
 - [ ] T073 第一次使用者驗證（SC-007）：找一位**未參與開發**的人，不給任何說明，計時其從「建立活動」到「匯入題目並開啟搶答」，須在 3 分鐘內；結果（人數、耗時、卡住的地方）記錄於 `docs/usability-check.md`
 - [ ] T074 [P] （選做）Playwright E2E `frontend/tests/e2e/flow.spec.ts`：老師＋兩個學生視窗完成「匯入→開啟→搶答→結束→檢視→匯出」（SC-006），支援 Demo 影片
 - [ ] T075 Diagram First 全面比對：依 plan.md「元件對應表」逐項確認程式模組與 `diagrams/*.puml` 一致；不一致者於同一個 PR 更新 `.puml` 並以 `java -jar plantuml.jar "./diagrams/*.puml"` 重新產生 PNG（constitution Principle I、research D13）
-- [ ] T076 [P] 安全檢查：`git grep` 確認無金鑰或密碼進 repo、日誌不含密碼與 token、`.gitignore` 涵蓋 `.env`、`.secrets/`、`service-account*.json`（FR-008、constitution Principle VI）
+- [X] T076 [P] 安全檢查：`git grep` 確認無金鑰或密碼進 repo、日誌不含密碼與 token、`.gitignore` 涵蓋 `.env`、`.secrets/`、`service-account*.json`（FR-008、constitution Principle VI）
 - [ ] T077 [P] 撰寫根目錄 `README.md`：啟動方式（對照 quickstart 指令）、Google 授權設定步驟、專案結構
 - [ ] T078 錄製 Demo 影片（issue #10）：依 SC-006 的 5 分鐘流程
 - [ ] T079 彙整繳交材料（issue #11）：AI 對話紀錄、repo 連結、Demo 影片；最後確認兩組實作的功能行為仍然一致，差異記錄於 issue #8
