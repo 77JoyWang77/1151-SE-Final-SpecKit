@@ -209,6 +209,24 @@ describe('SyncClient 連線與同步流程 (T029/T030)', () => {
     expect(h.latest().mySubmissions).toEqual([{ question: 1, answers: ['b'] }]);
   });
 
+  it('記錄每題答案最後一次來自伺服器的游標：快照為快照游標，ack 為該 ack 的游標', async () => {
+    const h = harness('STUDENT', [
+      baseState({
+        version: 3,
+        mySubmissions: [
+          { question: 1, answers: ['a'] },
+          { question: 2, answers: ['b'] },
+        ],
+      }),
+    ]);
+    await h.client.start();
+    await h.flush();
+    expect(h.latest().myAnswerVersions).toEqual({ 1: 3, 2: 3 });
+    // 內容與原本相同的 ack 仍是較新的提交，游標照樣更新。
+    h.sources[0]!.emit('ack', { question: 1, answers: ['a'], revised: true, version: 7 });
+    expect(h.latest().myAnswerVersions).toEqual({ 1: 7, 2: 3 });
+  });
+
   it('老師的 submission 修改：以 題號＋組別 取代舊資料並依新序號重新排序', async () => {
     const start = baseState({
       version: 10,

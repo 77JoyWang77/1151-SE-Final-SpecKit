@@ -41,6 +41,8 @@ export interface SessionState {
   submissions?: TeacherSubmission[];
   /** 僅學生，只含自己組別。 */
   mySubmissions?: MySubmission[];
+  /** 僅學生、只存在於本分頁：每題答案最後一次來自伺服器時的學生游標（見 types.ts）。 */
+  myAnswerVersions?: Record<number, number>;
 }
 
 export interface EventSourceLike {
@@ -81,6 +83,17 @@ const BACKOFF_MAX_MS = 10_000;
 type EventData = Record<string, unknown> & { version: number };
 
 /** 套用單一事件，回傳新的狀態（不就地修改傳入的狀態）。 */
+/** 快照中每題答案的來源版本即快照的游標（學生端；老師端與沒有作答的快照原樣回傳）。 */
+export function stampSnapshot(snapshot: SessionState): SessionState {
+  if (!snapshot.mySubmissions) return snapshot;
+  return {
+    ...snapshot,
+    myAnswerVersions: Object.fromEntries(
+      snapshot.mySubmissions.map((s) => [s.question, snapshot.version]),
+    ),
+  };
+}
+
 export function applyEvent(
   state: SessionState,
   _role: Role,
@@ -122,6 +135,7 @@ export function applyEvent(
         ...(state.mySubmissions ?? []).filter((s) => s.question !== incoming.question),
         incoming,
       ].sort((a, b) => a.question - b.question);
+      next.myAnswerVersions = { ...state.myAnswerVersions, [incoming.question]: data.version };
       break;
     }
   }
@@ -199,7 +213,7 @@ export class SyncClient {
     if (gen !== this.gen) return; // 抓快照途中已斷線或停止：忽略遲到的舊快照
 
     // 以快照「取代」本地狀態，再依 version 由小到大套用暫存事件中 version > V 者。
-    let state = snapshot;
+    let state = stampSnapshot(snapshot);
     let latest = snapshot.version;
     const pending = (this.buffer ?? [])
       .filter((b) => b.data.version > snapshot.version)

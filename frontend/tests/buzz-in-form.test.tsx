@@ -291,6 +291,47 @@ describe('送出期間有其他更新', () => {
     expect(screen.getByTestId('received-status').textContent).toBe('已收到');
     expect(values()).toEqual(['隊友較新']);
   });
+
+  it('隊友把同一題改回原本的答案（A→B→A），舊的送出回應仍不可覆蓋', async () => {
+    let release!: (v: { accepted: true; revised: boolean }) => void;
+    const submit = vi.fn(
+      () => new Promise<{ accepted: true; revised: boolean }>((r) => (release = r)),
+    );
+    await renderBoard(state({ mySubmissions: [{ question: 1, answers: ['原答案'] }] }), {
+      submit,
+    } as unknown as Partial<ApiClient>);
+    fill('我的修改');
+    fireEvent.click(submitButton()!);
+    // 伺服器先接受我的修改，隊友再改回「原答案」；隊友的 ack 先到，內容恰好與送出前相同。
+    await emit('ack', { version: 12, question: 1, answers: ['原答案'], revised: true });
+    await act(async () => release({ accepted: true, revised: true }));
+    expect(values()).toEqual(['原答案']);
+  });
+
+  it('修改快照中已有的答案、之後沒有任何事件：成功回應仍立即顯示修改後的答案', async () => {
+    const submit = vi.fn(async () => ({ accepted: true as const, revised: true }));
+    await renderBoard(state({ mySubmissions: [{ question: 1, answers: ['舊答案'] }] }), {
+      submit,
+    } as unknown as Partial<ApiClient>);
+    fill('新答案');
+    await act(async () => fireEvent.click(submitButton()!));
+    expect(screen.getByTestId('received-status').textContent).toBe('已收到');
+    expect(values()).toEqual(['新答案']);
+  });
+
+  it('自己的 ack 先到、REST 回應後到：顯示已收到與自己的答案', async () => {
+    let release!: (v: { accepted: true; revised: boolean }) => void;
+    const submit = vi.fn(
+      () => new Promise<{ accepted: true; revised: boolean }>((r) => (release = r)),
+    );
+    await renderBoard(state(), { submit } as unknown as Partial<ApiClient>);
+    fill('我的答案');
+    fireEvent.click(submitButton()!);
+    await emit('ack', { version: 11, question: 1, answers: ['我的答案'], revised: false });
+    await act(async () => release({ accepted: true, revised: false }));
+    expect(screen.getByTestId('received-status').textContent).toBe('已收到');
+    expect(values()).toEqual(['我的答案']);
+  });
 });
 
 describe('身分失效（審查後加強）', () => {
