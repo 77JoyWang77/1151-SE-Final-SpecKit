@@ -513,14 +513,38 @@
     clip-path: inset(50%);
     white-space: nowrap;
   }
+  /* 表單撐滿面板高度，送出按鈕固定在底部：切換分頁時按鈕位置不變。 */
+  .home-form,
+  .home-form > form {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+  }
   .home-form .btn-primary {
     width: 100%;
-    margin-top: 1rem;
+    margin-top: auto;
+  }
+  .home-form label:last-of-type {
+    margin-bottom: 1.25rem;
   }
 
   /* 分頁（Tabs）。未選取的面板不顯示（另設 inert）。 */
+  .tab-panels {
+    display: grid;
+    flex: 1;
+  }
+  .tab-panels > .tab-panel {
+    display: flex;
+    flex-direction: column;
+    grid-area: 1 / 1;
+  }
+  .tab-panels > .tab-panel > div {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+  }
   .tab-panel:not([data-active]) {
-    display: none;
+    visibility: hidden;
   }
   .tab-list-segmented {
     display: grid;

@@ -1,7 +1,7 @@
 import { useId, useRef, type KeyboardEvent, type ReactNode } from 'react';
 
 // 002（使用者要求）：分頁（WAI-ARIA tabs）。用於首頁的身分切換與老師的兩種登入方式。
-// 未選取的面板設為 inert 並在畫面上隱藏（.tab-panel:not([data-active])）：不能聚焦、螢幕閱讀器讀不到，
+// 未選取的面板設為 inert 並以 visibility 隱藏（仍佔位，使容器大小固定）：不能聚焦、螢幕閱讀器讀不到，
 // 但仍留在 DOM，表單的狀態（已輸入的內容）在切換間保留。左右方向鍵、Home、End 切換分頁。
 
 export interface TabItem<T extends string> {
@@ -78,19 +78,22 @@ export function Tabs<T extends string>({
           </button>
         ))}
       </div>
-      {items.map((item, i) => (
-        <div
-          key={item.value}
-          role="tabpanel"
-          id={`${base}-panel-${item.value}`}
-          aria-labelledby={`${base}-tab-${item.value}`}
-          className="tab-panel"
-          data-active={i === index ? '' : undefined}
-          inert={i !== index}
-        >
-          {item.content}
-        </div>
-      ))}
+      {/* 面板疊在同一格（.tab-panels）：容器高度取最高的面板，切換時大小與按鈕位置不變。 */}
+      <div className="tab-panels">
+        {items.map((item, i) => (
+          <div
+            key={item.value}
+            role="tabpanel"
+            id={`${base}-panel-${item.value}`}
+            aria-labelledby={`${base}-tab-${item.value}`}
+            className="tab-panel"
+            data-active={i === index ? '' : undefined}
+            inert={i !== index}
+          >
+            {item.content}
+          </div>
+        ))}
+      </div>
     </div>
   );
 }
