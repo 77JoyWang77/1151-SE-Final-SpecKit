@@ -305,6 +305,18 @@ describe('表格範圍與表頭判斷', () => {
     expect(anchors(run(fixture('group-template.json')))[2]).toEqual(['G7', 'G8', 'G9']);
   });
 
+  it('題目文字被清空、但作答格仍是合併儲存格的題目仍視為題目（FR-003 題數一致）', () => {
+    const [copy] = structuredClone([sheet]);
+    const row = copy!.values.findIndex((r) => r[1] === '1');
+    copy!.values[row]![2] = '';
+    expect(anchors(run(copy!))).toEqual(SIX);
+  });
+
+  it('所有題目的題目文字都被清空時，題數仍與文件一致', () => {
+    const values = sheet.values.map((r, i) => (i > 3 ? r.map((v, c) => (c === 2 ? '' : v)) : r));
+    expect(anchors(run({ values, merges: sheet.merges }))).toEqual(SIX);
+  });
+
   it('表頭沒有「題目」欄的學習單維持原本規則：題號欄的數字即為題目', () => {
     const values = sheet.values.map((r) => r.map((v) => (v === '題目' ? '' : v)));
     const result = run({ values, merges: sheet.merges });

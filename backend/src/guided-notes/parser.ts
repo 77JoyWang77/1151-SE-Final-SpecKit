@@ -70,7 +70,7 @@ export function locateQuestions(values: string[][], merges: CellMerge[]): Locate
   const headers = findHeaders(values, text, colSpan);
   if (headers.length === 0) return null;
   for (const header of headers) {
-    const questions = scanQuestions(values, header, text, mergeAt);
+    const questions = scanQuestions(values, merges, header, text, mergeAt);
     if (questions.length > 0) return questions;
   }
   return [];
@@ -79,6 +79,7 @@ export function locateQuestions(values: string[][], merges: CellMerge[]): Locate
 /** 在表頭之下逐題定位。 */
 function scanQuestions(
   values: string[][],
+  merges: CellMerge[],
   header: Header,
   text: (row: number, col: number) => string,
   mergeAt: (row: number, col: number) => CellMerge | undefined,
@@ -92,6 +93,18 @@ function scanQuestions(
     }
     return false;
   };
+  /**
+   * 作答欄在這些列中是否有「有結構」的作答格：從作答欄開始、跨欄或跨列的合併儲存格。
+   * 課程範本的作答格都是合併儲存格，老師即使清空題目文字，作答格仍在；頁尾的頁碼列則沒有。
+   */
+  const hasStructuredAnswer = (rows: Span) =>
+    merges.some(
+      (m) =>
+        m.startCol === answerCol &&
+        m.startRow >= rows.start &&
+        m.startRow < rows.end &&
+        (m.endCol - m.startCol > 1 || m.endRow - m.startRow > 1),
+    );
 
   const questions: LocatedQuestion[] = [];
   let row = headerRow + 1;
@@ -109,9 +122,10 @@ function scanQuestions(
       ? { start: numberMerge.startRow, end: numberMerge.endRow }
       : { start: row, end: row + 1 };
 
-    // 表頭有「題目」欄時，題目欄必須有文字才算一題：表格下方的頁碼、分數等數字不是題目
-    // （否則匯出會把答案寫到頁尾那一列）。沒有「題目」欄的學習單維持原規則。
-    if (textCol !== undefined && !hasQuestionText(rows)) {
+    // 表頭有「題目」欄時，排除表格下方的頁碼、分數等數字（否則匯出會把答案寫到頁尾那一列）：
+    // 題目欄有文字，或作答欄有合併的作答格，才算一題。只看其中一項會誤刪題目文字被清空的題目
+    // （FR-003 題數須與文件一致）。沒有「題目」欄的學習單維持原規則。
+    if (textCol !== undefined && !hasQuestionText(rows) && !hasStructuredAnswer(rows)) {
       row = rows.end;
       continue;
     }
