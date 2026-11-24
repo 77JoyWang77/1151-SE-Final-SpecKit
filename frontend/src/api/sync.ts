@@ -61,6 +61,12 @@ export interface SyncDeps {
   /** 以票券建立 EventSource（網址由呼叫者組出，票券不可被記錄）。 */
   createEventSource: (ticket: string) => EventSourceLike;
   onState: (state: SessionState) => void;
+  /**
+   * 判斷錯誤是否無法靠重連恢復（例如身分失效、活動不存在）。是則停止同步並呼叫 onFatal，
+   * 不再重試；未設定時任何錯誤都退避重連（原本的行為）。
+   */
+  isFatal?: (err: unknown) => boolean;
+  onFatal?: (err: unknown) => void;
   /** 可注入計時器以便測試；預設使用 setTimeout / clearTimeout。 */
   schedule?: (fn: () => void, ms: number) => unknown;
   cancel?: (handle: unknown) => void;
@@ -160,8 +166,8 @@ export class SyncClient {
     let ticket: string;
     try {
       ticket = await this.deps.api.getTicket();
-    } catch {
-      this.fail(gen);
+    } catch (err) {
+      if (!this.fatal(gen, err)) this.fail(gen);
       return;
     }
     if (gen !== this.gen) return;
@@ -186,8 +192,8 @@ export class SyncClient {
     let snapshot: SessionState;
     try {
       snapshot = await this.deps.api.getState();
-    } catch {
-      this.fail(gen);
+    } catch (err) {
+      if (!this.fatal(gen, err)) this.fail(gen);
       return;
     }
     if (gen !== this.gen) return; // 抓快照途中已斷線或停止：忽略遲到的舊快照
@@ -228,6 +234,14 @@ export class SyncClient {
     this.state = applyEvent(this.state, this.deps.role, type, data);
     this.latest = data.version;
     this.deps.onState(this.state);
+  }
+
+  /** 無法靠重連恢復的錯誤：停止同步並通知頁面。回傳是否已處理。 */
+  private fatal(gen: number, err: unknown): boolean {
+    if (gen !== this.gen || !this.deps.isFatal?.(err)) return false;
+    this.stop();
+    this.deps.onFatal?.(err);
+    return true;
   }
 
   /** 連線錯誤、取票券或抓快照失敗：先 close()，再排程重連（退避 1→10 秒）。 */

@@ -34,10 +34,10 @@ function LiveBoard({
   initial: SessionState;
 }) {
   // 階段與題號清單由同步事件即時更新，不需重新整理（V5、V16）。
-  const { state, adopt } = useLiveState(api, identity, initial);
+  const { state, update } = useLiveState(api, identity, initial);
 
-  // 送出成功後立即顯示已收到：以目前版本補上自己組別的答案。
-  // 版本不新於目前狀態才會被採用，之後的 ack 或快照（版本更大）會照常取代它。
+  // 送出成功後立即顯示已收到：以「目前最新的狀態」補上自己組別的答案。送出期間版本號可能已因
+  // 其他事件（例如隊友的 ack）往前，若用送出當下的狀態會被防倒退機制丟棄。之後的 ack 或快照照常取代。
   // 進行中只顯示自己組別的狀態（FR-021、FR-029）：已送出幾題，不含任何他組資訊。
   const questionNumbers = new Set(state.questions.map((q) => q.number));
   const submittedCount = (state.mySubmissions ?? []).filter((s) =>
@@ -45,13 +45,13 @@ function LiveBoard({
   ).length;
 
   function handleAccepted(question: number, answers: string[]) {
-    adopt({
-      ...state,
+    update((current) => ({
+      ...current,
       mySubmissions: [
-        ...(state.mySubmissions ?? []).filter((s) => s.question !== question),
+        ...(current.mySubmissions ?? []).filter((s) => s.question !== question),
         { question, answers },
       ].sort((a, b) => a.question - b.question),
-    });
+    }));
   }
 
   return (
