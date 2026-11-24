@@ -41,9 +41,9 @@
 
 **Purpose**: 安裝 Tailwind CSS v4 與 `axe-core`，讓前端能編譯 utility 並執行無障礙檢查（分支 `feat/ui-foundation`）
 
-- [ ] T001 在 `frontend/package.json` 新增 devDependencies `tailwindcss@^4.3`、`@tailwindcss/vite@^4.3`、`axe-core`（以 `npm --prefix frontend install -D` 安裝，更新 `frontend/package-lock.json`）；在 `frontend/vite.config.ts` 的 `plugins` 加入 `tailwindcss()`，保留既有的 `react()`、`server.port`、`server.proxy` 與 `test.environment: 'jsdom'`（research U-D1）
-- [ ] T002 [P] 修改 `frontend/index.html`：在 `<head>` 加 `<meta name="color-scheme" content="light dark" />` 與兩個 `<meta name="theme-color">`（`media="(prefers-color-scheme: light)"` 與 `media="(prefers-color-scheme: dark)"`，值與 T006 的 `--ui-canvas` 淺色／深色一致）；viewport 維持 `width=device-width, initial-scale=1.0`，**不得**加 `user-scalable=no` 或 `maximum-scale`（research U-D3、U-D8）
-- [ ] T003 建立 `frontend/src/styles/app.css`（第一行 `@import "tailwindcss";`），並在 `frontend/src/main.tsx` 最上方 `import './styles/app.css';`；執行 `npm --prefix frontend run build` 確認產出含 CSS，並執行 `npm --prefix frontend test` 確認 001 前端測試全數通過（jsdom 不載入 CSS，測試不應受影響）
+- [X] T001 在 `frontend/package.json` 新增 devDependencies `tailwindcss@^4.3`、`@tailwindcss/vite@^4.3`、`axe-core`（以 `npm --prefix frontend install -D` 安裝，更新 `frontend/package-lock.json`）；在 `frontend/vite.config.ts` 的 `plugins` 加入 `tailwindcss()`，保留既有的 `react()`、`server.port`、`server.proxy` 與 `test.environment: 'jsdom'`（research U-D1）
+- [X] T002 [P] 修改 `frontend/index.html`：在 `<head>` 加 `<meta name="color-scheme" content="light dark" />` 與兩個 `<meta name="theme-color">`（`media="(prefers-color-scheme: light)"` 與 `media="(prefers-color-scheme: dark)"`，值與 T006 的 `--ui-canvas` 淺色／深色一致）；viewport 維持 `width=device-width, initial-scale=1.0`，**不得**加 `user-scalable=no` 或 `maximum-scale`（research U-D3、U-D8）
+- [X] T003 建立 `frontend/src/styles/app.css`（第一行 `@import "tailwindcss";`），並在 `frontend/src/main.tsx` 最上方 `import './styles/app.css';`；執行 `npm --prefix frontend run build` 確認產出含 CSS，並執行 `npm --prefix frontend test` 確認 001 前端測試全數通過（jsdom 不載入 CSS，測試不應受影響）
 
 **Checkpoint**: 建置成功、001 測試全過；此時畫面只套用 Preflight，外觀會比原本更平，預期中（plan 風險「Preflight」），由 Phase 2 補回。
 
@@ -57,9 +57,9 @@
 
 ### Tests（先寫、確認失敗）
 
-- [ ] T004 [P] 撰寫 `frontend/tests/design-tokens.test.ts`：以 `node:fs` 讀取 `frontend/src/styles/tokens.css`，解析 `:root { … }` 內的淺色 `--ui-*` 與 `@media (prefers-color-scheme: dark) { :root { … } }` 內的深色 `--ui-*`（值限定為 `#rrggbb`）；斷言（1）兩組的變數名稱集合完全相同；（2）依 WCAG 2.x 相對亮度公式，[ui-contract §3 對比契約](contracts/ui-contract.md#3-設計-tokenfrontendsrcstylestokenscss)表中每一列在淺色與深色下都達到該列的最低對比（文字 4.5:1、`focus` 與 `line` 對 `surface` 3:1）。檔案不存在時測試應失敗（FR-014、FR-016、SC-005）
-- [ ] T005 [P] 建立 `frontend/tests/helpers/axe.ts`：匯出 `expectNoSeriousA11yIssues(container: Element)`，以 `axe-core` 的 `axe.run(container, { rules: { 'color-contrast': { enabled: false } } })` 執行（jsdom 無法計算顏色，對比由 T004 負責），把 `impact` 為 `serious` 或 `critical` 的違規列出 `id` 與節點後斷言為空；並建立 `frontend/tests/a11y.test.tsx`，先放首頁（`Home`）一個案例。此案例檢查的是現有標記，**預期直接通過**（不屬於先失敗的測試）；它的作用是讓後續各畫面的案例有共用的檢查工具（research U-D9、SC-005）
-- [ ] T006 [P] 撰寫 `frontend/tests/ui-status.test.tsx`：
+- [X] T004 [P] 撰寫 `frontend/tests/design-tokens.test.ts`：以 `node:fs` 讀取 `frontend/src/styles/tokens.css`，解析 `:root { … }` 內的淺色 `--ui-*` 與 `@media (prefers-color-scheme: dark) { :root { … } }` 內的深色 `--ui-*`（值限定為 `#rrggbb`）；斷言（1）兩組的變數名稱集合完全相同；（2）依 WCAG 2.x 相對亮度公式，[ui-contract §3 對比契約](contracts/ui-contract.md#3-設計-tokenfrontendsrcstylestokenscss)表中每一列在淺色與深色下都達到該列的最低對比（文字 4.5:1、`focus` 與 `line` 對 `surface` 3:1）。檔案不存在時測試應失敗（FR-014、FR-016、SC-005）
+- [X] T005 [P] 建立 `frontend/tests/helpers/axe.ts`：匯出 `expectNoSeriousA11yIssues(container: Element)`，以 `axe-core` 的 `axe.run(container, { rules: { 'color-contrast': { enabled: false } } })` 執行（jsdom 無法計算顏色，對比由 T004 負責），把 `impact` 為 `serious` 或 `critical` 的違規列出 `id` 與節點後斷言為空；並建立 `frontend/tests/a11y.test.tsx`，先放首頁（`Home`）一個案例。此案例檢查的是現有標記，**預期直接通過**（不屬於先失敗的測試）；它的作用是讓後續各畫面的案例有共用的檢查工具（research U-D9、SC-005）
+- [X] T006 [P] 撰寫 `frontend/tests/ui-status.test.tsx`：
   - `PhaseBadge` 三種階段：`textContent` 恰為「尚未開始／進行中／已結束」，`data-phase` 等於階段值，且有 `aria-live="polite"`、沒有 role 屬性（FR-015）。
   - `FeedbackMessage`：`kind="error"` 搭配 `role="alert"` 時有 alert 角色與 `data-kind="error"`；未傳 `role` 時沒有任何 role 屬性。
   - `ReceivedBadge`：`received` 為 true 時輸出 `role="status"`、`data-testid="received-status"`、`data-received="true"`、文字「已收到」；false 時輸出文字「尚未送出」、`data-received="false"`，**沒有** testid 與 role。
@@ -69,7 +69,7 @@
 
 ### Implementation
 
-- [ ] T007 建立 `frontend/src/styles/tokens.css`：在 `:root` 定義 [ui-contract §3](contracts/ui-contract.md#3-設計-tokenfrontendsrcstylestokenscss) 列出的全部 `--ui-*` 淺色值。
+- [X] T007 建立 `frontend/src/styles/tokens.css`：在 `:root` 定義 [ui-contract §3](contracts/ui-contract.md#3-設計-tokenfrontendsrcstylestokenscss) 列出的全部 `--ui-*` 淺色值。
   - 中性色、主色、`focus`。
   - 階段：尚未開始＝slate 系、進行中＝green 系、已結束＝indigo 系。
   - 訊息：成功綠、錯誤紅、提醒琥珀、處理中＝主色系。
@@ -81,7 +81,7 @@
   - `--ui-tap-min`：`2.75rem`（44px）。
 
   在 `@media (prefers-color-scheme: dark) { :root { … } }` 覆寫同名顏色變數（同色相、提高亮度），並在 `:root` 設 `color-scheme: light dark`。調整色值直到 T004 通過（FR-006、FR-014、FR-016、FR-019；research U-D3、U-D4、U-D5）。
-- [ ] T008 完成 `frontend/src/styles/app.css`，依序寫入下列內容（FR-001、FR-013、FR-019；research U-D1、U-D8）：
+- [X] T008 完成 `frontend/src/styles/app.css`，依序寫入下列內容（FR-001、FR-013、FR-019；research U-D1、U-D8）：
   1. `@import "tailwindcss";` 與 `@import "./tokens.css";`。
   2. `@theme inline`：把每個顏色 `--ui-X` 對應為 `--color-X: var(--ui-X)`；`--font-sans`、`--font-mono` 對應字型變數；`--text-display` 對應大字字級；`--radius-ui` 對應圓角。
   3. `@layer base`：
@@ -105,11 +105,11 @@
      - `btn-primary`：主色底、`on-primary` 文字。
 
   轉場只用 `transition-colors` 並加 `motion-reduce:transition-none`，不得使用 `transition-all`。
-- [ ] T009 [P] 建立 `frontend/src/components/ui/PhaseBadge.tsx`：`PhaseBadge({ phase }: { phase: Phase })` 輸出 `<span data-phase={phase} aria-live="polite">`（階段改變時由螢幕閱讀器播報，FR-015；不加 role），文字取自 `components/SessionStatus.tsx` 的 `PHASE_LABEL`；以 `before:` 變體繪製色點（`before:content-['']`），色彩依 `data-[phase=…]:` 變體套用 `phase-*-bg`／`phase-*-fg`，**不得**在 DOM 中加入任何額外文字（`textContent` 必須恰為階段文字）（FR-002、FR-015；research U-D5、ui-contract §1.1、§2.1）
-- [ ] T010 [P] 建立 `frontend/src/components/ui/FeedbackMessage.tsx`：`FeedbackMessage({ kind, role, children })`，`kind` 為 `'success' | 'error' | 'notice' | 'busy'`，`role` 為選填的 `'alert' | 'status'`；輸出 `<p data-kind={kind} role={role}>`（未傳 `role` 時不輸出 role 屬性），樣式依 `data-[kind=…]:` 套用 `msg-*-bg`／`msg-*-fg` 與左側色條（data-model §5）
-- [ ] T011 [P] 建立 `frontend/src/components/ui/ReceivedBadge.tsx`：`ReceivedBadge({ received })`；true 時輸出 `<p role="status" data-testid="received-status" data-received="true">已收到</p>`（`received-bg`／`received-fg` 實心標籤），false 時輸出 `<p data-received="false">尚未送出</p>`（`not-sent-fg` 外框標籤，**不帶** testid 與 role）（data-model §4、ui-contract §2.1、§2.2）
-- [ ] T012 [P] 建立 `frontend/src/components/ui/EmptyState.tsx`：`EmptyState({ children })` 輸出 `<p>`，以 `text-ink-muted` 與虛線框呈現空狀態（FR-005）
-- [ ] T013 修改 `frontend/src/components/SessionStatus.tsx`：`SessionPending` 的「載入中…」改用 `FeedbackMessage kind="busy"`（不加 role），錯誤改用 `FeedbackMessage kind="error" role="alert"`，「重試」按鈕維持原文字；`PHASE_LABEL` 不變
+- [X] T009 [P] 建立 `frontend/src/components/ui/PhaseBadge.tsx`：`PhaseBadge({ phase }: { phase: Phase })` 輸出 `<span data-phase={phase} aria-live="polite">`（階段改變時由螢幕閱讀器播報，FR-015；不加 role），文字取自 `components/SessionStatus.tsx` 的 `PHASE_LABEL`；以 `before:` 變體繪製色點（`before:content-['']`），色彩依 `data-[phase=…]:` 變體套用 `phase-*-bg`／`phase-*-fg`，**不得**在 DOM 中加入任何額外文字（`textContent` 必須恰為階段文字）（FR-002、FR-015；research U-D5、ui-contract §1.1、§2.1）
+- [X] T010 [P] 建立 `frontend/src/components/ui/FeedbackMessage.tsx`：`FeedbackMessage({ kind, role, children })`，`kind` 為 `'success' | 'error' | 'notice' | 'busy'`，`role` 為選填的 `'alert' | 'status'`；輸出 `<p data-kind={kind} role={role}>`（未傳 `role` 時不輸出 role 屬性），樣式依 `data-[kind=…]:` 套用 `msg-*-bg`／`msg-*-fg` 與左側色條（data-model §5）
+- [X] T011 [P] 建立 `frontend/src/components/ui/ReceivedBadge.tsx`：`ReceivedBadge({ received })`；true 時輸出 `<p role="status" data-testid="received-status" data-received="true">已收到</p>`（`received-bg`／`received-fg` 實心標籤），false 時輸出 `<p data-received="false">尚未送出</p>`（`not-sent-fg` 外框標籤，**不帶** testid 與 role）（data-model §4、ui-contract §2.1、§2.2）
+- [X] T012 [P] 建立 `frontend/src/components/ui/EmptyState.tsx`：`EmptyState({ children })` 輸出 `<p>`，以 `text-ink-muted` 與虛線框呈現空狀態（FR-005）
+- [X] T013 修改 `frontend/src/components/SessionStatus.tsx`：`SessionPending` 的「載入中…」改用 `FeedbackMessage kind="busy"`（不加 role），錯誤改用 `FeedbackMessage kind="error" role="alert"`，「重試」按鈕維持原文字；`PHASE_LABEL` 不變
 - [ ] T014 執行 `npm --prefix frontend test`（T004、T006 應通過，001 測試全數通過）、`npm --prefix frontend run lint`、`npm --prefix frontend run build`；在瀏覽器以 DevTools 切換 `prefers-color-scheme` 確認淺色／深色都套用，`<select>` 沒有白底白字（quickstart Q6 的前置檢查）
 
 **Checkpoint**: token、基礎樣式與四個狀態元件就緒，`feat/ui-foundation` 可開 PR。

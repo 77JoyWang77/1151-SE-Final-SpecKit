@@ -1,0 +1,93 @@
+/*
+ * 設計 token（002 ui-contract §3；FR-006、FR-014、FR-016、FR-019）。
+ * 淺色為預設，深色在 prefers-color-scheme 內覆寫「同名」變數；不提供手動切換。
+ * 每組「前景／背景」的對比由 frontend/tests/design-tokens.test.ts 檢查。
+ * index.html 的 theme-color 須與 --ui-canvas 的兩個值一致。
+ */
+:root {
+  color-scheme: light dark;
+
+  /* 中性色 */
+  --ui-canvas: #f8fafc;
+  --ui-surface: #ffffff;
+  --ui-ink: #0f172a;
+  --ui-ink-muted: #475569;
+  --ui-line: #64748b;
+
+  /* 主色與焦點 */
+  --ui-primary: #1d4ed8;
+  --ui-on-primary: #ffffff;
+  --ui-focus: #1d4ed8;
+
+  /* 階段：尚未開始＝灰、進行中＝綠、已結束＝靛藍 */
+  --ui-phase-not-started-bg: #e2e8f0;
+  --ui-phase-not-started-fg: #1e293b;
+  --ui-phase-in-progress-bg: #dcfce7;
+  --ui-phase-in-progress-fg: #14532d;
+  --ui-phase-ended-bg: #e0e7ff;
+  --ui-phase-ended-fg: #312e81;
+
+  /* 訊息 */
+  --ui-msg-success-bg: #dcfce7;
+  --ui-msg-success-fg: #14532d;
+  --ui-msg-error-bg: #fee2e2;
+  --ui-msg-error-fg: #7f1d1d;
+  --ui-msg-notice-bg: #fef3c7;
+  --ui-msg-notice-fg: #78350f;
+  --ui-msg-busy-bg: #dbeafe;
+  --ui-msg-busy-fg: #1e3a8a;
+
+  /* 已收到／尚未送出 */
+  --ui-received-bg: #15803d;
+  --ui-received-fg: #ffffff;
+  --ui-not-sent-fg: #475569;
+
+  /* 字型、字級、形狀 */
+  --ui-font-sans:
+    'Noto Sans TC', 'Microsoft JhengHei', 'PingFang TC', 'Heiti TC', system-ui, sans-serif;
+  --ui-font-mono: ui-monospace, 'Cascadia Mono', Consolas, monospace;
+  --ui-text-display: clamp(2.5rem, 6vw, 5rem);
+  --ui-radius: 0.5rem;
+  --ui-tap-min: 2.75rem;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --ui-canvas: #0f172a;
+    --ui-surface: #1e293b;
+    --ui-ink: #f1f5f9;
+    --ui-ink-muted: #cbd5e1;
+    --ui-line: #94a3b8;
+
+    --ui-primary: #60a5fa;
+    --ui-on-primary: #0f172a;
+    --ui-focus: #93c5fd;
+
+    --ui-phase-not-started-bg: #334155;
+    --ui-phase-not-started-fg: #f1f5f9;
+    --ui-phase-in-progress-bg: #14532d;
+    --ui-phase-in-progress-fg: #dcfce7;
+    --ui-phase-ended-bg: #312e81;
+    --ui-phase-ended-fg: #e0e7ff;
+
+    --ui-msg-success-bg: #14532d;
+    --ui-msg-success-fg: #dcfce7;
+    --ui-msg-error-bg: #7f1d1d;
+    --ui-msg-error-fg: #fee2e2;
+    --ui-msg-notice-bg: #78350f;
+    --ui-msg-notice-fg: #fef3c7;
+    --ui-msg-busy-bg: #1e3a8a;
+    --ui-msg-busy-fg: #dbeafe;
+
+    --ui-received-bg: #86efac;
+    --ui-received-fg: #052e16;
+    --ui-not-sent-fg: #cbd5e1;
+
+    --ui-font-sans:
+      'Noto Sans TC', 'Microsoft JhengHei', 'PingFang TC', 'Heiti TC', system-ui, sans-serif;
+    --ui-font-mono: ui-monospace, 'Cascadia Mono', Consolas, monospace;
+    --ui-text-display: clamp(2.5rem, 6vw, 5rem);
+    --ui-radius: 0.5rem;
+    --ui-tap-min: 2.75rem;
+  }
+}
