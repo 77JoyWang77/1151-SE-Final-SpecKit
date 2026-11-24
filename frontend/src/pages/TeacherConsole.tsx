@@ -19,7 +19,7 @@ export function TeacherConsole({ api }: { api: ApiClient }) {
   if (session.status !== 'ready') {
     return (
       <main>
-        <h1>老師端</h1>
+        <h1 className="sr-only">老師端</h1>
         <SessionPending session={session} />
       </main>
     );
@@ -50,7 +50,7 @@ function LiveConsole({
 
   return (
     <main>
-      <h1>老師端</h1>
+      <h1 className="sr-only">老師端</h1>
       {/* 活動資訊（FR-008）：投影時活動代碼與階段要讓全班看清楚；寬螢幕時固定在頂端（session-info）。 */}
       <dl className="session-info grid grid-cols-2 gap-x-6 gap-y-3 md:grid-cols-4">
         <div className="col-span-2 min-w-0">
@@ -64,7 +64,7 @@ function LiveConsole({
         </div>
         <div className="col-span-2 min-w-0 md:self-end">
           <dt className="text-sm text-ink-muted">階段</dt>
-          <dd data-testid="phase">
+          <dd data-testid="phase" className="mt-1">
             <PhaseBadge phase={state.phase} />
           </dd>
         </div>

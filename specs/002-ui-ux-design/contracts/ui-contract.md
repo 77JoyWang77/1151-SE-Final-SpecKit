@@ -94,7 +94,8 @@
 | 老師登入方式 | tablist「老師」：tab「建立新活動」「重新登入」 | 同上 |
 | 作答組數圖 | list「各題作答組數」（每項文字「第 N 題：M 組」只留給螢幕閱讀器） | `.answer-chart`，高度由 `--bar` 決定 |
 | 各組搶答成功題數 | list「各組搶答成功題數」 | `.win-bars` |
-| 搶答結果格子 | list「搶答結果」／「每題搶答成功」的每項內含一個按鈕（`aria-pressed`），文字與原本相同 | 點選後 `.result-detail`（`aria-live="polite"`）顯示完整答案 |
+| 搶答結果選題 | label「選擇題目查看結果」的下拉選單；`.result-detail`（`aria-live="polite"`）顯示所選題目的組別與完整答案 | list「搶答結果」／「每題搶答成功」保留原文字，只留給螢幕閱讀器（`sr-only`） |
+| 老師端區塊 | section「搶答結果」（已結束）、「作答狀況」（作答組數圖）、「作答明細」（篩選、排序、表格） | 「顯示作答狀況」的 `aria-controls` 指向作答狀況與作答明細兩個區塊 |
 | 本組答案表 | list「本組各題答案與順位」＋`aria-hidden` 的欄名列 | `.own-table` |
 
 ## 3. 設計 token（`frontend/src/styles/tokens.css`）

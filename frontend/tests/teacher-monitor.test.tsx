@@ -183,23 +183,24 @@ describe('SubmissionMonitor：結束後的結果（FR-020）', () => {
     expect(kinds).toEqual(['winner', 'winner', 'none']);
   });
 
-  it('點選題目才顯示完整答案，再點一次收起（使用者要求）', async () => {
+  it('以下拉選單選題查看結果：預設第一題，選項寫出搶到的組別（使用者要求）', async () => {
     renderMonitor({ phase: 'ENDED' });
-    const list = await screen.findByRole('list', { name: '搶答結果' });
-    const tiles = within(list).getAllByRole('button');
-    expect(tiles).toHaveLength(3);
-    expect(tiles.every((b) => b.getAttribute('aria-pressed') === 'false')).toBe(true);
+    const select = (await screen.findByLabelText('選擇題目查看結果')) as HTMLSelectElement;
+    expect(Array.from(select.options).map((o) => o.textContent)).toEqual([
+      '第 1 題（第 2 組）',
+      '第 2 題（第 1 組）',
+      '第 3 題（無人作答）',
+    ]);
     const detail = () => document.querySelector('.result-detail')!;
-    expect(detail().hasAttribute('data-empty')).toBe(true);
-    fireEvent.click(tiles[1]!);
-    expect(tiles[1]!.getAttribute('aria-pressed')).toBe('true');
-    expect(detail().textContent).toContain('第 2 題');
-    expect(detail().textContent).toContain('第 1 組');
+    expect(detail().textContent).toContain('第 2 組搶答成功');
+    expect(detail().textContent).toContain('二組答一');
+    fireEvent.change(select, { target: { value: '2' } });
+    expect(detail().textContent).toContain('第 1 組搶答成功');
     expect(detail().textContent).toContain('子一／子二');
-    fireEvent.click(tiles[1]!);
-    expect(detail().hasAttribute('data-empty')).toBe(true);
-    fireEvent.click(tiles[2]!);
+    fireEvent.change(select, { target: { value: '3' } });
     expect(detail().textContent).toContain('無人作答');
+    // 逐題清單只在畫面上隱藏，文字不變。
+    expect(screen.getByRole('list', { name: '搶答結果' }).classList.contains('sr-only')).toBe(true);
   });
 
   it('取得結果失敗時顯示訊息與「重試」', async () => {
@@ -269,9 +270,14 @@ describe('進行中預設收起（FR-020、SC-007）', () => {
     expect(screen.getByRole('list', { name: '各題作答組數' })).toBeTruthy();
     const hide = toggle('隱藏作答狀況');
     expect(hide.getAttribute('aria-expanded')).toBe('true');
-    const controls = hide.getAttribute('aria-controls');
-    expect(controls).toBeTruthy();
-    expect(document.getElementById(controls!)?.contains(screen.getByRole('table'))).toBe(true);
+    // aria-controls 指向作答狀況（圖）與作答明細（表格）兩個區塊。
+    const controls = hide.getAttribute('aria-controls')!.split(' ');
+    expect(controls).toHaveLength(2);
+    const regions = controls.map((id) => document.getElementById(id));
+    expect(regions.some((el) => el?.contains(screen.getByRole('table')))).toBe(true);
+    expect(
+      regions.some((el) => el?.contains(screen.getByRole('list', { name: '各題作答組數' }))),
+    ).toBe(true);
     fireEvent.click(hide);
     expect(screen.queryByRole('table', { name: '提交狀況' })).toBeNull();
     expect(toggle('顯示作答狀況').getAttribute('aria-expanded')).toBe('false');

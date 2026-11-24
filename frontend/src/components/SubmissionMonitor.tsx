@@ -45,7 +45,7 @@ export function SubmissionMonitor({
   const [results, setResults] = useState<ResultsState | null>(null);
   const [attempt, setAttempt] = useState(0);
   const [revealed, setRevealed] = useState(false);
-  // 搶答結果：點選某一題才在下方顯示完整答案（使用者要求），格子只顯示題號與組別。
+  // 搶答結果：以下拉選單選題查看（使用者要求）；未選時顯示第一題。
   const [picked, setPicked] = useState<number | null>(null);
   const hidden = phase === 'IN_PROGRESS' && !revealed;
 
@@ -95,41 +95,14 @@ export function SubmissionMonitor({
   // 作答組數圖的上限：組數；未提供時用最多的作答組數（至少 1，避免除以 0）。
   const chartMax = Math.max(groupCount ?? 0, ...questions.map((q) => countOf(q.number)), 1);
 
+  // 老師點開時由上而下展開（FR-023①）；已結束自動顯示時不加動畫。
+  const reveal = phase === 'IN_PROGRESS' ? 'reveal' : undefined;
   return (
-    <section aria-labelledby="monitor-heading" className="card">
-      <h2 id="monitor-heading">作答狀況</h2>
-
-      {phase === 'IN_PROGRESS' && (
-        <button
-          type="button"
-          aria-expanded={revealed}
-          aria-controls="monitor-body"
-          onClick={() => setRevealed((r) => !r)}
-        >
-          {revealed ? '隱藏作答狀況' : '顯示作答狀況'}
-          {/* 展開狀態的箭頭（FR-023①）；純裝飾，名稱由文字提供。 */}
-          <svg
-            aria-hidden="true"
-            focusable="false"
-            width="16"
-            height="16"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="2"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            className={`ms-2 inline-block align-[-2px] transition-transform duration-200 ${revealed ? 'rotate-180' : ''}`}
-          >
-            <path d="m6 9 6 6 6-6" />
-          </svg>
-        </button>
-      )}
-
-      {/* 結束後老師最想看結果：放在作答明細之前（使用者要求）。 */}
+    <>
+      {/* 已結束：搶答結果獨立成一個區塊，放在最前面（使用者要求）。 */}
       {phase === 'ENDED' && (
-        <div>
-          <h3>搶答結果</h3>
+        <section aria-labelledby="teacher-results-heading" className="card">
+          <h2 id="teacher-results-heading">搶答結果</h2>
           {!shown && <FeedbackMessage kind="busy">載入結果中…</FeedbackMessage>}
           {shown?.kind === 'error' && (
             <div>
@@ -144,130 +117,156 @@ export function SubmissionMonitor({
           {shown?.kind === 'done' && (
             <>
               <WinsByGroup results={shown.data.results} />
-              <p className="mt-4 mb-2 text-sm text-ink-muted">每題搶答成功（點選題目查看答案）</p>
-              <ul aria-label="搶答結果" className="result-grid" data-mode="compact">
+              <ResultPicker
+                results={shown.data.results}
+                picked={picked ?? shown.data.results[0]?.question ?? null}
+                onPick={setPicked}
+              />
+              {/* 逐題清單：文字不變，只留給螢幕閱讀器（畫面上以選單選題查看）。 */}
+              <ul aria-label="搶答結果" className="sr-only">
                 {shown.data.results.map((r) => (
                   <li key={r.question} data-result={r.winner ? 'winner' : 'none'}>
-                    <button
-                      type="button"
-                      className="result-tile"
-                      aria-pressed={picked === r.question}
-                      onClick={() => setPicked((p) => (p === r.question ? null : r.question))}
-                    >
-                      <span className="result-q">第 {r.question} 題</span>
-                      <span className="sr-only">：</span>
-                      {r.winner ? (
-                        <>
-                          <span className="result-who">第 {r.winner.groupNumber} 組</span>
-                          <span className="result-answer">
-                            （{formatAnswers(r.winner.answers)}）
-                          </span>
-                        </>
-                      ) : (
-                        <span className="result-who result-none">無人作答</span>
-                      )}
-                    </button>
+                    第 {r.question} 題：
+                    {r.winner
+                      ? `第 ${r.winner.groupNumber} 組（${formatAnswers(r.winner.answers)}）`
+                      : '無人作答'}
                   </li>
                 ))}
               </ul>
-              <PickedResult
-                result={shown.data.results.find((r) => r.question === picked) ?? null}
-              />
             </>
           )}
-        </div>
+        </section>
       )}
 
-      {hidden ? (
-        <FeedbackMessage kind="notice">搶答進行中，作答狀況已隱藏。</FeedbackMessage>
-      ) : (
-        // 老師點開時由上而下展開（FR-023①）；已結束自動顯示時不加動畫。
-        <div className={phase === 'IN_PROGRESS' ? 'reveal' : undefined}>
-          <div id="monitor-body">
-            {/* 各題作答組數：直條圖（每題一根，高度＝作答組數／組數）。文字仍在每個項目中（畫面上隱藏），
-                供螢幕閱讀器與既有測試使用；精確數字在滑鼠提示與下方的提交表格。 */}
-            <div className="mt-3 flex items-baseline justify-between text-sm text-ink-muted">
-              <span>各題作答組數</span>
-              <span className="tabular-nums">最多 {chartMax} 組</span>
-            </div>
-            <ul aria-label="各題作答組數" className="answer-chart">
-              {questions.map((q, i) => {
-                const count = countOf(q.number);
-                const label = i === 0 || q.number % 5 === 0 || i === questions.length - 1;
-                return (
-                  <li
-                    key={q.number}
-                    data-tip={`第 ${q.number} 題：${count} 組`}
-                    data-axis={label ? String(q.number) : undefined}
-                    style={{ '--bar': `${(count / chartMax) * 100}%` } as CSSProperties}
-                  >
-                    <span className="sr-only">
-                      第 {q.number} 題：{count} 組
-                    </span>
-                  </li>
-                );
-              })}
-            </ul>
+      <section aria-labelledby="monitor-heading" className="card">
+        <h2 id="monitor-heading">作答狀況</h2>
+        {phase === 'IN_PROGRESS' && (
+          <button
+            type="button"
+            aria-expanded={revealed}
+            aria-controls="monitor-body monitor-detail"
+            onClick={() => setRevealed((r) => !r)}
+          >
+            {revealed ? '隱藏作答狀況' : '顯示作答狀況'}
+            {/* 展開狀態的箭頭（FR-023①）；純裝飾，名稱由文字提供。 */}
+            <svg
+              aria-hidden="true"
+              focusable="false"
+              width="16"
+              height="16"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              className={`ms-2 inline-block align-[-2px] transition-transform duration-200 ${revealed ? 'rotate-180' : ''}`}
+            >
+              <path d="m6 9 6 6 6-6" />
+            </svg>
+          </button>
+        )}
 
-            <div className="grid gap-x-4 sm:grid-cols-2">
-              <label>
-                題號
-                <select
-                  value={question}
-                  onChange={(e) =>
-                    setQuestion(e.target.value === 'all' ? 'all' : Number(e.target.value))
-                  }
-                >
-                  <option value="all">全部題目</option>
-                  {questions.map((q) => (
-                    <option key={q.number} value={q.number}>
-                      第 {q.number} 題
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <label>
-                排序
-                <select value={order} onChange={(e) => setOrder(e.target.value as Order)}>
-                  <option value="asc">先送出在前</option>
-                  <option value="desc">後送出在前</option>
-                </select>
-              </label>
-            </div>
-
-            {submissions.length === 0 ? (
-              <EmptyState>目前還沒有任何提交。</EmptyState>
-            ) : visible.length === 0 ? (
-              <EmptyState>第 {question} 題目前還沒有任何提交。</EmptyState>
-            ) : (
-              <div className="table-scroll mb-2 max-h-[70vh] overflow-y-auto border-b border-line-subtle">
-                <table aria-label="提交狀況">
-                  <thead className="sticky top-0">
-                    <tr>
-                      {/* 題號、組別、名次不換行並縮到內容寬，答案欄佔其餘空間（長答案在此換行）。 */}
-                      <th className="w-0 whitespace-nowrap">題號</th>
-                      <th className="w-0 whitespace-nowrap">組別</th>
-                      <th>答案</th>
-                      <th className="w-0 whitespace-nowrap">名次</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {visible.map((s) => (
-                      <tr key={`${s.question}-${s.groupNumber}`}>
-                        <td className="whitespace-nowrap">{s.question}</td>
-                        <td className="whitespace-nowrap">第 {s.groupNumber} 組</td>
-                        <td>{formatAnswers(s.answers)}</td>
-                        <td className="whitespace-nowrap">{rankOf.get(s)}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
+        {hidden ? (
+          <FeedbackMessage kind="notice">搶答進行中，作答狀況已隱藏。</FeedbackMessage>
+        ) : (
+          <div className={reveal}>
+            <div id="monitor-body">
+              {/* 各題作答組數：直條圖（每題一根，高度＝作答組數／組數）。文字仍在每個項目中（畫面上隱藏），
+                    供螢幕閱讀器與既有測試使用；精確數字在滑鼠提示與下方的提交表格。 */}
+              <div className="mt-3 flex items-baseline justify-between text-sm text-ink-muted">
+                <span>各題作答組數</span>
+                <span className="tabular-nums">最多 {chartMax} 組</span>
               </div>
-            )}
+              <ul aria-label="各題作答組數" className="answer-chart">
+                {questions.map((q, i) => {
+                  const count = countOf(q.number);
+                  const label = i === 0 || q.number % 5 === 0 || i === questions.length - 1;
+                  return (
+                    <li
+                      key={q.number}
+                      data-tip={`第 ${q.number} 題：${count} 組`}
+                      data-axis={label ? String(q.number) : undefined}
+                      style={{ '--bar': `${(count / chartMax) * 100}%` } as CSSProperties}
+                    >
+                      <span className="sr-only">
+                        第 {q.number} 題：{count} 組
+                      </span>
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
           </div>
-        </div>
+        )}
+      </section>
+
+      {/* 作答明細（篩選、排序、提交表格）獨立成一個區塊；進行中同樣預設收起（FR-020），收起時不渲染。 */}
+      {!hidden && (
+        <section aria-labelledby="monitor-detail-heading" className="card">
+          <h2 id="monitor-detail-heading">作答明細</h2>
+          <div className={reveal}>
+            <div id="monitor-detail">
+              <div className="grid gap-x-4 sm:grid-cols-2">
+                <label>
+                  題號
+                  <select
+                    value={question}
+                    onChange={(e) =>
+                      setQuestion(e.target.value === 'all' ? 'all' : Number(e.target.value))
+                    }
+                  >
+                    <option value="all">全部題目</option>
+                    {questions.map((q) => (
+                      <option key={q.number} value={q.number}>
+                        第 {q.number} 題
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label>
+                  排序
+                  <select value={order} onChange={(e) => setOrder(e.target.value as Order)}>
+                    <option value="asc">先送出在前</option>
+                    <option value="desc">後送出在前</option>
+                  </select>
+                </label>
+              </div>
+
+              {submissions.length === 0 ? (
+                <EmptyState>目前還沒有任何提交。</EmptyState>
+              ) : visible.length === 0 ? (
+                <EmptyState>第 {question} 題目前還沒有任何提交。</EmptyState>
+              ) : (
+                <div className="table-scroll mb-2 max-h-[70vh] overflow-y-auto border-b border-line-subtle">
+                  <table aria-label="提交狀況">
+                    <thead className="sticky top-0">
+                      <tr>
+                        {/* 題號、組別、名次不換行並縮到內容寬，答案欄佔其餘空間（長答案在此換行）。 */}
+                        <th className="w-0 whitespace-nowrap">題號</th>
+                        <th className="w-0 whitespace-nowrap">組別</th>
+                        <th>答案</th>
+                        <th className="w-0 whitespace-nowrap">名次</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {visible.map((s) => (
+                        <tr key={`${s.question}-${s.groupNumber}`}>
+                          <td className="whitespace-nowrap">{s.question}</td>
+                          <td className="whitespace-nowrap">第 {s.groupNumber} 組</td>
+                          <td>{formatAnswers(s.answers)}</td>
+                          <td className="whitespace-nowrap">{rankOf.get(s)}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </div>
+          </div>
+        </section>
       )}
-    </section>
+    </>
   );
 }
 
@@ -305,20 +304,42 @@ function WinsByGroup({ results }: { results: ResultsResponse['results'] }) {
   );
 }
 
-/** 點選的那一題：題號、搶答成功的組別與完整答案（長答案在此完整換行）。 */
-function PickedResult({ result }: { result: ResultsResponse['results'][number] | null }) {
+/** 選題查看：下拉選單（選項已寫出搶到的組別）＋所選題目的組別與完整答案。 */
+function ResultPicker({
+  results,
+  picked,
+  onPick,
+}: {
+  results: ResultsResponse['results'];
+  picked: number | null;
+  onPick: (question: number) => void;
+}) {
+  const result = results.find((r) => r.question === picked) ?? null;
   return (
-    <div aria-live="polite" className="result-detail" data-empty={result ? undefined : ''}>
+    <div className="result-picker">
+      <label>
+        選擇題目查看結果
+        <select value={picked ?? ''} onChange={(e) => onPick(Number(e.target.value))}>
+          {results.map((r) => (
+            <option key={r.question} value={r.question}>
+              第 {r.question} 題（{r.winner ? `第 ${r.winner.groupNumber} 組` : '無人作答'}）
+            </option>
+          ))}
+        </select>
+      </label>
       {result && (
-        <>
-          <span className="result-q">第 {result.question} 題</span>
+        <div
+          aria-live="polite"
+          className="result-detail"
+          data-result={result.winner ? 'winner' : 'none'}
+        >
           <span className="result-who">
-            {result.winner ? `第 ${result.winner.groupNumber} 組` : '無人作答'}
+            {result.winner ? `第 ${result.winner.groupNumber} 組搶答成功` : '無人作答'}
           </span>
           {result.winner && (
             <span className="result-detail-answer">{formatAnswers(result.winner.answers)}</span>
           )}
-        </>
+        </div>
       )}
     </div>
   );

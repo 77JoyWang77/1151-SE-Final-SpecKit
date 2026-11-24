@@ -16,7 +16,7 @@ export function StudentBoard({ api }: { api: ApiClient }) {
 
   return (
     <main>
-      <h1>學生端</h1>
+      <h1 className="sr-only">學生端</h1>
       {session.status === 'ready' ? (
         <LiveBoard api={api} identity={session.identity} initial={session.state} />
       ) : (

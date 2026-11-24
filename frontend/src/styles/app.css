@@ -479,48 +479,21 @@
     clip-path: inset(50%);
     white-space: nowrap;
   }
-  /* 精簡格子是按鈕：點選後在下方 .result-detail 顯示完整答案。 */
-  .result-grid[data-mode='compact'] > li {
-    border: 0;
-    padding: 0;
-  }
-  .result-tile {
-    display: block;
-    width: 100%;
-    min-height: 0;
-    padding: 0.5rem 0.75rem;
-    border: 1px solid var(--ui-line-subtle);
-    border-radius: var(--ui-radius);
-    background-color: var(--ui-surface);
-    color: var(--ui-ink);
-    font-weight: 400;
-    text-align: start;
-  }
-  li[data-result='winner'] > .result-tile {
-    border-left: 3px solid var(--ui-primary);
-  }
-  li[data-result='none'] > .result-tile {
-    border-style: dashed;
-  }
-  li[data-own='true'] > .result-tile {
-    background-color: var(--ui-msg-success-bg);
-    color: var(--ui-msg-success-fg);
-  }
-  .result-tile[aria-pressed='true'] {
-    border-color: var(--ui-primary);
-    box-shadow: 0 0 0 1px var(--ui-primary);
-  }
-  .result-tile:hover:not(:disabled) {
-    color: inherit;
-  }
   .result-detail {
     margin-top: 0.75rem;
     padding: 0.75rem 1rem;
     border-radius: var(--ui-radius);
     background-color: var(--ui-canvas);
   }
-  .result-detail[data-empty] {
-    display: none;
+  .result-detail[data-result='winner'] {
+    border-left: 3px solid var(--ui-primary);
+  }
+  .result-detail[data-own='true'] {
+    background-color: var(--ui-msg-success-bg);
+    color: var(--ui-msg-success-fg);
+  }
+  .result-picker {
+    margin-top: 0.75rem;
   }
   .result-detail-answer {
     display: block;

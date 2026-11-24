@@ -117,65 +117,63 @@ function OwnResults({ data }: { data: ResultsResponse }) {
 function ResultsBody({ data, identity }: { data: ResultsResponse; identity: Identity }) {
   // 點選某一題才在下方顯示完整答案（使用者要求）。
   const [picked, setPicked] = useState<number | null>(null);
+  const current = data.results.find((r) => r.question === picked) ?? data.results[0] ?? null;
   if (data.results.length === 0) return <EmptyState>沒有任何題目或結果。</EmptyState>;
 
   return (
     <>
-      <h3>每題搶答成功</h3>
-      <p className="mt-0 mb-2 text-sm text-ink-muted">點選題目查看答案</p>
-      <ul aria-label="每題搶答成功" className="result-grid" data-mode="compact">
-        {data.results.map((r) => {
-          const own = r.winner?.groupNumber === identity.groupNumber;
-          return (
-            <li
-              key={r.question}
-              data-result={r.winner ? 'winner' : 'none'}
-              data-own={r.winner && own ? 'true' : undefined}
-            >
-              <button
-                type="button"
-                className="result-tile"
-                aria-pressed={picked === r.question}
-                onClick={() => setPicked((p) => (p === r.question ? null : r.question))}
-              >
-                <span className="result-q">第 {r.question} 題</span>
-                <span className="sr-only">：</span>
-                {r.winner ? (
-                  <>
-                    <span className="result-who">
-                      第 {r.winner.groupNumber} 組{own ? '（本組）' : ''}
-                    </span>
-                    <span className="sr-only">{GAP}</span>
-                    <span className="result-answer">答案：{quoted(r.winner.answers)}</span>
-                  </>
-                ) : (
-                  <span className="result-who result-none">無人作答</span>
-                )}
-              </button>
-            </li>
-          );
-        })}
-      </ul>
-      {(() => {
-        const r = data.results.find((x) => x.question === picked) ?? null;
-        return (
-          <div aria-live="polite" className="result-detail" data-empty={r ? undefined : ''}>
-            {r && (
-              <>
-                <span className="result-q">第 {r.question} 題</span>
-                <span className="result-who">
-                  {r.winner
-                    ? `第 ${r.winner.groupNumber} 組${r.winner.groupNumber === identity.groupNumber ? '（本組）' : ''}`
-                    : '無人作答'}
-                </span>
-                {r.winner && (
-                  <span className="result-detail-answer">{quoted(r.winner.answers)}</span>
-                )}
-              </>
+      {/* 以下拉選單選題查看（使用者要求）；選項已寫出搶到的組別。本組只以顏色區分（data-own），不另加文字以免換行。 */}
+      <div className="result-picker">
+        <label>
+          選擇題目查看結果
+          <select
+            value={current?.question ?? ''}
+            onChange={(e) => setPicked(Number(e.target.value))}
+          >
+            {data.results.map((r) => (
+              <option key={r.question} value={r.question}>
+                第 {r.question} 題（
+                {r.winner ? `第 ${r.winner.groupNumber} 組` : '無人作答'}）
+              </option>
+            ))}
+          </select>
+        </label>
+        {current && (
+          <div
+            aria-live="polite"
+            className="result-detail"
+            data-result={current.winner ? 'winner' : 'none'}
+            data-own={current.winner?.groupNumber === identity.groupNumber ? 'true' : undefined}
+          >
+            <span className="result-who">
+              {current.winner ? `第 ${current.winner.groupNumber} 組搶答成功` : '無人作答'}
+            </span>
+            {current.winner && (
+              <span className="result-detail-answer">{quoted(current.winner.answers)}</span>
             )}
           </div>
-        );
-      })()}
+        )}
+      </div>
+      {/* 逐題清單：文字不變，只留給螢幕閱讀器。 */}
+      <ul aria-label="每題搶答成功" className="sr-only">
+        {data.results.map((r) =>
+          r.winner ? (
+            <li
+              key={r.question}
+              data-result="winner"
+              data-own={r.winner.groupNumber === identity.groupNumber ? 'true' : undefined}
+            >
+              第 {r.question} 題：第 {r.winner.groupNumber} 組
+              {r.winner.groupNumber === identity.groupNumber ? '（本組）' : ''}
+              {GAP}答案：{quoted(r.winner.answers)}
+            </li>
+          ) : (
+            <li key={r.question} data-result="none">
+              第 {r.question} 題：無人作答
+            </li>
+          ),
+        )}
+      </ul>
     </>
   );
 }
