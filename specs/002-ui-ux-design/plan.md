@@ -84,10 +84,11 @@
 | --- | --- |
 | `StatusIndicator`（呈現規則：文字必有、顏色輔助、對比、螢幕閱讀器） | `app.css` 的 `@layer components` 共用標籤樣式；對比由 `tests/design-tokens.test.ts` 檢查 |
 | `Phase` 列舉 | 001 既有型別 `frontend/src/api/types.ts` 的 `Phase`（不變） |
-| `PhaseBadge` | `components/ui/PhaseBadge.tsx`（`data-phase`） |
+| `PhaseBadge` | `components/ui/PhaseBadge.tsx`（`data-phase`、`aria-live`） |
 | `FeedbackKind`／`FeedbackMessage` | `components/ui/FeedbackMessage.tsx`（`data-kind`；error→`alert`，其餘→`status`） |
 | `ReceivedState`／`ReceivedBadge` | `components/ui/ReceivedBadge.tsx`（`data-received`） |
 | `EmptyState` | `components/ui/EmptyState.tsx` |
+| `ResultKind`／`ResultRow` | `SubmissionMonitor.tsx` 與 `StudentResults.tsx` 結果清單 `<li>` 的 `data-result`（`winner`／`none`）與學生端的 `data-own` |
 
 ### `diagrams/ui-sequence-first-use.puml`
 
@@ -148,7 +149,10 @@ frontend/
 │       └── （Home、TeacherConsole、StudentBoard：版面與區塊順序）
 └── tests/
     ├── design-tokens.test.ts     # 兩種配色的對比（U-D9）
+    ├── helpers/axe.ts            # axe 檢查工具（U-D9）
     ├── a11y.test.tsx             # axe 結構檢查（U-D9）
+    ├── ui-status.test.tsx        # 四個狀態元件（U-D10）
+    ├── teacher-flow.test.tsx     # 老師端區塊順序與 data-step（U-D6）
     ├── current-step.test.ts
     └── teacher-monitor.test.tsx  # 新增收起／展開案例；既有進行中案例加一步展開
 

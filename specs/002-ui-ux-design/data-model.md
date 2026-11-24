@@ -13,6 +13,7 @@ API 回應與 SSE 事件也不變。
 | `phase` | 001 `SessionState.phase` | `NOT_STARTED`／`IN_PROGRESS`／`ENDED` |
 | 顯示文字 | 既有 `PHASE_LABEL` | 尚未開始／進行中／已結束（不變） |
 | `data-phase` | 同 `phase` | CSS 依此套用顏色與色點 |
+| `aria-live` | 固定 `polite` | 001 的階段欄位原本不會播報變化；加在 `PhaseBadge` 上，使階段改變能被螢幕閱讀器得知（FR-015）。不加 role，`textContent` 不變 |
 
 ## 2. 流程步驟強弱（老師端）
 
@@ -22,10 +23,11 @@ API 回應與 SSE 事件也不變。
 | --- | --- | --- | --- |
 | `questionCount = 0`（且未開始） | 匯入題目 | 活動資訊 | 階段控制、作答狀況、匯出（`upcoming`） |
 | `questionCount > 0` 且 `NOT_STARTED` | 階段控制（開始） | 匯入題目（`done`） | 作答狀況、匯出（`upcoming`） |
-| `IN_PROGRESS` | 階段控制（結束） | 匯入題目（`done`） | 作答狀況（`upcoming` 外觀但可操作）、匯出（`upcoming`） |
+| `IN_PROGRESS` | 階段控制（結束） | 匯入題目、作答狀況（`done`，一般強度） | 匯出（`upcoming`） |
 | `ENDED` | 匯出結果 | 匯入、階段控制（`done`） | — |
 
-活動資訊區永遠以一般強度顯示，不參與步驟強弱。`upcoming` 只降低視覺強度，不停用任何控制項；
+活動資訊區永遠以一般強度顯示，不參與步驟強弱。`upcoming` 只用於「目前還不能操作」的步驟（例如尚未開始時的作答狀況、尚未結束時的匯出）；
+進行中的作答狀況是老師監看的區塊，以 `done` 的一般強度顯示，不得變淡。`upcoming` 只降低視覺強度，不停用任何控制項；
 按鈕是否可按仍完全由 001 的既有邏輯決定。
 
 ## 3. 作答狀況的顯示狀態（SubmissionMonitor，FR-020）

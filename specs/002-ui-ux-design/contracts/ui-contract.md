@@ -33,9 +33,13 @@
 
 ### 2.1 狀態屬性（CSS 與測試共同依賴）
 
+既有的 `role`、`aria-*` 與可存取名稱不得修改或刪除；本功能只**新增**下列屬性。可新增的 ARIA 屬性限於
+`aria-live`（`PhaseBadge`，FR-015）以及 FR-020 切換按鈕的 `aria-expanded`、`aria-controls`。
+
 | 屬性 | 所在元素 | 值 | 對應 |
 | --- | --- | --- | --- |
 | `data-phase` | 階段標示（`PhaseBadge`） | `NOT_STARTED`／`IN_PROGRESS`／`ENDED` | FR-002 |
+| `aria-live` | 階段標示（`PhaseBadge`） | `polite`（階段改變時播報；不加 role，`textContent` 不變） | FR-015 |
 | `data-step` | 老師端各流程區塊 `<section>` | `current`／`upcoming`／`done` | FR-009；推導規則見 data-model §2 |
 | `data-kind` | 訊息（`FeedbackMessage`） | `success`／`error`／`notice`／`busy` | FR-003 |
 | `data-received` | 學生端作答狀態（`ReceivedBadge`） | `true`（即 `received-status` 元素）／`false`（另一個不帶 testid 的元素，文字「尚未送出」） | FR-012 |

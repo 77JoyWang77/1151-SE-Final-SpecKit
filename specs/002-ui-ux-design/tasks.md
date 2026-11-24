@@ -30,8 +30,8 @@
 | Phase 1、Phase 2 | U1 共用視覺基礎 | `feat/ui-foundation` | T001–T014 | — |
 | US2 的 FR-020 | U3（投影不洩漏） | `feat/monitor-collapse` | T023–T026 | 無（可與 U1 平行；最優先合併） |
 | US1 的首頁 | U2 首頁 | `feat/ui-home` | T019 | U1 |
-| US1 的老師端、US2 的活動資訊、US4 | U3 老師端 | `feat/ui-teacher-console` | T015–T018、T020–T022、T027–T029、T037–T041 | U1、`feat/monitor-collapse` |
-| US3、US5 | U4 學生端 | `feat/ui-student-board` | T030–T036、T042–T045 | U1 |
+| US1 的老師端、US2 的活動資訊、US4 | U3 老師端 | `feat/ui-teacher-console` | T015–T018、T020–T022、T027–T029、T036–T040 | U1、`feat/monitor-collapse` |
+| US3、US5 | U4 學生端 | `feat/ui-student-board` | T030–T035、T041–T044 | U1 |
 
 每個 PR 描述對應 spec 的 user story 與 FR，審查依 constitution v1.1.0，檢查表含「程式模組與 plan 元件對應表一致」。
 
@@ -58,9 +58,9 @@
 ### Tests（先寫、確認失敗）
 
 - [ ] T004 [P] 撰寫 `frontend/tests/design-tokens.test.ts`：以 `node:fs` 讀取 `frontend/src/styles/tokens.css`，解析 `:root { … }` 內的淺色 `--ui-*` 與 `@media (prefers-color-scheme: dark) { :root { … } }` 內的深色 `--ui-*`（值限定為 `#rrggbb`）；斷言（1）兩組的變數名稱集合完全相同；（2）依 WCAG 2.x 相對亮度公式，[ui-contract §3 對比契約](contracts/ui-contract.md#3-設計-tokenfrontendsrcstylestokenscss)表中每一列在淺色與深色下都達到該列的最低對比（文字 4.5:1、`focus` 與 `line` 對 `surface` 3:1）。檔案不存在時測試應失敗（FR-014、FR-016、SC-005）
-- [ ] T005 [P] 建立 `frontend/tests/helpers/axe.ts`：匯出 `expectNoSeriousA11yIssues(container: Element)`，以 `axe-core` 的 `axe.run(container, { rules: { 'color-contrast': { enabled: false } } })` 執行（jsdom 無法計算顏色，對比由 T004 負責），把 `impact` 為 `serious` 或 `critical` 的違規列出 `id` 與節點後斷言為空；並建立 `frontend/tests/a11y.test.tsx`，先放首頁（`Home`）一個案例（research U-D9）
+- [ ] T005 [P] 建立 `frontend/tests/helpers/axe.ts`：匯出 `expectNoSeriousA11yIssues(container: Element)`，以 `axe-core` 的 `axe.run(container, { rules: { 'color-contrast': { enabled: false } } })` 執行（jsdom 無法計算顏色，對比由 T004 負責），把 `impact` 為 `serious` 或 `critical` 的違規列出 `id` 與節點後斷言為空；並建立 `frontend/tests/a11y.test.tsx`，先放首頁（`Home`）一個案例。此案例檢查的是現有標記，**預期直接通過**（不屬於先失敗的測試）；它的作用是讓後續各畫面的案例有共用的檢查工具（research U-D9、SC-005）
 - [ ] T006 [P] 撰寫 `frontend/tests/ui-status.test.tsx`：
-  - `PhaseBadge` 三種階段：`textContent` 恰為「尚未開始／進行中／已結束」，`data-phase` 等於階段值。
+  - `PhaseBadge` 三種階段：`textContent` 恰為「尚未開始／進行中／已結束」，`data-phase` 等於階段值，且有 `aria-live="polite"`、沒有 role 屬性（FR-015）。
   - `FeedbackMessage`：`kind="error"` 搭配 `role="alert"` 時有 alert 角色與 `data-kind="error"`；未傳 `role` 時沒有任何 role 屬性。
   - `ReceivedBadge`：`received` 為 true 時輸出 `role="status"`、`data-testid="received-status"`、`data-received="true"`、文字「已收到」；false 時輸出文字「尚未送出」、`data-received="false"`，**沒有** testid 與 role。
   - `EmptyState`：輸出傳入的文字。
@@ -80,8 +80,8 @@
   - `--ui-radius`。
   - `--ui-tap-min`：`2.75rem`（44px）。
 
-  在 `@media (prefers-color-scheme: dark) { :root { … } }` 覆寫同名顏色變數（同色相、提高亮度），並在 `:root` 設 `color-scheme: light dark`。調整色值直到 T004 通過（research U-D3、U-D4、U-D5）。
-- [ ] T008 完成 `frontend/src/styles/app.css`，依序寫入下列內容（research U-D1、U-D8）：
+  在 `@media (prefers-color-scheme: dark) { :root { … } }` 覆寫同名顏色變數（同色相、提高亮度），並在 `:root` 設 `color-scheme: light dark`。調整色值直到 T004 通過（FR-006、FR-014、FR-016、FR-019；research U-D3、U-D4、U-D5）。
+- [ ] T008 完成 `frontend/src/styles/app.css`，依序寫入下列內容（FR-001、FR-013、FR-019；research U-D1、U-D8）：
   1. `@import "tailwindcss";` 與 `@import "./tokens.css";`。
   2. `@theme inline`：把每個顏色 `--ui-X` 對應為 `--color-X: var(--ui-X)`；`--font-sans`、`--font-mono` 對應字型變數；`--text-display` 對應大字字級；`--radius-ui` 對應圓角。
   3. `@layer base`：
@@ -105,7 +105,7 @@
      - `btn-primary`：主色底、`on-primary` 文字。
 
   轉場只用 `transition-colors` 並加 `motion-reduce:transition-none`，不得使用 `transition-all`。
-- [ ] T009 [P] 建立 `frontend/src/components/ui/PhaseBadge.tsx`：`PhaseBadge({ phase }: { phase: Phase })` 輸出 `<span data-phase={phase}>`，文字取自 `components/SessionStatus.tsx` 的 `PHASE_LABEL`；以 `before:` 變體繪製色點（`before:content-['']`），色彩依 `data-[phase=…]:` 變體套用 `phase-*-bg`／`phase-*-fg`，**不得**在 DOM 中加入任何額外文字（`textContent` 必須恰為階段文字）（research U-D5、ui-contract §1.1）
+- [ ] T009 [P] 建立 `frontend/src/components/ui/PhaseBadge.tsx`：`PhaseBadge({ phase }: { phase: Phase })` 輸出 `<span data-phase={phase} aria-live="polite">`（階段改變時由螢幕閱讀器播報，FR-015；不加 role），文字取自 `components/SessionStatus.tsx` 的 `PHASE_LABEL`；以 `before:` 變體繪製色點（`before:content-['']`），色彩依 `data-[phase=…]:` 變體套用 `phase-*-bg`／`phase-*-fg`，**不得**在 DOM 中加入任何額外文字（`textContent` 必須恰為階段文字）（FR-002、FR-015；research U-D5、ui-contract §1.1、§2.1）
 - [ ] T010 [P] 建立 `frontend/src/components/ui/FeedbackMessage.tsx`：`FeedbackMessage({ kind, role, children })`，`kind` 為 `'success' | 'error' | 'notice' | 'busy'`，`role` 為選填的 `'alert' | 'status'`；輸出 `<p data-kind={kind} role={role}>`（未傳 `role` 時不輸出 role 屬性），樣式依 `data-[kind=…]:` 套用 `msg-*-bg`／`msg-*-fg` 與左側色條（data-model §5）
 - [ ] T011 [P] 建立 `frontend/src/components/ui/ReceivedBadge.tsx`：`ReceivedBadge({ received })`；true 時輸出 `<p role="status" data-testid="received-status" data-received="true">已收到</p>`（`received-bg`／`received-fg` 實心標籤），false 時輸出 `<p data-received="false">尚未送出</p>`（`not-sent-fg` 外框標籤，**不帶** testid 與 role）（data-model §4、ui-contract §2.1、§2.2）
 - [ ] T012 [P] 建立 `frontend/src/components/ui/EmptyState.tsx`：`EmptyState({ children })` 輸出 `<p>`，以 `text-ink-muted` 與虛線框呈現空狀態（FR-005）
@@ -124,7 +124,7 @@
 
 ### Tests（先寫、確認失敗）
 
-- [ ] T015 [P] [US1] 撰寫 `frontend/tests/current-step.test.ts`：依 [data-model §2](data-model.md#2-流程步驟強弱老師端) 的表格逐列斷言 `currentStep(phase, questionCount)` 的回傳（`questionCount = 0`→匯入、`> 0` 且 `NOT_STARTED`→階段控制、`IN_PROGRESS`→階段控制、`ENDED`→匯出），並斷言各步驟的 `current`／`upcoming`／`done` 對應
+- [ ] T015 [P] [US1] 撰寫 `frontend/tests/current-step.test.ts`：依 [data-model §2](data-model.md#2-流程步驟強弱老師端) 的表格逐列斷言 `currentStep(phase, questionCount)` 的回傳（`questionCount = 0`→匯入、`> 0` 且 `NOT_STARTED`→階段控制、`IN_PROGRESS`→階段控制、`ENDED`→匯出），並斷言各步驟的 `current`／`upcoming`／`done` 對應；特別斷言 `IN_PROGRESS` 時作答狀況為 `done`（一般強度，不變淡）
 - [ ] T016 [P] [US1] 在 `frontend/tests/a11y.test.tsx` 加入老師端案例（`TeacherConsole`，`NOT_STARTED`、尚無題目），並撰寫 `frontend/tests/teacher-flow.test.tsx`：以既有的老師端測試方式渲染（參考 `tests/teacher-import.test.tsx` 的假 API），斷言「匯入題目」標題在 DOM 中位於「階段控制」標題之前（FR-009），且無題目時匯入區塊的外層 `data-step="current"`、有題目且未開始時階段控制區塊為 `current`
 
 ### Implementation
@@ -137,6 +137,7 @@
   - 每個 `<section>` 加 `card`。
   - 「建立活動」與「加入活動」按鈕加 `btn-primary`，「老師重新登入」維持次要樣式。
   - `notice` 改用 `FeedbackMessage kind="notice" role="status"`；各表單錯誤改用 `FeedbackMessage kind="error" role="alert"`，位置維持在表單內。
+  - 360px 寬時兩區上下排列、整頁不水平捲動（FR-021）。
 - [ ] T020 [US1] 修改 `frontend/src/components/QuestionImport.tsx`：
   - 外層 `<section>` 加 `card`，「匯入」按鈕加 `btn-primary`。
   - 錯誤與成功訊息改用 `FeedbackMessage`，分別為 `kind="error" role="alert"` 與 `kind="success" role="status"`。
@@ -181,9 +182,9 @@
   - `data-testid="session-code"` 的 `<dd>` 加 `font-mono text-display tracking-widest`。
   - `data-testid="phase"` 的 `<dd>` 內容改為 `<PhaseBadge phase={state.phase} />`，以大字顯示；`dd` 的 `textContent` 仍恰為階段文字。
   - 組數與題數加 `tabular-nums`。
-  - 標題「老師端」不變（FR-008、research U-D6）。
+  - 標題「老師端」不變（FR-002、FR-008、FR-015、research U-D6）。
 - [ ] T028 [P] [US2] 在 `frontend/tests/a11y.test.tsx` 加入老師端 `IN_PROGRESS`（作答狀況收起）案例，斷言沒有 serious／critical 問題
-- [ ] T029 [US2] 依 quickstart Q2 在 1920×1080 全螢幕下、淺色與深色各檢查一次活動代碼與階段的大小與對比；不足時只調整 `frontend/src/styles/tokens.css` 的 `--ui-text-display` 或階段色值（T004 須仍通過），並把結果記錄於 PR「驗證」段落
+- [ ] T029 [US2] 依 quickstart Q2 在 1920×1080 全螢幕下、淺色與深色各檢查一次活動代碼與階段的大小與對比；不足時只調整 `frontend/src/styles/tokens.css` 的 `--ui-text-display` 或階段色值（T004 須仍通過），並把結果記錄於 PR「驗證」段落（SC-002）
 
 **Checkpoint**: 投影情境安全且可讀；`feat/monitor-collapse` 可先開 PR。
 
@@ -217,9 +218,8 @@
   - `data-testid="phase"` 的 `<dd>` 內容改為 `<PhaseBadge phase={state.phase} />`。
   - 「等待老師開始搶答。」與「搶答已結束，僅提供結果檢視。」改用 `FeedbackMessage kind="notice"`（不加 role），文字不變。
   - `data-testid="own-status"` 加 `tabular-nums`，文字不變。
-  - 不新增任何他組資訊（FR-012、FR-018）。
-- [ ] T035 [US3] 修改 `frontend/src/pages/StudentBoard.tsx` 外層頁面（`StudentBoard` 的載入與錯誤畫面）沿用 T013 的 `SessionPending`，確認 360px 寬時整頁沒有水平捲動
-- [ ] T036 [US3] 執行 `npm --prefix frontend test`（T030、T031 通過，001 測試全過），並依 quickstart Q4 的學生流程在 DevTools 360×740 下走一次
+  - 不新增任何他組資訊（FR-002、FR-012、FR-015、FR-018）。
+- [ ] T035 [US3] 執行 `npm --prefix frontend test`（T030、T031 通過，001 測試全過），並依 quickstart Q4 的學生流程在 DevTools 360×740 下走一次，包含載入中與錯誤畫面（T013 的 `SessionPending`），確認整頁沒有水平捲動（SC-003、FR-011）
 
 **Checkpoint**: 學生端主流程在手機寬度可用；`feat/ui-student-board` 繼續加入 US5。
 
@@ -233,11 +233,11 @@
 
 ### Tests（先寫、確認失敗）
 
-- [ ] T037 [P] [US4] 在 `frontend/tests/teacher-monitor.test.tsx` 新增：`ENDED` 時「搶答結果」清單中有勝者的列 `data-result="winner"`、無人作答的列 `data-result="none"`；並在 `frontend/tests/a11y.test.tsx` 加入老師端 `ENDED`（含結果與匯出區）案例（data-model §6）
+- [ ] T036 [P] [US4] 在 `frontend/tests/teacher-monitor.test.tsx` 新增：`ENDED` 時「搶答結果」清單中有勝者的列 `data-result="winner"`、無人作答的列 `data-result="none"`；並在 `frontend/tests/a11y.test.tsx` 加入老師端 `ENDED`（含結果與匯出區）案例（data-model §6）
 
 ### Implementation
 
-- [ ] T038 [US4] 修改 `frontend/src/components/SubmissionMonitor.tsx` 的樣式：
+- [ ] T037 [US4] 修改 `frontend/src/components/SubmissionMonitor.tsx` 的樣式：
   - 外層 `<section>` 加 `card`。
   - 「各題作答組數」清單改為可換行的標籤排列，數字 `tabular-nums`。
   - 「題號」「排序」兩個下拉選單在寬螢幕並排、360px 時上下排列。
@@ -245,9 +245,9 @@
   - 空狀態文字改用 `EmptyState`；「載入結果中…」改用 `FeedbackMessage kind="busy"`（不加 role）；結果錯誤改用 `FeedbackMessage kind="error" role="alert"`。
   - 「搶答結果」清單的每個 `<li>` 加 `data-result={r.winner ? 'winner' : 'none'}`：`winner` 以 `received-*` 色標示、`none` 以 `text-ink-muted` 呈現，文字不變。
   - 不得改動 T025 的收起邏輯（FR-010、US4 情境 3）。
-- [ ] T039 [US4] 修改 `frontend/src/components/ResultsExport.tsx`：外層 `<section>` 加 `card`；「匯出至 Guided Notes」加 `btn-primary`、「下載 CSV」為次要按鈕；成功訊息改用 `FeedbackMessage kind="success" role="status"`、錯誤改用 `FeedbackMessage kind="error" role="alert"`、匯出中的提示改用 `kind="busy"`（依原本有無 role）；部分題目找不到填空等多則訊息各自成行可分辨（Edge Cases）
-- [ ] T040 [US4] 以 50 題、多組、接近 200 字答案的資料（001 `backend/scripts/sheets-smoke.ts --prepare-fifty` 或手動造資料）檢查老師端：表格在區塊內捲動、整頁無水平捲動、長答案換行（quickstart Q8）
-- [ ] T041 [US4] 執行 `npm --prefix frontend test`（T037 通過、001 測試全過），並依 quickstart Q4 的老師流程在 360×740 下走一次（含展開作答狀況、匯出、下載 CSV）
+- [ ] T038 [US4] 修改 `frontend/src/components/ResultsExport.tsx`：外層 `<section>` 加 `card`；「匯出至 Guided Notes」加 `btn-primary`、「下載 CSV」為次要按鈕；成功訊息改用 `FeedbackMessage kind="success" role="status"`、錯誤改用 `FeedbackMessage kind="error" role="alert"`、匯出中的提示改用 `kind="busy"`（依原本有無 role）；部分題目找不到填空等多則訊息各自成行可分辨（Edge Cases）
+- [ ] T039 [US4] 以 50 題、多組、接近 200 字答案的資料（001 `backend/scripts/sheets-smoke.ts --prepare-fifty` 或手動造資料）檢查老師端：表格在區塊內捲動、整頁無水平捲動、長答案換行（quickstart Q8）
+- [ ] T040 [US4] 執行 `npm --prefix frontend test`（T036 通過、001 測試全過），並依 quickstart Q4 的老師流程在 360×740 下走一次（含首頁建立活動、展開作答狀況、匯出、下載 CSV）（SC-003、FR-021）
 
 **Checkpoint**: 老師端完整；`feat/ui-teacher-console` 可開 PR。
 
@@ -261,18 +261,18 @@
 
 ### Tests（先寫、確認失敗）
 
-- [ ] T042 [P] [US5] 在 `frontend/tests/student-results.test.tsx` 新增：「每題搶答成功」清單中勝者為本組的列有 `data-own="true"`、其他列沒有；有勝者的列 `data-result="winner"`、無人作答 `data-result="none"`；並在 `frontend/tests/a11y.test.tsx` 加入學生端 `ENDED` 案例
+- [ ] T041 [P] [US5] 在 `frontend/tests/student-results.test.tsx` 新增：「每題搶答成功」清單中勝者為本組的列有 `data-own="true"`、其他列沒有；有勝者的列 `data-result="winner"`、無人作答 `data-result="none"`；並在 `frontend/tests/a11y.test.tsx` 加入學生端 `ENDED` 案例
 
 ### Implementation
 
-- [ ] T043 [US5] 修改 `frontend/src/components/StudentResults.tsx`：
+- [ ] T042 [US5] 修改 `frontend/src/components/StudentResults.tsx`：
   - 外層 `<section>` 加 `card`。
   - 「每題搶答成功」的 `<li>` 加 `data-result`，勝者為本組時再加 `data-own="true"`，以主色左框線與粗體標示；文字（含「（本組）」）不變。
   - 「本組的答案與順位」清單以淡色底區塊與其他資訊區隔。
   - 「載入結果中…」改用 `FeedbackMessage kind="busy"`（不加 role），錯誤改用 `FeedbackMessage kind="error" role="alert"`。
   - 「沒有任何題目或結果。」與「本組沒有作答任何題目。」改用 `EmptyState`（data-model §6、FR-018）。
-- [ ] T044 [US5] 確認 `frontend/tests/student-phase.test.tsx` 的「頁面不含 seq、rank 或順位」與 `student-results.test.tsx` 既有隔離測試全數通過；若任何樣式改動導致失敗，修正樣式而非測試（FR-018）
-- [ ] T045 [US5] 執行 `npm --prefix frontend test`、`lint`、`build`，並依 quickstart Q4 的學生結果步驟在 360×740 下檢查
+- [ ] T043 [US5] 確認 `frontend/tests/student-phase.test.tsx` 的「頁面不含 seq、rank 或順位」與 `student-results.test.tsx` 既有隔離測試全數通過；若任何樣式改動導致失敗，修正樣式而非測試（FR-018）
+- [ ] T044 [US5] 執行 `npm --prefix frontend test`、`lint`、`build`，並依 quickstart Q4 的學生結果步驟在 360×740 下檢查
 
 **Checkpoint**: 學生端完整；`feat/ui-student-board` 可開 PR。
 
@@ -280,13 +280,13 @@
 
 ## Phase 8: Polish 與跨功能
 
-- [ ] T046 以 web-design-guidelines 審查 `frontend/src/` 與 `frontend/src/styles/`（例如沒有替代樣式的 `outline: none`、`transition-all`、缺少 `min-width: 0`、`<select>` 未指定顏色、數字欄未用 `tabular-nums`），把發現與修正記錄於 PR
-- [ ] T047 Diagram First 比對（constitution I）：依 plan「元件對應表」逐列確認 `diagrams/ui-component.puml`、`ui-class.puml`、`ui-sequence-first-use.puml` 的每個元素都對應到實際程式位置；不一致時於同一 PR 更新 `.puml` 並重新產生同名 PNG
-- [ ] T048 [P] 搜尋 `frontend/src` 中是否有任意色碼或內建調色盤 utility（例如 `rg "\[#|bg-(red|green|blue|gray|slate)-[0-9]" frontend/src`），全部改為 `--ui-*` 主題 utility（ui-contract §3）
-- [ ] T049 執行 `npm --prefix backend test`、`npm --prefix frontend test`、`npm --prefix frontend run lint`、`npm --prefix frontend run build`，全部通過（SC-006）
-- [ ] T050 依 `specs/002-ui-ux-design/quickstart.md` 完成手動情境 Q1–Q9（Q1 與 001 T067 共用同一份紀錄、Q2 需 3 位觀察者、Q6 兩種配色各跑一次 Lighthouse 或 axe DevTools），結果記錄於最後一個 PR 的「驗證」段落（SC-001～SC-005、SC-007）
-- [ ] T051 [P] 於 issue #8 告知 OpenSpec 組：002 為外觀調整，不屬功能一致性範圍；唯一新增操作為 FR-020「作答狀況預設收起」（投影時不揭露他組狀態），供對方參考
-- [ ] T052 [P] 另開 docs PR 更新根目錄 `AGENTS.md`：Project Context 補上 `specs/002-ui-ux-design/`，技術棧加入 Tailwind CSS v4；更新 `README.md` 的技術棧說明（若有列出）
+- [ ] T045 以 web-design-guidelines 審查 `frontend/src/` 與 `frontend/src/styles/`（例如沒有替代樣式的 `outline: none`、`transition-all`、缺少 `min-width: 0`、`<select>` 未指定顏色、數字欄未用 `tabular-nums`），把發現與修正記錄於 PR
+- [ ] T046 Diagram First 比對（constitution I）：依 plan「元件對應表」逐列確認 `diagrams/ui-component.puml`、`ui-class.puml`、`ui-sequence-first-use.puml` 的每個元素都對應到實際程式位置；不一致時於同一 PR 更新 `.puml` 並重新產生同名 PNG
+- [ ] T047 [P] 搜尋 `frontend/src` 中是否有任意色碼或內建調色盤 utility（例如 `rg "\[#|bg-(red|green|blue|gray|slate)-[0-9]" frontend/src`），全部改為 `--ui-*` 主題 utility（ui-contract §3）
+- [ ] T048 執行 `npm --prefix backend test`、`npm --prefix frontend test`、`npm --prefix frontend run lint`、`npm --prefix frontend run build`，全部通過（SC-006）
+- [ ] T049 依 `specs/002-ui-ux-design/quickstart.md` 完成手動情境 Q1–Q9（Q1 與 001 T073 共用同一份紀錄、Q2 需 3 位觀察者、Q6 兩種配色各跑一次 Lighthouse 或 axe DevTools），結果記錄於最後一個 PR 的「驗證」段落。對應：Q1→SC-001、Q2→SC-002、Q3→SC-007／FR-020、Q4→SC-003／FR-011／FR-021、Q5→SC-004、Q6→SC-005／FR-014／FR-016、Q7→SC-005／FR-013、Q8→FR-010 與 Edge Cases、Q9→SC-006
+- [ ] T050 [P] 於 issue #8 告知 OpenSpec 組：002 為外觀調整，不屬功能一致性範圍；唯一新增操作為 FR-020「作答狀況預設收起」（投影時不揭露他組狀態），供對方參考
+- [ ] T051 [P] 另開 docs PR 更新根目錄 `AGENTS.md`：Project Context 補上 `specs/002-ui-ux-design/`，技術棧加入 Tailwind CSS v4；更新 `README.md` 的技術棧說明（若有列出）
 
 ---
 
@@ -303,19 +303,19 @@
 
 - US1（T015–T022）：依賴 Phase 2。T019（首頁）與老師端任務分屬不同分支，可平行。
 - US2：T023–T026 無依賴；T027–T029 依賴 Phase 2 與 T018（同一檔案 `TeacherConsole.tsx`）。
-- US3（T030–T036）：依賴 Phase 2，與 US1、US2 平行。
-- US4（T037–T041）：依賴 T025（同一檔案 `SubmissionMonitor.tsx`，須在 `feat/monitor-collapse` 合併後進行）。
-- US5（T042–T045）：依賴 Phase 2；與 US3 同分支，接在 US3 之後。
+- US3（T030–T035）：依賴 Phase 2，與 US1、US2 平行。
+- US4（T036–T040）：依賴 T025（同一檔案 `SubmissionMonitor.tsx`，須在 `feat/monitor-collapse` 合併後進行）。
+- US5（T041–T044）：依賴 Phase 2；與 US3 同分支，接在 US3 之後。
 
 ### 同一檔案的衝突注意
 
 | 檔案 | 任務 | 處理方式 |
 | --- | --- | --- |
-| `frontend/src/components/SubmissionMonitor.tsx` | T025（收起）、T038（樣式） | T038 在 `feat/monitor-collapse` 合併後，從最新 main 開分支 |
-| `frontend/tests/teacher-monitor.test.tsx` | T023、T024、T037 | 同上 |
+| `frontend/src/components/SubmissionMonitor.tsx` | T025（收起）、T037（樣式） | T037 在 `feat/monitor-collapse` 合併後，從最新 main 開分支 |
+| `frontend/tests/teacher-monitor.test.tsx` | T023、T024、T036 | 同上 |
 | `frontend/src/pages/TeacherConsole.tsx` | T018、T027 | 同一分支 `feat/ui-teacher-console`，依序進行 |
-| `frontend/tests/a11y.test.tsx` | T005、T016、T028、T031、T037、T042 | 各分支只新增自己的 `describe`，合併時保留兩邊 |
-| `frontend/src/pages/StudentBoard.tsx` | T034、T035 | 同一分支，依序 |
+| `frontend/tests/a11y.test.tsx` | T005、T016、T028、T031、T036、T041 | 各分支只新增自己的 `describe`，合併時保留兩邊 |
+| `frontend/src/pages/StudentBoard.tsx` | T034 | — |
 
 ### 平行機會
 
@@ -350,7 +350,7 @@ US2 活動資訊 → US3 學生端 → US4 監看與結果 → US5 學生結果�
 
 - 11-24～11-25：`feat/monitor-collapse`、`feat/ui-foundation`。
 - 11-26～11-27：`feat/ui-home`、`feat/ui-teacher-console`、`feat/ui-student-board`。
-- 11-28：Phase 8 與手動驗證（與 001 T066、T067 一起進行），之後錄製 Demo（001 T072）。
+- 11-28：Phase 8 與手動驗證（與 001 T072、T072 一起進行），之後錄製 Demo（001 T078）。
 
 ## 備註
 

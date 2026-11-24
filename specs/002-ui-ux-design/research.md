@@ -111,8 +111,10 @@
      依 WCAG 2.x 相對亮度公式計算各「文字／背景」與「圖形／背景」組合，斷言 ≥ 4.5:1 或 ≥ 3:1（FR-014、FR-016、SC-005）。
   3. **結構性無障礙檢查**：新增 devDependency `axe-core`，在 jsdom 中對首頁、老師端、學生端各狀態執行 axe，
      斷言沒有 `serious`／`critical` 等級問題（SC-005）。jsdom 無法計算實際顏色，color-contrast 規則改由第 2 點負責。
-  4. **新行為測試**：`currentStep` 單元測試；作答狀況收起／展開／結束後自動展開／收起時畫面不含他組資訊（SC-007）的元件測試。
-  5. **人工驗證**：依本功能 `quickstart.md` 的 Q1–Q7（第一次使用者計時、投影可讀、360px、深色模式、鍵盤操作、瀏覽器內的 axe 檢查）。
+  4. **新行為測試**：`currentStep` 單元測試；老師端區塊排序與 `data-step` 測試（`teacher-flow.test.tsx`）；四個狀態元件的文字、角色與 data 屬性測試（`ui-status.test.tsx`）；作答狀況收起／展開／結束後自動展開／收起時畫面不含他組資訊（SC-007）的元件測試。
+  5. **人工驗證**：依本功能 `quickstart.md` 的 Q1–Q9（第一次使用者計時、投影可讀、投影不洩漏、360px、2 秒辨識、深色模式、鍵盤操作、長內容、001 回歸）。
+
+  SC-005 由三者合起來滿足：第 2 點（兩種配色的對比）、第 3 點（結構性檢查，jsdom 不套用配色）、quickstart Q6（真瀏覽器中兩種配色各跑一次 Lighthouse 或 axe DevTools）。
 - **Rationale**: 對比與結構可以自動化且可重複；可讀性、上手時間與實機外觀只能人工驗證，分開處理。
 - **Alternatives considered**:
   - Playwright＋axe 的真瀏覽器檢查：較完整，但 001 T074 E2E 仍為選做，為此新增整套瀏覽器測試環境不符 VII；列為人工步驟。
@@ -120,7 +122,7 @@
 
 ## U-D10 檔案與元件的組織（對應 ui-class 圖）
 
-- **Decision**: `ui-class.puml` 的四種狀態標示各對應一個小型展示元件，放在 `frontend/src/components/ui/`：
+- **Decision**: `ui-class.puml` 的四種狀態標示各對應一個小型展示元件（第五種 `ResultRow` 只是結果清單 `<li>` 上的 data 屬性，不另建元件），放在 `frontend/src/components/ui/`：
   `PhaseBadge`、`FeedbackMessage`、`ReceivedBadge`、`EmptyState`。它們只負責輸出既有的元素與屬性
   （例如 `FeedbackMessage kind="error"` 輸出 `<p role="alert" data-kind="error">`），文字由呼叫端照舊傳入。
   樣式檔只有兩個：`tokens.css`（`--ui-*` 原始值與深色覆寫）與 `app.css`（`@import "tailwindcss"`、`@theme inline` 對應、
