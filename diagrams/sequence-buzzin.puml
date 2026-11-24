@@ -21,23 +21,26 @@ Access -> Buzz : submit(A, N, answers)
 Buzz -> Phase : 是否進行中？
 Phase --> Buzz : 是
 Buzz -> Store : 記錄提交，伺服器端序號＝1
-Buzz -> Sync : 新提交（僅通知老師）
+Buzz -> Sync : 新提交
 Sync --> TUI : 即時顯示 A 組第 1 順位
+Sync --> SUI : A 組成員同步顯示已收到\n（不含序號與順位）
 Buzz --> SUI : 已收到
+note over Sync : 他組學生收不到任何提交事件（結束前不可見他組資料）
 
 SB -> SUI : 對第 N 題送出答案
 SUI -> Access : 提交（B 組）
 Access -> Buzz : submit(B, N, answers)
 Buzz -> Store : 記錄提交，伺服器端序號＝2
-Buzz -> Sync : 新提交（僅通知老師）
+Buzz -> Sync : 新提交
 Sync --> TUI : 即時顯示 B 組第 2 順位
+Sync --> SUI : B 組成員同步顯示已收到
 Buzz --> SUI : 已收到
 
 SA -> SUI : 搶答中再次對第 N 題送出（修改）
 SUI -> Access : 提交（A 組）
 Access -> Buzz : submit(A, N, answers)
 Buzz -> Store : 整筆取代 A 組答案，配發新序號＝3
-Buzz -> Sync : 修改通知（僅老師，A 組順位更新）
+Buzz -> Sync : 修改通知\n（老師：A 組順位更新；A 組成員：最新答案）
 Buzz --> SUI : 已收到（修改）
 
 note over Buzz : 結束搶答後（ENDED）再送出或修改一律拒絕，原答案與序號不變
@@ -68,5 +71,5 @@ SA -> SUI : 檢視結果
 SUI -> Access : 讀取請求（學生）
 Access -> Vis : 依角色與階段過濾
 Vis -> Store : 取各題有效序號最小的提交
-Vis --> SUI : 各題搶答成功組別與答案
+Vis --> SUI : 各題搶答成功組別與答案，\n以及自己組別各題的答案與順位
 @enduml

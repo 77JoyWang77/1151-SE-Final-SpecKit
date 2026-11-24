@@ -32,7 +32,7 @@ TeacherUI --> Access
 StudentUI --> Access
 Access --> PhaseMgr : 僅老師可變更階段
 Access --> Buzz : 學生送出答案
-Access --> Visibility : 依角色與階段過濾資料
+Access --> Visibility : 依角色與階段過濾資料\n（結果、CSV 匯出）
 
 PhaseMgr --> Store
 Buzz --> Store : 以伺服器端先後記錄
@@ -40,14 +40,16 @@ Buzz ..> PhaseMgr : 僅「進行中」接受
 Visibility --> Store
 
 PhaseMgr --> Sync : 階段變更
-Buzz --> Sync : 新提交（僅供老師）
+Buzz --> Sync : 新提交\n（老師：完整提交；提交組別：已收到）
 Sync ..> TeacherUI : 即時更新
-Sync ..> StudentUI : 階段同步
+Sync ..> StudentUI : 階段、題號清單、\n自己組別的提交
 
 TeacherUI --> Parser : 匯入
 Parser --> Sheets : 讀取
 Parser --> Store : 建立題目清單
+Parser --> Sync : 題號清單變更
 TeacherUI --> Writer : 匯出
 Writer --> Store : 讀取搶答結果
+Writer --> Parser : 重新定位填空格\n（文件可能已被修改）
 Writer --> Sheets : 寫回填空格
 @enduml
