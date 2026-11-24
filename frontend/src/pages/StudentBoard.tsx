@@ -2,7 +2,7 @@ import type { ApiClient } from '../api/client';
 import { useLiveState } from '../api/live-state';
 import { useRestoredSession } from '../api/session-store';
 import type { Identity, SessionState } from '../api/types';
-import { BuzzInForm } from '../components/BuzzInForm';
+import { BuzzInForm, snapshotOf } from '../components/BuzzInForm';
 import { QuestionList } from '../components/QuestionList';
 import { StudentResults } from '../components/StudentResults';
 import { PHASE_LABEL, SessionPending } from '../components/SessionStatus';
@@ -44,14 +44,19 @@ function LiveBoard({
     questionNumbers.has(s.question),
   ).length;
 
-  function handleAccepted(question: number, answers: string[]) {
-    update((current) => ({
-      ...current,
-      mySubmissions: [
-        ...(current.mySubmissions ?? []).filter((s) => s.question !== question),
-        { question, answers },
-      ].sort((a, b) => a.question - b.question),
-    }));
+  function handleAccepted(question: number, answers: string[], base: string) {
+    update((current) => {
+      const mine = current.mySubmissions ?? [];
+      // 送出期間這題已被其他更新取代（隊友較新的 ack，或自己的 ack 已先到）：以目前狀態為準，
+      // 否則較晚抵達的 REST 回應會把畫面改回舊答案，與伺服器只保留的最新提交不一致。
+      if (snapshotOf(mine.find((s) => s.question === question)) !== base) return current;
+      return {
+        ...current,
+        mySubmissions: [...mine.filter((s) => s.question !== question), { question, answers }].sort(
+          (a, b) => a.question - b.question,
+        ),
+      };
+    });
   }
 
   return (

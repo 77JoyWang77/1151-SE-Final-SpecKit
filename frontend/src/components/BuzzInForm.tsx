@@ -28,11 +28,14 @@ interface Props {
   phase: Phase;
   questions: QuestionInfo[];
   mySubmissions: MySubmission[];
-  /** 送出成功後回報，讓畫面立即顯示已收到（不必等 ack）。 */
-  onAccepted: (question: number, answers: string[]) => void;
+  /**
+   * 送出成功後回報，讓畫面立即顯示已收到（不必等 ack）。`base` 是送出當下這題已送出答案的快照
+   * （{@link snapshotOf}），讓上層判斷送出期間這題是否已被較新的更新（例如隊友的 ack）取代。
+   */
+  onAccepted: (question: number, answers: string[], base: string) => void;
 }
 
-const snapshotOf = (submitted: MySubmission | undefined): string =>
+export const snapshotOf = (submitted: MySubmission | undefined): string =>
   JSON.stringify(submitted ? submitted.answers : null);
 
 export function BuzzInForm({ api, identity, phase, questions, mySubmissions, onAccepted }: Props) {
@@ -87,12 +90,13 @@ export function BuzzInForm({ api, identity, phase, questions, mySubmissions, onA
     if (!canSubmit) return;
     const question = current!.number;
     const answers = trimmed;
+    const base = snapshotOf(submitted);
     setBusy(true);
     setError(null);
     try {
       await api.submit(identity.code, identity.token, { question, answers });
       if (!mounted.current) return;
-      onAccepted(question, answers);
+      onAccepted(question, answers, base);
       setDrafts((all) => {
         const draftNow = all[question];
         if (!draftNow) return all;

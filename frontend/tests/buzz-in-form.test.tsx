@@ -276,6 +276,21 @@ describe('送出期間有其他更新', () => {
     select(2);
     expect(values()).toEqual(['a', 'b', 'c']); // 隊友的答案也還在
   });
+
+  it('送出期間隊友對同一題的較新 ack 先到：舊的送出回應不可把畫面改回自己的舊答案', async () => {
+    let release!: (v: { accepted: true; revised: boolean }) => void;
+    const submit = vi.fn(
+      () => new Promise<{ accepted: true; revised: boolean }>((r) => (release = r)),
+    );
+    await renderBoard(state(), { submit } as unknown as Partial<ApiClient>);
+    fill('我的答案');
+    fireEvent.click(submitButton()!);
+    // 伺服器先接受我的答案，再接受隊友的修改；隊友修改的 ack 比我的 REST 回應先到。
+    await emit('ack', { version: 12, question: 1, answers: ['隊友較新'], revised: true });
+    await act(async () => release({ accepted: true, revised: false }));
+    expect(screen.getByTestId('received-status').textContent).toBe('已收到');
+    expect(values()).toEqual(['隊友較新']);
+  });
 });
 
 describe('身分失效（審查後加強）', () => {
