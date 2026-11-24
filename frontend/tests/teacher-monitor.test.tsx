@@ -174,6 +174,15 @@ describe('SubmissionMonitor：結束後的結果（FR-020）', () => {
     ]);
   });
 
+  it('結果列以 data-result 區分有勝者與無人作答（002 data-model §6），文字不變', async () => {
+    renderMonitor({ phase: 'ENDED' });
+    const list = await screen.findByRole('list', { name: '搶答結果' });
+    const kinds = within(list)
+      .getAllByRole('listitem')
+      .map((li) => li.getAttribute('data-result'));
+    expect(kinds).toEqual(['winner', 'winner', 'none']);
+  });
+
   it('取得結果失敗時顯示訊息與「重試」', async () => {
     const getResults = vi
       .fn()

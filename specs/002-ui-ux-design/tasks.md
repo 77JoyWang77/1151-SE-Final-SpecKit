@@ -183,7 +183,7 @@
   - `data-testid="phase"` 的 `<dd>` 內容改為 `<PhaseBadge phase={state.phase} />`，以大字顯示；`dd` 的 `textContent` 仍恰為階段文字。
   - 組數與題數加 `tabular-nums`。
   - 標題「老師端」不變（FR-002、FR-008、FR-015、research U-D6）。
-- [ ] T028 [P] [US2] 在 `frontend/tests/a11y.test.tsx` 加入老師端 `IN_PROGRESS`（作答狀況收起）案例，斷言沒有 serious／critical 問題
+- [X] T028 [P] [US2] 在 `frontend/tests/a11y.test.tsx` 加入老師端 `IN_PROGRESS`（作答狀況收起）案例，斷言沒有 serious／critical 問題
 - [ ] T029 [US2] 依 quickstart Q2 在 1920×1080 全螢幕下、淺色與深色各檢查一次活動代碼與階段的大小與對比；不足時只調整 `frontend/src/styles/tokens.css` 的 `--ui-text-display` 或階段色值（T004 須仍通過），並把結果記錄於 PR「驗證」段落（SC-002）
 
 **Checkpoint**: 投影情境安全且可讀；`feat/monitor-collapse` 可先開 PR。
@@ -233,11 +233,11 @@
 
 ### Tests（先寫、確認失敗）
 
-- [ ] T036 [P] [US4] 在 `frontend/tests/teacher-monitor.test.tsx` 新增：`ENDED` 時「搶答結果」清單中有勝者的列 `data-result="winner"`、無人作答的列 `data-result="none"`；並在 `frontend/tests/a11y.test.tsx` 加入老師端 `ENDED`（含結果與匯出區）案例（data-model §6）
+- [X] T036 [P] [US4] 在 `frontend/tests/teacher-monitor.test.tsx` 新增：`ENDED` 時「搶答結果」清單中有勝者的列 `data-result="winner"`、無人作答的列 `data-result="none"`；並在 `frontend/tests/a11y.test.tsx` 加入老師端 `ENDED`（含結果與匯出區）案例（data-model §6）
 
 ### Implementation
 
-- [ ] T037 [US4] 修改 `frontend/src/components/SubmissionMonitor.tsx` 的樣式：
+- [X] T037 [US4] 修改 `frontend/src/components/SubmissionMonitor.tsx` 的樣式：
   - 外層 `<section>` 加 `card`。
   - 「各題作答組數」清單改為可換行的標籤排列，數字 `tabular-nums`。
   - 「題號」「排序」兩個下拉選單在寬螢幕並排、360px 時上下排列。

@@ -63,6 +63,13 @@ describe('a11y：老師端', () => {
     await expectNoSeriousA11yIssues(container);
   });
 
+  it('進行中：作答狀況收起，以及展開後（T028）', async () => {
+    const { container } = await renderTeacher('IN_PROGRESS', [{ number: 1, blankCount: 1 }]);
+    await expectNoSeriousA11yIssues(container);
+    act(() => screen.getByRole('button', { name: '顯示作答狀況' }).click());
+    await expectNoSeriousA11yIssues(container);
+  });
+
   it('已結束（結果與匯出區）', async () => {
     const { container } = await renderTeacher('ENDED', [{ number: 1, blankCount: 1 }]);
     await screen.findByRole('list', { name: '搶答結果' }).catch(() => undefined);
