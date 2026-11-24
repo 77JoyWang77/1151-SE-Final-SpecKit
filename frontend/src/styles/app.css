@@ -1,0 +1,227 @@
+@import 'tailwindcss';
+@import './tokens.css';
+
+/*
+ * 主題對應（002 ui-contract §3）：--ui-<名稱> → Tailwind 主題值 <名稱>。
+ * 元件只使用這些主題 utility，不使用任意色碼或 Tailwind 內建調色盤，深色模式才會自動生效。
+ */
+@theme inline {
+  --color-canvas: var(--ui-canvas);
+  --color-surface: var(--ui-surface);
+  --color-ink: var(--ui-ink);
+  --color-ink-muted: var(--ui-ink-muted);
+  --color-line: var(--ui-line);
+  --color-primary: var(--ui-primary);
+  --color-on-primary: var(--ui-on-primary);
+  --color-focus: var(--ui-focus);
+  --color-phase-not-started-bg: var(--ui-phase-not-started-bg);
+  --color-phase-not-started-fg: var(--ui-phase-not-started-fg);
+  --color-phase-in-progress-bg: var(--ui-phase-in-progress-bg);
+  --color-phase-in-progress-fg: var(--ui-phase-in-progress-fg);
+  --color-phase-ended-bg: var(--ui-phase-ended-bg);
+  --color-phase-ended-fg: var(--ui-phase-ended-fg);
+  --color-msg-success-bg: var(--ui-msg-success-bg);
+  --color-msg-success-fg: var(--ui-msg-success-fg);
+  --color-msg-error-bg: var(--ui-msg-error-bg);
+  --color-msg-error-fg: var(--ui-msg-error-fg);
+  --color-msg-notice-bg: var(--ui-msg-notice-bg);
+  --color-msg-notice-fg: var(--ui-msg-notice-fg);
+  --color-msg-busy-bg: var(--ui-msg-busy-bg);
+  --color-msg-busy-fg: var(--ui-msg-busy-fg);
+  --color-received-bg: var(--ui-received-bg);
+  --color-received-fg: var(--ui-received-fg);
+  --color-not-sent-fg: var(--ui-not-sent-fg);
+  --font-sans: var(--ui-font-sans);
+  --font-mono: var(--ui-font-mono);
+  --text-display: var(--ui-text-display);
+  --radius-ui: var(--ui-radius);
+}
+
+/*
+ * 基礎樣式：Tailwind 的 Preflight 會清除瀏覽器預設樣式（標題字級、清單符號、表格框線），
+ * 這裡補回標題層次、清單與表格，避免子功能合併前畫面退化（research U-D8；FR-001、FR-013、FR-019）。
+ */
+@layer base {
+  body {
+    background-color: var(--ui-canvas);
+    color: var(--ui-ink);
+    font-family: var(--ui-font-sans);
+    line-height: 1.6;
+  }
+
+  main {
+    margin-inline: auto;
+    max-width: 72rem;
+    padding-inline: 1rem;
+    padding-block: 1rem;
+  }
+
+  h1,
+  h2,
+  h3 {
+    font-weight: 700;
+    line-height: 1.3;
+    text-wrap: balance;
+  }
+  h1 {
+    font-size: 1.875rem;
+    margin-block: 0.5rem 1rem;
+  }
+  h2 {
+    font-size: 1.375rem;
+    margin-block: 0 0.75rem;
+  }
+  h3 {
+    font-size: 1.125rem;
+    margin-block: 0 0.5rem;
+  }
+
+  ul,
+  ol {
+    list-style: revert;
+    margin-block: 0.5rem;
+    padding-inline-start: 1.5rem;
+  }
+
+  table {
+    border-collapse: collapse;
+    width: 100%;
+  }
+  th,
+  td {
+    border: 1px solid var(--ui-line);
+    padding: 0.5rem 0.75rem;
+    text-align: start;
+    font-variant-numeric: tabular-nums;
+  }
+  th {
+    background-color: var(--ui-canvas);
+    font-weight: 700;
+  }
+
+  label {
+    display: block;
+    margin-block: 0.5rem;
+    font-weight: 600;
+  }
+
+  input,
+  select,
+  textarea {
+    display: block;
+    width: 100%;
+    min-width: 0;
+    min-height: var(--ui-tap-min);
+    margin-top: 0.25rem;
+    padding: 0.5rem 0.75rem;
+    background-color: var(--ui-surface);
+    color: var(--ui-ink);
+    border: 1px solid var(--ui-line);
+    border-radius: var(--ui-radius);
+    font: inherit;
+  }
+  [aria-invalid='true'] {
+    border-color: var(--ui-msg-error-fg);
+    border-width: 2px;
+  }
+
+  button {
+    min-height: var(--ui-tap-min);
+    padding: 0.5rem 1rem;
+    background-color: var(--ui-surface);
+    color: var(--ui-ink);
+    border: 1px solid var(--ui-line);
+    border-radius: var(--ui-radius);
+    font: inherit;
+    font-weight: 600;
+    cursor: pointer;
+    transition:
+      color 0.15s,
+      background-color 0.15s,
+      border-color 0.15s;
+  }
+  button:disabled {
+    cursor: not-allowed;
+    border-style: dashed;
+    color: var(--ui-ink-muted);
+  }
+
+  a,
+  button,
+  input,
+  select,
+  label {
+    touch-action: manipulation;
+  }
+
+  /* 全站焦點框；不使用沒有替代樣式的 outline: none（FR-013）。 */
+  :focus-visible {
+    outline: 3px solid var(--ui-focus);
+    outline-offset: 2px;
+  }
+
+  p,
+  li,
+  td,
+  dd {
+    overflow-wrap: anywhere;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    button {
+      transition: none;
+    }
+  }
+}
+
+/* 穩定的版面掛點（ui-contract §2.3）。utility 組合不是契約，這些 className 才是。 */
+@layer components {
+  .card {
+    background-color: var(--ui-surface);
+    border: 1px solid var(--ui-line);
+    border-radius: var(--ui-radius);
+    padding: 1rem;
+    margin-block: 1rem;
+  }
+
+  .table-scroll {
+    overflow-x: auto;
+  }
+
+  .session-info {
+    background-color: var(--ui-surface);
+    border: 1px solid var(--ui-line);
+    border-radius: var(--ui-radius);
+    padding: 1rem;
+    margin-block: 1rem;
+  }
+  @media (min-width: 64rem) {
+    .session-info {
+      position: sticky;
+      top: 0;
+      z-index: 10;
+    }
+  }
+
+  .home-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 1rem;
+  }
+  @media (min-width: 48rem) {
+    .home-grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+
+  .btn-primary {
+    background-color: var(--ui-primary);
+    color: var(--ui-on-primary);
+    border-color: var(--ui-primary);
+  }
+  .btn-primary:disabled {
+    background-color: var(--ui-surface);
+    color: var(--ui-ink-muted);
+    border-color: var(--ui-line);
+  }
+}
