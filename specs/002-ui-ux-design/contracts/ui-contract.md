@@ -69,6 +69,12 @@
 | `home-grid` | 首頁老師區／學生區的分組版面（FR-007） |
 | `btn-primary` | 每個區塊的主要按鈕（FR-004）；其餘按鈕為次要樣式 |
 
+### 2.4 對比不得被樣式削弱
+
+含文字的元素與其祖先**不得**使用 `opacity`（`opacity-*`）、`filter`（例如 `brightness-*`、`grayscale`）或混合模式降低強度；
+需要區分強弱時，改用外框、陰影與 token 底色。原因：token 對比測試（T004）只檢查原始色值，無法檢查透明度合成後的實際對比。
+停用中的控制項（`:disabled`）不在此限。
+
 ## 3. 設計 token（`frontend/src/styles/tokens.css`）
 
 原始值以 `--ui-` 為前綴：淺色值定義於 `:root`，深色值在 `@media (prefers-color-scheme: dark)` 內覆寫**同名**變數。

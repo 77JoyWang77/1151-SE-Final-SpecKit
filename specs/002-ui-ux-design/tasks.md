@@ -129,8 +129,8 @@
 
 ### Implementation
 
-- [ ] T017 [US1] 建立 `frontend/src/pages/current-step.ts`：匯出型別 `Step = 'import' | 'phase' | 'monitor' | 'export'` 與純函式 `currentStep(phase: Phase, questionCount: number)`，回傳每個步驟的 `'current' | 'upcoming' | 'done'`，規則依 data-model §2（`upcoming` 只降低視覺強度，不停用任何控制項）；不呼叫 API、不讀寫任何儲存（research U-D6）
-- [ ] T018 [US1] 修改 `frontend/src/pages/TeacherConsole.tsx` 的 `LiveConsole`：把 `<QuestionImport>` 移到 `<PhaseControl>` 之前（FR-009）；四個流程元件各包一層 `<div data-step={…}>`，值由 `currentStep(state.phase, questions.length)` 推導；`data-[step=upcoming]` 以 `opacity-70` 降低強度、`data-[step=current]` 以主色左框線凸顯；元件的 props 與內容不變
+- [ ] T017 [US1] 建立 `frontend/src/pages/current-step.ts`：匯出型別 `Step = 'import' | 'phase' | 'monitor' | 'export'` 與純函式 `currentStep(phase: Phase, questionCount: number)`，回傳每個步驟的 `'current' | 'upcoming' | 'done'`，規則依 data-model §2（`upcoming` 只改變區塊外觀，不停用任何控制項）；不呼叫 API、不讀寫任何儲存（research U-D6）
+- [ ] T018 [US1] 修改 `frontend/src/pages/TeacherConsole.tsx` 的 `LiveConsole`：把 `<QuestionImport>` 移到 `<PhaseControl>` 之前（FR-009）；四個流程元件各包一層 `<div data-step={…}>`，值由 `currentStep(state.phase, questions.length)` 推導；三種狀態的區塊樣式為：`current`＝主色粗左框線＋陰影、`done`＝一般實線外框、`upcoming`＝虛線外框、無陰影、底色用 `bg-canvas`（其餘為 `bg-surface`）；以區塊外框、陰影與底色區分，**不得**用 `opacity`、`filter` 或改變文字顏色降低強度（透明度會連文字、錯誤訊息與焦點外框一起淡化，使實際對比低於 FR-014，而 T004 只檢查原始 token）；元件的 props 與內容不變
 - [ ] T019 [US1] 修改 `frontend/src/pages/Home.tsx`（分支 `feat/ui-home`）：
   - 「老師：建立活動」與「老師：重新登入」包在一個老師區容器，「學生：加入活動」放在學生區容器，兩者以 `home-grid` 排列（FR-007）。
   - 各容器上方加一行非標題的小字說明（例如「老師使用」「學生使用」），不新增 heading，避免改變既有標題層級。
@@ -280,7 +280,7 @@
 
 ## Phase 8: Polish 與跨功能
 
-- [ ] T045 以 web-design-guidelines 審查 `frontend/src/` 與 `frontend/src/styles/`（例如沒有替代樣式的 `outline: none`、`transition-all`、缺少 `min-width: 0`、`<select>` 未指定顏色、數字欄未用 `tabular-nums`），把發現與修正記錄於 PR
+- [ ] T045 以 web-design-guidelines 審查 `frontend/src/` 與 `frontend/src/styles/`（例如沒有替代樣式的 `outline: none`、`transition-all`、缺少 `min-width: 0`、`<select>` 未指定顏色、數字欄未用 `tabular-nums`、含文字的區塊使用 `opacity-*` 或 `filter`／`brightness-*`），把發現與修正記錄於 PR；停用中的控制項不受此限（WCAG 對比要求不適用於停用元件）
 - [ ] T046 Diagram First 比對（constitution I）：依 plan「元件對應表」逐列確認 `diagrams/ui-component.puml`、`ui-class.puml`、`ui-sequence-first-use.puml` 的每個元素都對應到實際程式位置；不一致時於同一 PR 更新 `.puml` 並重新產生同名 PNG
 - [ ] T047 [P] 搜尋 `frontend/src` 中是否有任意色碼或內建調色盤 utility（例如 `rg "\[#|bg-(red|green|blue|gray|slate)-[0-9]" frontend/src`），全部改為 `--ui-*` 主題 utility（ui-contract §3）
 - [ ] T048 執行 `npm --prefix backend test`、`npm --prefix frontend test`、`npm --prefix frontend run lint`、`npm --prefix frontend run build`，全部通過（SC-006）

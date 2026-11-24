@@ -22,7 +22,7 @@
 
 - **Decision**: 樣式以 Tailwind utility 寫在既有元素的 `className` 上；狀態以 data 屬性表示
   （例如 `data-phase="IN_PROGRESS"`、`data-step="current"`、`data-received="true"`），
-  並以 Tailwind 的 data 變體套用樣式（例如 `data-[step=upcoming]:opacity-70`）。
+  並以 Tailwind 的 data 變體套用樣式（例如 `data-[step=upcoming]:border-dashed`）。
   重複出現的組合（卡片、按鈕、輸入欄、狀態標示）收斂在 `components/ui/` 的展示元件或 `app.css` 的 `@layer components` 中，避免各處抄寫。
   不改動既有文字、`role`、`aria-*`、`data-testid`、標籤結構與元素順序以外的 DOM（FR-017；老師端區塊順序調整見 U-D6）。
 - **Rationale**: 001 的測試以角色、標籤、可存取名稱與 testid 定位元素；只加屬性、不改文字與結構，可確保 SC-006。
@@ -66,7 +66,7 @@
   - 老師端依 FR-009 排序為：活動資訊與階段 → 匯入題目 → 階段控制 → 作答狀況 → 匯出結果。
     目前程式中「階段控制」在「匯入題目」之前，只調整 JSX 順序，不改任何元件內容。
   - 以純函式 `currentStep(phase, questionCount)` 算出目前該做的步驟（無題目→匯入；有題目且未開始→開始；
-    進行中→結束；已結束→匯出），結果以 `data-step="current|upcoming|done"` 標在各區塊上，CSS 依此調整視覺強度。
+    進行中→結束；已結束→匯出），結果以 `data-step="current|upcoming|done"` 標在各區塊上，CSS 依此調整區塊外觀：`current` 主色粗左框線＋陰影、`done` 一般外框、`upcoming` 虛線外框、無陰影、`canvas` 底色。以區塊外框、陰影與底色區分，不得用 `opacity`、`filter` 或改變文字顏色降低強度（透明度會連文字、錯誤訊息與焦點外框一起淡化，使實際對比低於 FR-014，而 T004 只檢查原始 token）（PR #58 審查）。
     函式不呼叫 API、不改資料，只是由既有狀態推導（FR-017）。
   - 活動資訊區以大字顯示活動代碼與階段：`font-size: clamp(2.5rem, 6vw, 5rem)`，在 1920×1080 下約 115px 高，
     依「8 公尺外可讀」約需 7cm 以上字高的經驗值保有餘裕（SC-002；以 quickstart Q2 實測驗證）。
