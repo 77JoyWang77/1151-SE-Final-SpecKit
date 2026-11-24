@@ -20,11 +20,11 @@ package "首頁（U2）" {
   [學生區：加入活動] as HomeStudent
 }
 
-package "老師端（U3，投影）" {
+package "老師端（U3）" {
   [活動資訊：活動代碼（大字）＋階段] as TInfo
   [匯入題目與題號清單] as TImport
   [開始／結束搶答] as TPhase
-  [作答狀況（篩選、排序、名次；進行中答案預設遮蔽）] as TMonitor
+  [作答狀況（篩選、排序、名次）\n進行中預設收起，老師點開才顯示] as TMonitor
   [結果與匯出（勝者、無人作答、匯出、下載 CSV）] as TResults
 }
 
@@ -66,5 +66,7 @@ note bottom of SResults
 end note
 note right of TInfo
   投影時 8 公尺外可讀（SC-002）
+  結束前投影公開的只有活動代碼與階段
+  （作答狀況預設收起，FR-020、SC-007）
 end note
 @enduml

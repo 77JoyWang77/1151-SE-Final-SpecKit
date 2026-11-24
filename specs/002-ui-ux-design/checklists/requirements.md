@@ -37,3 +37,4 @@
 - 瀏覽器支援範圍寫在 Assumptions，屬於驗收環境的假設，不是實作細節。
 - 本功能不新增資料實體，Key Entities 只說明既有資料的呈現方式。
 - PlantUML 圖表（`diagrams/ui-*.puml`）已產生並轉為 PNG，逐張檢查中文字型與內容；`ui-class` 原用的「≥」字型不支援，改為文字「至少」（constitution Principle I）。
+- PR #53 審查（P0）：clarify 原只遮蔽答案，但作答組數、提交清單與名次仍會在投影時揭露他組「是否送出、順序」（001 FR-021）。FR-020 改為整個作答狀況預設收起，US2／US4 情境、Assumptions 與 `ui-component`、`ui-sequence-first-use` 同步修正，新增 SC-007。
