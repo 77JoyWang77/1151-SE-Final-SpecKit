@@ -228,7 +228,7 @@ describe('POST /export：重新定位（文件在匯入後被修改）', () => {
     expect(cell(after, 'G5')).toBe('');
   });
 
-  it('某題號已從文件刪除：該題回報 CELL_NOT_FOUND，其他題照常寫入', async () => {
+  it('某題號已從文件刪除：整份中止，502 並指出題號，文件完全不變', async () => {
     await startSession(SINGLE_URL);
     await submit(1, 1, ['甲']);
     await submit(1, 3, ['丙']);
@@ -237,18 +237,16 @@ describe('POST /export：重新定位（文件在匯入後被修改）', () => {
     const row = sheet!.values.findIndex((r) => r[1] === '3');
     sheet!.values[row]![1] = '';
     gateway.load(SINGLE_URL, [sheet!]);
+    const before = await sheetNow(SINGLE_URL);
     const res = await exportSheet();
-    expect(res.body).toMatchObject({ written: [{ question: 1 }] });
-    expect((res.body as { skipped: unknown[] }).skipped).toContainEqual({
-      question: 3,
-      reason: 'CELL_NOT_FOUND',
-    });
-    const after = await sheetNow(SINGLE_URL);
-    expect(cell(after, 'G5')).toBe('甲');
-    expect(cell(after, 'G9')).toBe('');
+    expect(res.statusCode).toBe(502);
+    expect(res.body).toMatchObject({ error: 'SHEETS_WRITE_FAILED' });
+    expect((res.body as { message: string }).message).toContain('第 3 題');
+    expect(gateway.writes).toHaveLength(0);
+    expect(await sheetNow(SINGLE_URL)).toEqual(before);
   });
 
-  it('題組填空數量與答案數量不一致：整題不寫入（不做部分寫入），回報 CELL_NOT_FOUND', async () => {
+  it('題組填空數量與答案數量不一致：整份中止（其他題也不寫入），502 並指出題號', async () => {
     await startSession(GROUP_URL);
     await submit(1, 2, ['子一', '子二', '子三']);
     await submit(1, 1, ['甲']);
@@ -261,13 +259,10 @@ describe('POST /export：重新定位（文件在匯入後被修改）', () => {
     gateway.load(GROUP_URL, [sheet!]);
     const before = await sheetNow(GROUP_URL);
     const res = await exportSheet();
-    expect((res.body as { skipped: unknown[] }).skipped).toContainEqual({
-      question: 2,
-      reason: 'CELL_NOT_FOUND',
-    });
-    const after = await sheetNow(GROUP_URL);
-    expectOnlyChanged(before, after, ['G5']);
-    expect(cell(after, 'G5')).toBe('甲');
+    expect(res.statusCode).toBe(502);
+    expect((res.body as { message: string }).message).toContain('第 2 題');
+    expect(gateway.writes).toHaveLength(0);
+    expect(await sheetNow(GROUP_URL)).toEqual(before);
   });
 });
 
