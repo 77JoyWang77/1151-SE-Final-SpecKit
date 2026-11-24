@@ -84,20 +84,21 @@
 
 | 群組 | token |
 | --- | --- |
-| 中性色 | `canvas`、`surface`、`ink`、`ink-muted`、`line` |
-| 主色與焦點 | `primary`、`on-primary`（主色上的文字）、`focus` |
+| 中性色 | `canvas`、`surface`、`ink`、`ink-muted`、`line`（輸入欄等需 3:1 的外框）、`line-subtle`（卡片與表格的裝飾線，不得用於輸入欄外框）、`shadow-card` |
+| 主色與焦點 | `primary`、`primary-2`（漸層終點，只用於按鈕底色與背景裝飾）、`on-primary`（主色上的文字）、`focus` |
 | 階段 | `phase-not-started-bg`／`-fg`、`phase-in-progress-bg`／`-fg`、`phase-ended-bg`／`-fg` |
 | 訊息 | `msg-success-bg`／`-fg`、`msg-error-bg`／`-fg`、`msg-notice-bg`／`-fg`、`msg-busy-bg`／`-fg` |
 | 已收到 | `received-bg`／`-fg`、`not-sent-fg` |
-| 字型與字級 | `font-sans`、`font-mono`、`text-display`（活動代碼大字）；其餘字級使用 Tailwind 預設尺度 |
-| 間距與形狀 | 使用 Tailwind 預設間距尺度；`radius`、`tap-min`（44px，觸控最小尺寸） |
+| 字型與字級 | `font-sans`、`font-heading`（標題）、`font-mono`、`text-display`（活動代碼大字）；其餘字級使用 Tailwind 預設尺度 |
+| 間距與形狀 | 使用 Tailwind 預設間距尺度；`radius`（按鈕、輸入欄）、`radius-lg`（卡片）、`tap-min`（44px，觸控最小尺寸） |
 
 **對比契約**（由 `frontend/tests/design-tokens.test.ts` 於兩種配色下檢查）：
 
 | 前景 | 背景 | 最低對比 |
 | --- | --- | --- |
 | `ink`、`ink-muted` | `canvas`、`surface` | 4.5:1 |
-| `on-primary` | `primary` | 4.5:1 |
+| `on-primary` | `primary`、`primary-2` | 4.5:1 |
+| `primary`（次要按鈕滑過時的文字） | `surface` | 4.5:1 |
 | 各 `phase-*-fg` | 對應 `phase-*-bg` | 4.5:1 |
 | 各 `msg-*-fg` | 對應 `msg-*-bg` | 4.5:1 |
 | `received-fg` | `received-bg` | 4.5:1 |

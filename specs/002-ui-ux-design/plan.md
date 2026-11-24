@@ -19,7 +19,7 @@
 
 **Language/Version**: TypeScript 5.x（沿用 001），CSS（原生，含自訂屬性與 media query）
 
-**Primary Dependencies**: React 19、Vite（沿用 001）；新增 devDependency `tailwindcss`、`@tailwindcss/vite`（4.3.x，建置期，U-D1）與 `axe-core`（僅測試用，U-D9）。不新增執行期依賴
+**Primary Dependencies**: React 19、Vite（沿用 001）；新增 devDependency `tailwindcss`、`@tailwindcss/vite`（4.3.x，建置期，U-D1）、`@fontsource-variable/dm-sans`、`space-grotesk`、`noto-sans-tc`（字型檔打包進前端，U-D4）與 `axe-core`（僅測試用，U-D9）。不新增執行期依賴
 
 **Storage**: N/A（不新增或改變資料；作答狀況的顯示切換只存在於元件記憶體，見 [data-model.md](data-model.md) §3）
 

@@ -3,91 +3,113 @@
  * 淺色為預設，深色在 prefers-color-scheme 內覆寫「同名」變數；不提供手動切換。
  * 每組「前景／背景」的對比由 frontend/tests/design-tokens.test.ts 檢查。
  * index.html 的 theme-color 須與 --ui-canvas 的兩個值一致。
+ *
+ * 風格（research U-D5）：淺色為柔和的淺灰底、白卡片與靛紫主色；
+ * 深色為深藍黑底、青色主色與青→紫漸層。漸層只用於按鈕底色與裝飾線，不用在文字上。
  */
 :root {
   color-scheme: light dark;
 
-  /* 中性色 */
-  --ui-canvas: #f8fafc;
+  /* 中性色；line 供輸入欄等需要 3:1 的外框，line-subtle 只用於卡片與表格的裝飾線 */
+  --ui-canvas: #f5f5f7;
   --ui-surface: #ffffff;
-  --ui-ink: #0f172a;
-  --ui-ink-muted: #475569;
-  --ui-line: #64748b;
+  --ui-ink: #111827;
+  --ui-ink-muted: #4b5563;
+  --ui-line: #8a93a3;
+  --ui-line-subtle: #e5e7eb;
+  --ui-shadow-card: 0 1px 2px rgb(16 24 40 / 0.04), 0 4px 16px rgb(16 24 40 / 0.06);
 
-  /* 主色與焦點 */
-  --ui-primary: #1d4ed8;
+  /* 主色、漸層終點與焦點 */
+  --ui-primary: #4f46e5;
+  --ui-primary-2: #7c3aed;
   --ui-on-primary: #ffffff;
-  --ui-focus: #1d4ed8;
+  --ui-focus: #6366f1;
 
-  /* 階段：尚未開始＝灰、進行中＝綠、已結束＝靛藍 */
-  --ui-phase-not-started-bg: #e2e8f0;
-  --ui-phase-not-started-fg: #1e293b;
-  --ui-phase-in-progress-bg: #dcfce7;
-  --ui-phase-in-progress-fg: #14532d;
+  /* 階段：尚未開始＝灰、進行中＝綠、已結束＝靛 */
+  --ui-phase-not-started-bg: #f1f5f9;
+  --ui-phase-not-started-fg: #334155;
+  --ui-phase-in-progress-bg: #d1fae5;
+  --ui-phase-in-progress-fg: #065f46;
   --ui-phase-ended-bg: #e0e7ff;
-  --ui-phase-ended-fg: #312e81;
+  --ui-phase-ended-fg: #3730a3;
 
   /* 訊息 */
-  --ui-msg-success-bg: #dcfce7;
-  --ui-msg-success-fg: #14532d;
-  --ui-msg-error-bg: #fee2e2;
-  --ui-msg-error-fg: #7f1d1d;
-  --ui-msg-notice-bg: #fef3c7;
-  --ui-msg-notice-fg: #78350f;
-  --ui-msg-busy-bg: #dbeafe;
-  --ui-msg-busy-fg: #1e3a8a;
+  --ui-msg-success-bg: #ecfdf5;
+  --ui-msg-success-fg: #065f46;
+  --ui-msg-error-bg: #fef2f2;
+  --ui-msg-error-fg: #991b1b;
+  --ui-msg-notice-bg: #fffbeb;
+  --ui-msg-notice-fg: #92400e;
+  --ui-msg-busy-bg: #eef2ff;
+  --ui-msg-busy-fg: #3730a3;
 
   /* 已收到／尚未送出 */
-  --ui-received-bg: #15803d;
+  --ui-received-bg: #047857;
   --ui-received-fg: #ffffff;
-  --ui-not-sent-fg: #475569;
+  --ui-not-sent-fg: #4b5563;
 
-  /* 字型、字級、形狀 */
+  /* 字型（002 research U-D4）：字型檔以 @fontsource 打包進前端（main.tsx 匯入），離線可用，不從網路載入。
+     英文與數字由 DM Sans／Space Grotesk 顯示，中文交給思源黑體；系統字型為後備。 */
   --ui-font-sans:
-    'Noto Sans TC', 'Microsoft JhengHei', 'PingFang TC', 'Heiti TC', system-ui, sans-serif;
+    'DM Sans Variable', 'Noto Sans TC Variable', 'Noto Sans TC', 'Microsoft JhengHei',
+    'PingFang TC', system-ui, sans-serif;
+  --ui-font-heading:
+    'Space Grotesk Variable', 'Noto Sans TC Variable', 'Noto Sans TC', 'Microsoft JhengHei',
+    'PingFang TC', system-ui, sans-serif;
   --ui-font-mono: ui-monospace, 'Cascadia Mono', Consolas, monospace;
   --ui-text-display: clamp(2.5rem, 6vw, 5rem);
-  --ui-radius: 0.5rem;
+  --ui-radius: 0.75rem;
+  --ui-radius-lg: 1.25rem;
   --ui-tap-min: 2.75rem;
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --ui-canvas: #0f172a;
-    --ui-surface: #1e293b;
+    --ui-canvas: #0a0e17;
+    --ui-surface: #131a26;
     --ui-ink: #f1f5f9;
-    --ui-ink-muted: #cbd5e1;
-    --ui-line: #94a3b8;
+    --ui-ink-muted: #94a3b8;
+    --ui-line: #5b6678;
+    --ui-line-subtle: #222b3a;
+    --ui-shadow-card: 0 1px 0 rgb(255 255 255 / 0.03) inset, 0 8px 24px rgb(0 0 0 / 0.35);
 
-    --ui-primary: #60a5fa;
-    --ui-on-primary: #0f172a;
-    --ui-focus: #93c5fd;
+    --ui-primary: #22d3ee;
+    --ui-primary-2: #a78bfa;
+    --ui-on-primary: #0a0e17;
+    --ui-focus: #67e8f9;
 
-    --ui-phase-not-started-bg: #334155;
-    --ui-phase-not-started-fg: #f1f5f9;
-    --ui-phase-in-progress-bg: #14532d;
-    --ui-phase-in-progress-fg: #dcfce7;
-    --ui-phase-ended-bg: #312e81;
-    --ui-phase-ended-fg: #e0e7ff;
+    --ui-phase-not-started-bg: #1e293b;
+    --ui-phase-not-started-fg: #e2e8f0;
+    --ui-phase-in-progress-bg: #053b30;
+    --ui-phase-in-progress-fg: #6ee7b7;
+    --ui-phase-ended-bg: #25215a;
+    --ui-phase-ended-fg: #c7d2fe;
 
-    --ui-msg-success-bg: #14532d;
-    --ui-msg-success-fg: #dcfce7;
-    --ui-msg-error-bg: #7f1d1d;
-    --ui-msg-error-fg: #fee2e2;
-    --ui-msg-notice-bg: #78350f;
-    --ui-msg-notice-fg: #fef3c7;
-    --ui-msg-busy-bg: #1e3a8a;
-    --ui-msg-busy-fg: #dbeafe;
+    --ui-msg-success-bg: #062e26;
+    --ui-msg-success-fg: #6ee7b7;
+    --ui-msg-error-bg: #3b1219;
+    --ui-msg-error-fg: #fda4af;
+    --ui-msg-notice-bg: #33260a;
+    --ui-msg-notice-fg: #fcd34d;
+    --ui-msg-busy-bg: #1c1b46;
+    --ui-msg-busy-fg: #c7d2fe;
 
-    --ui-received-bg: #86efac;
-    --ui-received-fg: #052e16;
-    --ui-not-sent-fg: #cbd5e1;
+    --ui-received-bg: #34d399;
+    --ui-received-fg: #022c22;
+    --ui-not-sent-fg: #94a3b8;
 
+    /* 字型（002 research U-D4）：字型檔以 @fontsource 打包進前端（main.tsx 匯入），離線可用，不從網路載入。
+       英文與數字由 DM Sans／Space Grotesk 顯示，中文交給思源黑體；系統字型為後備。 */
     --ui-font-sans:
-      'Noto Sans TC', 'Microsoft JhengHei', 'PingFang TC', 'Heiti TC', system-ui, sans-serif;
+      'DM Sans Variable', 'Noto Sans TC Variable', 'Noto Sans TC', 'Microsoft JhengHei',
+      'PingFang TC', system-ui, sans-serif;
+    --ui-font-heading:
+      'Space Grotesk Variable', 'Noto Sans TC Variable', 'Noto Sans TC', 'Microsoft JhengHei',
+      'PingFang TC', system-ui, sans-serif;
     --ui-font-mono: ui-monospace, 'Cascadia Mono', Consolas, monospace;
     --ui-text-display: clamp(2.5rem, 6vw, 5rem);
-    --ui-radius: 0.5rem;
+    --ui-radius: 0.75rem;
+    --ui-radius-lg: 1.25rem;
     --ui-tap-min: 2.75rem;
   }
 }
