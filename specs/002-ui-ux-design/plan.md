@@ -1,0 +1,195 @@
+# Implementation Plan: 介面與使用體驗設計
+
+**Branch**: `002-ui-ux-design`（功能代號；實際分支見「分工與 PR 切分」） | **Date**: 2026-11-24 | **Spec**: [spec.md](spec.md)
+
+**Input**: Feature specification from `/specs/002-ui-ux-design/spec.md`
+
+## Summary
+
+為已完成的 001 課堂搶答系統加上一致、清楚、可及的介面：首頁分出老師區與學生區；老師端依流程排序並標出目前該做的步驟，
+活動代碼與階段以投影可讀的大字顯示，搶答進行中作答狀況預設收起（投影不洩漏他組狀態）；學生端在 360px 手機寬度完整可用，
+「已收到」一眼可辨。所有畫面依系統設定自動切換淺色／深色，兩種配色都符合對比要求。
+
+技術做法（詳見 [research.md](research.md)）：原生 CSS＋設計 token（U-D1），以語意元素與 data 屬性表示狀態、只加少量 className（U-D2），
+`prefers-color-scheme` 自動切換（U-D3），系統內建繁中字型（U-D4）。`ui-class` 圖的四種狀態標示各為一個小型展示元件（U-D10）。
+唯一的行為新增是作答狀況的本機顯示切換（U-D7）。對比以 token 單元測試、結構性無障礙以 `axe-core` 自動檢查（U-D9）。
+不改任何 API、資料、文字或可存取名稱。
+
+## Technical Context
+
+**Language/Version**: TypeScript 5.x（沿用 001），CSS（原生，含自訂屬性與 media query）
+
+**Primary Dependencies**: React 19、Vite（沿用 001）；新增 devDependency `axe-core`（僅測試用，U-D9）。不新增執行期依賴
+
+**Storage**: N/A（不新增或改變資料；作答狀況的顯示切換只存在於元件記憶體，見 [data-model.md](data-model.md) §3）
+
+**Testing**: Vitest＋Testing Library（jsdom，沿用 001）；新增對比 token 測試、axe 結構檢查、`currentStep` 與作答狀況收起的測試
+
+**Target Platform**: Chrome、Edge、Firefox、Safari 最新兩版；360px 手機到 1920×1080 投影；淺色與深色系統設定
+
+**Project Type**: web-application（只改 `frontend/`；`backend/` 不變）
+
+**Performance Goals**: 不新增網路請求；不載入外部字型或圖片資源；狀態變化不依賴動畫（Edge Cases）
+
+**Constraints**: 不改 001 的行為、API、資料、文字與可存取名稱（FR-017）；學生端不多顯示任何資料（FR-018）；不引入元件庫（constitution VII）；對比 4.5:1／3:1（FR-014）；可點按元件約 44×44px（FR-011、FR-021）
+
+**Scale/Scope**: 3 個畫面、約 10 個既有元件＋4 個新增展示元件、4 個樣式檔；資料量以 50 題、100 組驗證版面
+
+## Constitution Check
+
+*GATE: Must pass before Phase 0 research. Re-check after Phase 1 design.*
+
+| 原則 | 檢查 | 設計前 | 設計後 |
+| --- | --- | --- | --- |
+| I. Diagram First | `ui-component`、`ui-class`、`ui-sequence-first-use` 已在 `diagrams/` 並轉 PNG；plan 以圖為藍圖；001 架構圖不受影響 | 通過 | 通過：見「元件對應表」；implement 後由 tasks 的比對任務逐項確認 |
+| II. GitHub 協作 | 功能分支＋PR、審查依 v1.1.0、小 PR | 通過 | 通過：U1–U4 與 FR-020 各自成 PR，見「分工與 PR 切分」 |
+| III. 子功能拆分 | U1–U4 各有 user story 與驗收條件 | 通過 | 通過：見「子功能對應」 |
+| IV. 動態匯入匯出 | 不涉及；匯入匯出邏輯與後端不變 | 不適用 | 不適用：只改畫面樣式，`backend/` 無變更 |
+| V. 公平且安全的搶答語意 | 學生端不多顯示資料；老師端投影不揭露他組狀態 | 通過 | 通過：FR-018 由既有伺服器端隔離保證，畫面只呈現既有資料；FR-020 收起時內容不在 DOM（U-D7），SC-007 有自動化測試 |
+| VI. 機敏資料 | 不新增設定或憑證 | 通過 | 通過：無新設定檔；不載入外部資源 |
+| VII. 本機優先、簡單 | 不引入元件庫、CSS 框架或外部字型 | 通過 | 通過：原生 CSS（U-D1）、系統字型（U-D4）；唯一新依賴 `axe-core` 為測試用 devDependency，理由見 U-D9 |
+| VIII. 已驗證的 AI 輔助開發 | Spec Kit 流程；自動化測試＋人工驗證 | 通過 | 通過：U-D9；[quickstart.md](quickstart.md) Q1–Q9 |
+
+**結論**：無違規，Complexity Tracking 不需填寫。
+
+## 元件對應表（Diagram First）
+
+下表把 002 的三張畫面圖對應到程式位置。程式與圖表不一致時，須於同一個 PR 更新圖表並重新產生 PNG。
+
+### `diagrams/ui-component.puml`
+
+| 圖表元素 | 程式位置 | 子功能 |
+| --- | --- | --- |
+| 首頁 → 老師區（建立活動、老師重新登入） | `frontend/src/pages/Home.tsx`（兩個老師 `<section>` 包在老師區，`home-grid` 版面） | U2 |
+| 首頁 → 學生區（加入活動） | `frontend/src/pages/Home.tsx`（學生 `<section>`） | U2 |
+| 老師端 → 活動資訊（大字代碼＋階段） | `frontend/src/pages/TeacherConsole.tsx` 的 `session-info` 區、`PhaseBadge` | U3 |
+| 老師端 → 匯入題目與題號清單 | `frontend/src/components/QuestionImport.tsx` | U3 |
+| 老師端 → 開始／結束搶答 | `frontend/src/components/PhaseControl.tsx` | U3 |
+| 老師端 → 作答狀況（進行中預設收起） | `frontend/src/components/SubmissionMonitor.tsx`（`revealed` 切換，U-D7） | U3 |
+| 老師端 → 結果與匯出 | `SubmissionMonitor.tsx` 的搶答結果區、`frontend/src/components/ResultsExport.tsx` | U3 |
+| 老師端流程順序 1–4 | `TeacherConsole.tsx` 的區塊順序＋`frontend/src/pages/current-step.ts`（`data-step`） | U3 |
+| 學生端 → 組別與階段 | `frontend/src/pages/StudentBoard.tsx` 的 `session-info` 區、`PhaseBadge` | U4 |
+| 學生端 → 作答表單 | `frontend/src/components/BuzzInForm.tsx` | U4 |
+| 學生端 → 已收到／尚未送出 | `BuzzInForm.tsx` 內的 `ReceivedBadge` | U4 |
+| 學生端 → 結果 | `frontend/src/components/StudentResults.tsx` | U4 |
+| 共用 → 階段標示 | `frontend/src/components/ui/PhaseBadge.tsx`、`styles/status.css` | U1 |
+| 共用 → 訊息（成功／錯誤／提醒／處理中） | `frontend/src/components/ui/FeedbackMessage.tsx`、`styles/status.css` | U1 |
+| 共用 → 載入中與空狀態 | `frontend/src/components/ui/EmptyState.tsx`、`SessionStatus.tsx`（載入中） | U1 |
+| 共用 → 按鈕、輸入欄、下拉選單、表格、區塊 | `frontend/src/styles/base.css`、`styles/layout.css` | U1 |
+| 共用 → 字體、字級、色彩、間距 | `frontend/src/styles/tokens.css` | U1 |
+
+### `diagrams/ui-class.puml`
+
+| 圖表元素 | 程式位置 |
+| --- | --- |
+| `StatusIndicator`（呈現規則：文字必有、顏色輔助、對比、螢幕閱讀器） | `styles/status.css` 的共用規則；對比由 `tests/design-tokens.test.ts` 檢查 |
+| `Phase` 列舉 | 001 既有型別 `frontend/src/api/types.ts` 的 `Phase`（不變） |
+| `PhaseBadge` | `components/ui/PhaseBadge.tsx`（`data-phase`） |
+| `FeedbackKind`／`FeedbackMessage` | `components/ui/FeedbackMessage.tsx`（`data-kind`；error→`alert`，其餘→`status`） |
+| `ReceivedState`／`ReceivedBadge` | `components/ui/ReceivedBadge.tsx`（`data-received`） |
+| `EmptyState` | `components/ui/EmptyState.tsx` |
+
+### `diagrams/ui-sequence-first-use.puml`
+
+| 圖表步驟 | 程式位置 |
+| --- | --- |
+| 首頁老師區與學生區明顯分開、「建立活動」為主要按鈕 | `Home.tsx`＋`layout.css`（`home-grid`、主要按鈕樣式） |
+| 錯誤樣式、顯示在表單旁 | `FeedbackMessage`（取代各處 `<p role="alert">`，位置不變） |
+| 尚未匯入：匯入區塊為最顯眼的下一步；「開啟搶答」停用並說明 | `currentStep` → `data-step="current"`；停用說明沿用 `PhaseControl` 既有文字 |
+| 匯入中「處理中」、成功顯示題數與題號清單 | `QuestionImport.tsx` 的既有狀態＋`FeedbackMessage kind="busy"／"success"` |
+| 「開啟搶答」成為最顯眼的下一步 | `currentStep` 回傳階段控制 |
+| 階段標示文字與顏色同時改變 | `PhaseBadge`（`data-phase`） |
+| 作答狀況預設收起 | `SubmissionMonitor` 的 `revealed`（U-D7） |
+
+## Project Structure
+
+### Documentation (this feature)
+
+```text
+specs/002-ui-ux-design/
+├── spec.md              # /speckit-specify、/speckit-clarify 產出
+├── plan.md              # 本文件
+├── research.md          # Phase 0：U-D1～U-D10
+├── data-model.md        # Phase 1：只有推導出的呈現狀態，無新資料
+├── quickstart.md        # Phase 1：自動化與手動驗證（Q1～Q9）
+├── contracts/
+│   └── ui-contract.md   # Phase 1：不可變的標記、新增屬性、token 與對比契約
+├── checklists/
+│   └── requirements.md
+└── tasks.md             # /speckit-tasks 產出（本命令不建立）
+
+diagrams/
+├── ui-component.puml / .png
+├── ui-class.puml / .png
+└── ui-sequence-first-use.puml / .png
+```
+
+### Source Code (repository root)
+
+```text
+frontend/
+├── index.html                    # 加 color-scheme 與兩個 theme-color meta（U-D3）
+├── src/
+│   ├── main.tsx                  # 匯入 styles/*.css
+│   ├── styles/
+│   │   ├── tokens.css            # 設計 token；深色覆寫（U-D1、U-D3、U-D5）
+│   │   ├── base.css              # 元素基礎樣式、焦點、觸控尺寸、長文字（U-D8）
+│   │   ├── layout.css            # 頁面版面、card、session-info、home-grid、data-step 強弱（U-D6）
+│   │   └── status.css            # 階段、訊息、已收到、空狀態（U-D5）
+│   ├── components/
+│   │   ├── ui/
+│   │   │   ├── PhaseBadge.tsx
+│   │   │   ├── FeedbackMessage.tsx
+│   │   │   ├── ReceivedBadge.tsx
+│   │   │   └── EmptyState.tsx
+│   │   └── （既有元件：只加屬性、className 與改用 ui/ 元件，文字不變）
+│   └── pages/
+│       ├── current-step.ts       # 純函式 currentStep(phase, questionCount)（U-D6）
+│       └── （Home、TeacherConsole、StudentBoard：版面與區塊順序）
+└── tests/
+    ├── design-tokens.test.ts     # 兩種配色的對比（U-D9）
+    ├── a11y.test.tsx             # axe 結構檢查（U-D9）
+    ├── current-step.test.ts
+    └── teacher-monitor.test.tsx  # 新增收起／展開案例；既有進行中案例加一步展開
+
+backend/                          # 不變
+```
+
+**Structure Decision**: 沿用 001 的 web-application 結構，只修改 `frontend/`。樣式集中在 `frontend/src/styles/`，
+狀態標示的展示元件集中在 `frontend/src/components/ui/`，與 `ui-class` 圖一一對應。
+
+## 子功能對應
+
+| 子功能 | User Story | 主要需求 | 主要檔案 | 驗證 |
+| --- | --- | --- | --- | --- |
+| U1 共用視覺基礎與狀態標示 | US1–US5 的前提 | FR-001～FR-006、FR-013～FR-016、FR-019 | `styles/*`、`components/ui/*`、`index.html` | design-tokens、a11y 測試；Q6、Q7 |
+| U2 首頁 | US1 | FR-007、FR-021 | `pages/Home.tsx` | a11y 測試；Q1、Q4 |
+| U3 老師端 | US1、US2、US4 | FR-008～FR-010、FR-020、FR-021 | `pages/TeacherConsole.tsx`、`current-step.ts`、`SubmissionMonitor.tsx`、`QuestionImport.tsx`、`PhaseControl.tsx`、`ResultsExport.tsx` | current-step、teacher-monitor 測試；Q1–Q3、Q8 |
+| U4 學生端 | US3、US5 | FR-011、FR-012、FR-018 | `pages/StudentBoard.tsx`、`BuzzInForm.tsx`、`StudentResults.tsx` | a11y 測試；Q4、Q5 |
+
+## 分工與 PR 切分
+
+依 constitution II、III，每個 PR 只含一個子功能；U1 是其他子功能的前提，須先合併。
+
+| 順序 | 分支 | 內容 | 依賴 |
+| --- | --- | --- | --- |
+| 1 | `feat/ui-foundation` | U1：`styles/*`、`components/ui/*`、`index.html`、`design-tokens` 與 `a11y` 測試骨架、`axe-core` | — |
+| 2 | `feat/monitor-collapse` | FR-020：`SubmissionMonitor` 收起／展開、`teacher-monitor` 測試、001 quickstart V9 註記 | 可與 1 平行（不依賴樣式） |
+| 3 | `feat/ui-home` | U2：首頁版面 | 1 |
+| 3 | `feat/ui-teacher-console` | U3：區塊順序、`currentStep`、`session-info`、各區樣式 | 1、2 |
+| 3 | `feat/ui-student-board` | U4：學生端版面、`ReceivedBadge` | 1 |
+| 4 | — | 人工驗證 Q1–Q9、Diagram First 比對、web-design-guidelines 審查 | 全部 |
+
+FR-020 優先：它修正投影時洩漏他組狀態的問題（PR #53 審查的 P0），即使樣式尚未完成也應先合併。
+
+## 風險與待辦
+
+- **001 測試的調整**：`teacher-monitor.test.tsx` 進行中的案例須加一步「顯示作答狀況」（U-D7）；其餘 001 測試不應需要任何修改，若需要即表示違反 FR-017。
+- **投影實測**：SC-002 的字高依經驗值估算，須以 Q2 實測；不足時只調整 `--text-display`。
+- **深色投影**：老師電腦為深色設定時投影可能偏暗（Edge Cases）；Q2 須在兩種配色下各測一次。
+- **OpenSpec 知會**：FR-020 是畫面上的新操作，雖不屬功能一致性範圍，仍須於 issue #8 告知 OpenSpec 組。
+- **AGENTS.md**：目前寫「只有 001」，須另開 docs PR 補上 002。
+
+## Complexity Tracking
+
+> 無違規，不需填寫。
