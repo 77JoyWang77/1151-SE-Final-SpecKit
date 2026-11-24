@@ -3,6 +3,8 @@ import { ApiError, type ApiClient } from '../api/client';
 import { clearIdentity } from '../api/session-store';
 import type { Identity, Phase, QuestionInfo, ResultsResponse, SubmissionView } from '../api/types';
 import { navigate } from '../router';
+import { EmptyState } from './ui/EmptyState';
+import { FeedbackMessage } from './ui/FeedbackMessage';
 
 // 老師端監看（T058；FR-019、FR-020；quickstart V9）。
 // 提交狀況來自頁面的同步狀態（GET /state 快照＋SSE submission 事件），不呼叫 GET /submissions；
@@ -81,7 +83,7 @@ export function SubmissionMonitor({ api, identity, phase, questions, submissions
   const countOf = (n: number) => submissions.filter((s) => s.question === n).length;
 
   return (
-    <section aria-labelledby="monitor-heading">
+    <section aria-labelledby="monitor-heading" className="card">
       <h2 id="monitor-heading">作答狀況</h2>
 
       {phase === 'IN_PROGRESS' && (
@@ -96,66 +98,73 @@ export function SubmissionMonitor({ api, identity, phase, questions, submissions
       )}
 
       {hidden ? (
-        <p>搶答進行中，作答狀況已隱藏。</p>
+        <FeedbackMessage kind="notice">搶答進行中，作答狀況已隱藏。</FeedbackMessage>
       ) : (
         <div id="monitor-body">
-          <ul aria-label="各題作答組數">
+          <ul aria-label="各題作答組數" className="flex list-none flex-wrap gap-2 ps-0">
             {questions.map((q) => (
-              <li key={q.number}>
+              <li
+                key={q.number}
+                className="rounded-ui border border-line bg-canvas px-2 py-1 text-sm tabular-nums"
+              >
                 第 {q.number} 題：{countOf(q.number)} 組
               </li>
             ))}
           </ul>
 
-          <label>
-            題號
-            <select
-              value={question}
-              onChange={(e) =>
-                setQuestion(e.target.value === 'all' ? 'all' : Number(e.target.value))
-              }
-            >
-              <option value="all">全部題目</option>
-              {questions.map((q) => (
-                <option key={q.number} value={q.number}>
-                  第 {q.number} 題
-                </option>
-              ))}
-            </select>
-          </label>
-          <label>
-            排序
-            <select value={order} onChange={(e) => setOrder(e.target.value as Order)}>
-              <option value="asc">先送出在前</option>
-              <option value="desc">後送出在前</option>
-            </select>
-          </label>
+          <div className="grid gap-x-4 sm:grid-cols-2">
+            <label>
+              題號
+              <select
+                value={question}
+                onChange={(e) =>
+                  setQuestion(e.target.value === 'all' ? 'all' : Number(e.target.value))
+                }
+              >
+                <option value="all">全部題目</option>
+                {questions.map((q) => (
+                  <option key={q.number} value={q.number}>
+                    第 {q.number} 題
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label>
+              排序
+              <select value={order} onChange={(e) => setOrder(e.target.value as Order)}>
+                <option value="asc">先送出在前</option>
+                <option value="desc">後送出在前</option>
+              </select>
+            </label>
+          </div>
 
           {submissions.length === 0 ? (
-            <p>目前還沒有任何提交。</p>
+            <EmptyState>目前還沒有任何提交。</EmptyState>
           ) : visible.length === 0 ? (
-            <p>第 {question} 題目前還沒有任何提交。</p>
+            <EmptyState>第 {question} 題目前還沒有任何提交。</EmptyState>
           ) : (
-            <table aria-label="提交狀況">
-              <thead>
-                <tr>
-                  <th>題號</th>
-                  <th>組別</th>
-                  <th>答案</th>
-                  <th>名次</th>
-                </tr>
-              </thead>
-              <tbody>
-                {visible.map((s) => (
-                  <tr key={`${s.question}-${s.groupNumber}`}>
-                    <td>{s.question}</td>
-                    <td>第 {s.groupNumber} 組</td>
-                    <td>{formatAnswers(s.answers)}</td>
-                    <td>{rankOf.get(s)}</td>
+            <div className="table-scroll max-h-[70vh] overflow-y-auto">
+              <table aria-label="提交狀況">
+                <thead className="sticky top-0">
+                  <tr>
+                    <th>題號</th>
+                    <th>組別</th>
+                    <th>答案</th>
+                    <th>名次</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
+                </thead>
+                <tbody>
+                  {visible.map((s) => (
+                    <tr key={`${s.question}-${s.groupNumber}`}>
+                      <td>{s.question}</td>
+                      <td>第 {s.groupNumber} 組</td>
+                      <td>{formatAnswers(s.answers)}</td>
+                      <td>{rankOf.get(s)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           )}
         </div>
       )}
@@ -163,19 +172,25 @@ export function SubmissionMonitor({ api, identity, phase, questions, submissions
       {phase === 'ENDED' && (
         <div>
           <h3>搶答結果</h3>
-          {!shown && <p>載入結果中…</p>}
+          {!shown && <FeedbackMessage kind="busy">載入結果中…</FeedbackMessage>}
           {shown?.kind === 'error' && (
             <div>
-              <p role="alert">{shown.message}</p>
+              <FeedbackMessage kind="error" role="alert">
+                {shown.message}
+              </FeedbackMessage>
               <button type="button" onClick={retry}>
                 重試
               </button>
             </div>
           )}
           {shown?.kind === 'done' && (
-            <ul aria-label="搶答結果">
+            <ul aria-label="搶答結果" className="flex list-none flex-col gap-2 ps-0">
               {shown.data.results.map((r) => (
-                <li key={r.question}>
+                <li
+                  key={r.question}
+                  data-result={r.winner ? 'winner' : 'none'}
+                  className="rounded-ui px-3 py-2 data-[result=none]:border data-[result=none]:border-dashed data-[result=none]:border-line data-[result=none]:text-ink-muted data-[result=winner]:bg-received-bg data-[result=winner]:font-bold data-[result=winner]:text-received-fg"
+                >
                   第 {r.question} 題：
                   {r.winner
                     ? `第 ${r.winner.groupNumber} 組（${formatAnswers(r.winner.answers)}）`

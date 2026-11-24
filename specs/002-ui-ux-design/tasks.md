@@ -124,13 +124,13 @@
 
 ### Tests（先寫、確認失敗）
 
-- [ ] T015 [P] [US1] 撰寫 `frontend/tests/current-step.test.ts`：依 [data-model §2](data-model.md#2-流程步驟強弱老師端) 的表格逐列斷言 `currentStep(phase, questionCount)` 的回傳（`questionCount = 0`→匯入、`> 0` 且 `NOT_STARTED`→階段控制、`IN_PROGRESS`→階段控制、`ENDED`→匯出），並斷言各步驟的 `current`／`upcoming`／`done` 對應；特別斷言 `IN_PROGRESS` 時作答狀況為 `done`（一般強度，不變淡）
-- [ ] T016 [P] [US1] 在 `frontend/tests/a11y.test.tsx` 加入老師端案例（`TeacherConsole`，`NOT_STARTED`、尚無題目），並撰寫 `frontend/tests/teacher-flow.test.tsx`：以既有的老師端測試方式渲染（參考 `tests/teacher-import.test.tsx` 的假 API），斷言「匯入題目」標題在 DOM 中位於「階段控制」標題之前（FR-009），且無題目時匯入區塊的外層 `data-step="current"`、有題目且未開始時階段控制區塊為 `current`
+- [X] T015 [P] [US1] 撰寫 `frontend/tests/current-step.test.ts`：依 [data-model §2](data-model.md#2-流程步驟強弱老師端) 的表格逐列斷言 `currentStep(phase, questionCount)` 的回傳（`questionCount = 0`→匯入、`> 0` 且 `NOT_STARTED`→階段控制、`IN_PROGRESS`→階段控制、`ENDED`→匯出），並斷言各步驟的 `current`／`upcoming`／`done` 對應；特別斷言 `IN_PROGRESS` 時作答狀況為 `done`（一般強度，不變淡）
+- [X] T016 [P] [US1] 在 `frontend/tests/a11y.test.tsx` 加入老師端案例（`TeacherConsole`，`NOT_STARTED`、尚無題目），並撰寫 `frontend/tests/teacher-flow.test.tsx`：以既有的老師端測試方式渲染（參考 `tests/teacher-import.test.tsx` 的假 API），斷言「匯入題目」標題在 DOM 中位於「階段控制」標題之前（FR-009），且無題目時匯入區塊的外層 `data-step="current"`、有題目且未開始時階段控制區塊為 `current`
 
 ### Implementation
 
-- [ ] T017 [US1] 建立 `frontend/src/pages/current-step.ts`：匯出型別 `Step = 'import' | 'phase' | 'monitor' | 'export'` 與純函式 `currentStep(phase: Phase, questionCount: number)`，回傳每個步驟的 `'current' | 'upcoming' | 'done'`，規則依 data-model §2（`upcoming` 只改變區塊外觀，不停用任何控制項）；不呼叫 API、不讀寫任何儲存（research U-D6）
-- [ ] T018 [US1] 修改 `frontend/src/pages/TeacherConsole.tsx` 的 `LiveConsole`：把 `<QuestionImport>` 移到 `<PhaseControl>` 之前（FR-009）；四個流程元件各包一層 `<div data-step={…}>`，值由 `currentStep(state.phase, questions.length)` 推導；三種狀態的區塊樣式為：`current`＝主色粗左框線＋陰影、`done`＝一般實線外框、`upcoming`＝虛線外框、無陰影、底色用 `bg-canvas`（其餘為 `bg-surface`）；以區塊外框、陰影與底色區分，**不得**用 `opacity`、`filter` 或改變文字顏色降低強度（透明度會連文字、錯誤訊息與焦點外框一起淡化，使實際對比低於 FR-014，而 T004 只檢查原始 token）；元件的 props 與內容不變
+- [X] T017 [US1] 建立 `frontend/src/pages/current-step.ts`：匯出型別 `Step = 'import' | 'phase' | 'monitor' | 'export'` 與純函式 `currentStep(phase: Phase, questionCount: number)`，回傳每個步驟的 `'current' | 'upcoming' | 'done'`，規則依 data-model §2（`upcoming` 只改變區塊外觀，不停用任何控制項）；不呼叫 API、不讀寫任何儲存（research U-D6）
+- [X] T018 [US1] 修改 `frontend/src/pages/TeacherConsole.tsx` 的 `LiveConsole`：把 `<QuestionImport>` 移到 `<PhaseControl>` 之前（FR-009）；四個流程元件各包一層 `<div data-step={…}>`，值由 `currentStep(state.phase, questions.length)` 推導；三種狀態的區塊樣式為：`current`＝主色粗左框線＋陰影、`done`＝一般實線外框、`upcoming`＝虛線外框、無陰影、底色用 `bg-canvas`（其餘為 `bg-surface`）；以區塊外框、陰影與底色區分，**不得**用 `opacity`、`filter` 或改變文字顏色降低強度（透明度會連文字、錯誤訊息與焦點外框一起淡化，使實際對比低於 FR-014，而 T004 只檢查原始 token）；元件的 props 與內容不變
 - [X] T019 [US1] 修改 `frontend/src/pages/Home.tsx`（分支 `feat/ui-home`）：
   - 「老師：建立活動」與「老師：重新登入」包在一個老師區容器，「學生：加入活動」放在學生區容器，兩者以 `home-grid` 排列（FR-007）。
   - 各容器上方加一行非標題的小字說明（例如「老師使用」「學生使用」），不新增 heading，避免改變既有標題層級。
@@ -138,14 +138,14 @@
   - 「建立活動」與「加入活動」按鈕加 `btn-primary`，「老師重新登入」維持次要樣式。
   - `notice` 改用 `FeedbackMessage kind="notice" role="status"`；各表單錯誤改用 `FeedbackMessage kind="error" role="alert"`，位置維持在表單內。
   - 360px 寬時兩區上下排列、整頁不水平捲動（FR-021）。
-- [ ] T020 [US1] 修改 `frontend/src/components/QuestionImport.tsx`：
+- [X] T020 [US1] 修改 `frontend/src/components/QuestionImport.tsx`：
   - 外層 `<section>` 加 `card`，「匯入」按鈕加 `btn-primary`。
   - 錯誤與成功訊息改用 `FeedbackMessage`，分別為 `kind="error" role="alert"` 與 `kind="success" role="status"`。
   - 匯入中的提示（若有）用 `kind="busy"`。
   - 題號清單改為可換行的標籤排列（`flex flex-wrap gap-2`），每項 `tabular-nums`，項目文字不變。
   - 連結輸入欄寬度 100%，長連結自動換行（FR-003、Edge Cases）。
-- [ ] T021 [US1] 修改 `frontend/src/components/PhaseControl.tsx`：外層 `<section>` 加 `card`；「開啟搶答」「結束搶答」加 `btn-primary`；停用說明「請先匯入題目才能開啟搶答。」與「搶答已結束，無法重新開啟。」改用 `FeedbackMessage kind="notice"`（**不加** role），文字不變；錯誤改用 `FeedbackMessage kind="error" role="alert"`（FR-004）
-- [ ] T022 [US1] 執行 `npm --prefix frontend test`（T015、T016 通過、001 測試全過），在瀏覽器走一次「建立 → 匯入 → 開啟」確認目前步驟的凸顯隨狀態移動（`ui-sequence-first-use` 圖的流程）
+- [X] T021 [US1] 修改 `frontend/src/components/PhaseControl.tsx`：外層 `<section>` 加 `card`；「開啟搶答」「結束搶答」加 `btn-primary`；停用說明「請先匯入題目才能開啟搶答。」與「搶答已結束，無法重新開啟。」改用 `FeedbackMessage kind="notice"`（**不加** role），文字不變；錯誤改用 `FeedbackMessage kind="error" role="alert"`（FR-004）
+- [X] T022 [US1] 執行 `npm --prefix frontend test`（T015、T016 通過、001 測試全過），在瀏覽器走一次「建立 → 匯入 → 開啟」確認目前步驟的凸顯隨狀態移動（`ui-sequence-first-use` 圖的流程）
 
 **Checkpoint**: 首頁與老師端主流程有清楚引導；`feat/ui-home` 可開 PR，`feat/ui-teacher-console` 繼續加入 US2、US4。
 
@@ -177,13 +177,13 @@
 
 ### 活動資訊區（分支 `feat/ui-teacher-console`）
 
-- [ ] T027 [US2] 修改 `frontend/src/pages/TeacherConsole.tsx` 的活動資訊 `<dl>`：
+- [X] T027 [US2] 修改 `frontend/src/pages/TeacherConsole.tsx` 的活動資訊 `<dl>`：
   - `<dl>` 加 `session-info card`，以 grid 排列四組 `dt`／`dd`。
   - `data-testid="session-code"` 的 `<dd>` 加 `font-mono text-display tracking-widest`。
   - `data-testid="phase"` 的 `<dd>` 內容改為 `<PhaseBadge phase={state.phase} />`，以大字顯示；`dd` 的 `textContent` 仍恰為階段文字。
   - 組數與題數加 `tabular-nums`。
   - 標題「老師端」不變（FR-002、FR-008、FR-015、research U-D6）。
-- [ ] T028 [P] [US2] 在 `frontend/tests/a11y.test.tsx` 加入老師端 `IN_PROGRESS`（作答狀況收起）案例，斷言沒有 serious／critical 問題
+- [X] T028 [P] [US2] 在 `frontend/tests/a11y.test.tsx` 加入老師端 `IN_PROGRESS`（作答狀況收起）案例，斷言沒有 serious／critical 問題
 - [ ] T029 [US2] 依 quickstart Q2 在 1920×1080 全螢幕下、淺色與深色各檢查一次活動代碼與階段的大小與對比；不足時只調整 `frontend/src/styles/tokens.css` 的 `--ui-text-display` 或階段色值（T004 須仍通過），並把結果記錄於 PR「驗證」段落（SC-002）
 
 **Checkpoint**: 投影情境安全且可讀；`feat/monitor-collapse` 可先開 PR。
@@ -233,11 +233,11 @@
 
 ### Tests（先寫、確認失敗）
 
-- [ ] T036 [P] [US4] 在 `frontend/tests/teacher-monitor.test.tsx` 新增：`ENDED` 時「搶答結果」清單中有勝者的列 `data-result="winner"`、無人作答的列 `data-result="none"`；並在 `frontend/tests/a11y.test.tsx` 加入老師端 `ENDED`（含結果與匯出區）案例（data-model §6）
+- [X] T036 [P] [US4] 在 `frontend/tests/teacher-monitor.test.tsx` 新增：`ENDED` 時「搶答結果」清單中有勝者的列 `data-result="winner"`、無人作答的列 `data-result="none"`；並在 `frontend/tests/a11y.test.tsx` 加入老師端 `ENDED`（含結果與匯出區）案例（data-model §6）
 
 ### Implementation
 
-- [ ] T037 [US4] 修改 `frontend/src/components/SubmissionMonitor.tsx` 的樣式：
+- [X] T037 [US4] 修改 `frontend/src/components/SubmissionMonitor.tsx` 的樣式：
   - 外層 `<section>` 加 `card`。
   - 「各題作答組數」清單改為可換行的標籤排列，數字 `tabular-nums`。
   - 「題號」「排序」兩個下拉選單在寬螢幕並排、360px 時上下排列。
@@ -245,9 +245,9 @@
   - 空狀態文字改用 `EmptyState`；「載入結果中…」改用 `FeedbackMessage kind="busy"`（不加 role）；結果錯誤改用 `FeedbackMessage kind="error" role="alert"`。
   - 「搶答結果」清單的每個 `<li>` 加 `data-result={r.winner ? 'winner' : 'none'}`：`winner` 以 `received-*` 色標示、`none` 以 `text-ink-muted` 呈現，文字不變。
   - 不得改動 T025 的收起邏輯（FR-010、US4 情境 3）。
-- [ ] T038 [US4] 修改 `frontend/src/components/ResultsExport.tsx`：外層 `<section>` 加 `card`；「匯出至 Guided Notes」加 `btn-primary`、「下載 CSV」為次要按鈕；成功訊息改用 `FeedbackMessage kind="success" role="status"`、錯誤改用 `FeedbackMessage kind="error" role="alert"`、匯出中的提示改用 `kind="busy"`（依原本有無 role）；部分題目找不到填空等多則訊息各自成行可分辨（Edge Cases）
-- [ ] T039 [US4] 以 50 題、多組、接近 200 字答案的資料（001 `backend/scripts/sheets-smoke.ts --prepare-fifty` 或手動造資料）檢查老師端：表格在區塊內捲動、整頁無水平捲動、長答案換行（quickstart Q8）
-- [ ] T040 [US4] 執行 `npm --prefix frontend test`（T036 通過、001 測試全過），並依 quickstart Q4 的老師流程在 360×740 下走一次（含首頁建立活動、展開作答狀況、匯出、下載 CSV）（SC-003、FR-021）
+- [X] T038 [US4] 修改 `frontend/src/components/ResultsExport.tsx`：外層 `<section>` 加 `card`；「匯出至 Guided Notes」加 `btn-primary`、「下載 CSV」為次要按鈕；成功訊息改用 `FeedbackMessage kind="success" role="status"`、錯誤改用 `FeedbackMessage kind="error" role="alert"`、匯出中的提示改用 `kind="busy"`（依原本有無 role）；部分題目找不到填空等多則訊息各自成行可分辨（Edge Cases）
+- [X] T039 [US4] 以 50 題、多組、接近 200 字答案的資料（001 `backend/scripts/sheets-smoke.ts --prepare-fifty` 或手動造資料）檢查老師端：表格在區塊內捲動、整頁無水平捲動、長答案換行（quickstart Q8）
+- [X] T040 [US4] 執行 `npm --prefix frontend test`（T036 通過、001 測試全過），並依 quickstart Q4 的老師流程在 360×740 下走一次（含首頁建立活動、展開作答狀況、匯出、下載 CSV）（SC-003、FR-021）
 
 **Checkpoint**: 老師端完整；`feat/ui-teacher-console` 可開 PR。
 
