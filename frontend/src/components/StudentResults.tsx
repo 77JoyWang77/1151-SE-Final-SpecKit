@@ -1,0 +1,111 @@
+import { useCallback, useEffect, useState } from 'react';
+import { ApiError, type ApiClient } from '../api/client';
+import { clearIdentity } from '../api/session-store';
+import type { Identity, ResultsResponse } from '../api/types';
+import { navigate } from '../router';
+
+// 學生端結果畫面（T063；US5、FR-020～FR-022、FR-028、FR-029）。
+// 只在階段為 ENDED 時掛載；結果由伺服器的 GET /results 提供，內容已依角色過濾：
+// 每題勝者（無人作答為 null），以及自己組別各題的答案與順位。
+// 結束前沒有任何順位資料可顯示，畫面也拿不到 seq；答案一律以純文字顯示。
+
+type Loaded =
+  | { status: 'loading' }
+  | { status: 'ready'; data: ResultsResponse }
+  | { status: 'error'; message: string };
+
+// 欄位之間的全形空格。
+const GAP = '\u3000';
+
+/** 答案逐格以「」包起來，避免答案本身含頓號、逗號時分不清格子。 */
+const quoted = (answers: string[]): string => answers.map((a) => `「${a}」`).join('');
+
+export function StudentResults({ api, identity }: { api: ApiClient; identity: Identity }) {
+  const [loaded, setLoaded] = useState<Loaded>({ status: 'loading' });
+  const [attempt, setAttempt] = useState(0);
+  const retry = useCallback(() => {
+    setLoaded({ status: 'loading' });
+    setAttempt((n) => n + 1);
+  }, []);
+
+  useEffect(() => {
+    // 卸載或重試後，較早請求的回應一律忽略。
+    let current = true;
+    api.getResults(identity.code, identity.token).then(
+      (data) => {
+        if (current) setLoaded({ status: 'ready', data });
+      },
+      (err: unknown) => {
+        if (!current) return;
+        if (err instanceof ApiError && (err.status === 401 || err.status === 404)) {
+          // 與重新整理時的身分恢復一致：身分失效或活動不存在 → 清除並回 Home。
+          clearIdentity();
+          navigate('/', { replace: true });
+          return;
+        }
+        setLoaded({
+          status: 'error',
+          message: err instanceof ApiError ? err.message : '取得結果失敗，請稍後再試。',
+        });
+      },
+    );
+    return () => {
+      current = false;
+    };
+  }, [api, identity.code, identity.token, attempt]);
+
+  return (
+    <section aria-labelledby="results-heading">
+      <h2 id="results-heading">搶答結果</h2>
+      {loaded.status === 'loading' && <p>載入結果中…</p>}
+      {loaded.status === 'error' && (
+        <div>
+          <p role="alert">{loaded.message}</p>
+          <button type="button" onClick={retry}>
+            重試
+          </button>
+        </div>
+      )}
+      {loaded.status === 'ready' && <ResultsBody data={loaded.data} identity={identity} />}
+    </section>
+  );
+}
+
+function ResultsBody({ data, identity }: { data: ResultsResponse; identity: Identity }) {
+  const mine = data.myResults ?? [];
+
+  if (data.results.length === 0) return <p>沒有任何題目或結果。</p>;
+
+  return (
+    <>
+      <h3>每題搶答成功</h3>
+      <ul aria-label="每題搶答成功">
+        {data.results.map((r) =>
+          r.winner ? (
+            <li key={r.question}>
+              第 {r.question} 題：第 {r.winner.groupNumber} 組
+              {r.winner.groupNumber === identity.groupNumber ? '（本組）' : ''}
+              {GAP}答案：{quoted(r.winner.answers)}
+            </li>
+          ) : (
+            <li key={r.question}>第 {r.question} 題：無人作答</li>
+          ),
+        )}
+      </ul>
+
+      <h3>本組的答案與順位</h3>
+      {mine.length === 0 ? (
+        <p>本組沒有作答任何題目。</p>
+      ) : (
+        <ul aria-label="本組各題答案與順位">
+          {mine.map((m) => (
+            <li key={m.question}>
+              第 {m.question} 題：{quoted(m.answers)}
+              {GAP}順位：第 {m.rank} 名
+            </li>
+          ))}
+        </ul>
+      )}
+    </>
+  );
+}

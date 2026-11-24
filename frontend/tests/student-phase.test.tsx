@@ -26,6 +26,7 @@ function fakeApi(initial: SessionState): ApiClient {
   return {
     getState: vi.fn(async () => initial),
     getEventsTicket: vi.fn(async () => ({ ticket: 't', expiresInSeconds: 60 })),
+    getResults: vi.fn(async () => ({ results: [], myResults: [] })),
   } as unknown as ApiClient;
 }
 

@@ -156,7 +156,7 @@
 
 - [X] T052 [US3] 實作 `backend/src/domain/submission-policy.ts`：驗證規則與錯誤碼（`INVALID_PHASE`、`EMPTY_ANSWER`、`ANSWER_TOO_LONG`、`UNKNOWN_QUESTION`；不再有 `DUPLICATE`，同組同題重送視為修改）
 - [X] T053 [US3] 實作 `POST /api/sessions/{code}/submissions`（`backend/src/api/student.routes.ts`）：`requireStudent`；以 `withVersionBump` 在同一交易內檢查階段須為 `IN_PROGRESS`、驗證答案，並以 upsert 寫入 `submissions`（不存在則新增，已存在則整筆取代 `answers`），`seq` 設為該交易內 `sessions.version` 的新值（data-model）；**commit 後**才推送 `submission`（老師，帶 `revised`）與 `ack`（該組，含最新答案）；首次回 `201`、修改回 `200`；記錄伺服器端 `received_at`；任何拒絕都不得改變既有答案與 `seq`
-- [ ] T054 [P] [US3] 學生端 `frontend/src/pages/StudentBoard.tsx` 加入搶答表單：選題、依該題 `blankCount` 顯示對應數量的輸入欄（題組多格、單題一格，每格上限 200 字提示）、全部填完才可一次送出、送出，已送出的題目顯示「已收到」並**仍可編輯後重新送出**（搶答中），收到 `ack` 時同組其他成員的畫面同步顯示最新答案；`ENDED` 後表單鎖定；各種錯誤提示
+- [X] T054 [P] [US3] 學生端 `frontend/src/pages/StudentBoard.tsx` 加入搶答表單：選題、依該題 `blankCount` 顯示對應數量的輸入欄（題組多格、單題一格，每格上限 200 字提示）、全部填完才可一次送出、送出，已送出的題目顯示「已收到」並**仍可編輯後重新送出**（搶答中），收到 `ack` 時同組其他成員的畫面同步顯示最新答案；`ENDED` 後表單鎖定；各種錯誤提示
 
 **Checkpoint**: US1–US3 為 P1 主流程，可演示「匯入→開啟→搶答→結束」。
 
@@ -197,7 +197,7 @@
 
 - [X] T061 [US5] 擴充 `backend/src/domain/visibility-policy.ts` 的學生部分，並讓 `GET /state` 與 SSE 事件過濾都通過同一個模組，符合 data-model「可見性規則」表；所有過濾在伺服器端完成
 - [X] T062 [US5] 實作 `GET /my-submissions`（`backend/src/api/student.routes.ts`）；`GET /results` 已由 T057 的共用路由提供，此處不得重複註冊，只需確認學生角色的回應經過 `visibility-policy.ts`
-- [ ] T063 [P] [US5] 學生端結果畫面 `frontend/src/pages/StudentBoard.tsx`：進行中只顯示自己組別的狀態；`ENDED` 顯示每題勝者與自己組別各題的答案與順位；沒有任何結果、或某題無人作答時顯示空狀態
+- [X] T063 [P] [US5] 學生端結果畫面 `frontend/src/pages/StudentBoard.tsx`：進行中只顯示自己組別的狀態；`ENDED` 顯示每題勝者與自己組別各題的答案與順位；沒有任何結果、或某題無人作答時顯示空狀態
 
 **Checkpoint**: 學生端與隔離完成。
 
@@ -239,7 +239,7 @@
 - [ ] T073 第一次使用者驗證（SC-007）：找一位**未參與開發**的人，不給任何說明，計時其從「建立活動」到「匯入題目並開啟搶答」，須在 3 分鐘內；結果（人數、耗時、卡住的地方）記錄於 `docs/usability-check.md`
 - [ ] T074 [P] （選做）Playwright E2E `frontend/tests/e2e/flow.spec.ts`：老師＋兩個學生視窗完成「匯入→開啟→搶答→結束→檢視→匯出」（SC-006），支援 Demo 影片
 - [ ] T075 Diagram First 全面比對：依 plan.md「元件對應表」逐項確認程式模組與 `diagrams/*.puml` 一致；不一致者於同一個 PR 更新 `.puml` 並以 `java -jar plantuml.jar "./diagrams/*.puml"` 重新產生 PNG（constitution Principle I、research D13）
-- [ ] T076 [P] 安全檢查：`git grep` 確認無金鑰或密碼進 repo、日誌不含密碼與 token、`.gitignore` 涵蓋 `.env`、`.secrets/`、`service-account*.json`（FR-008、constitution Principle VI）
+- [X] T076 [P] 安全檢查：`git grep` 確認無金鑰或密碼進 repo、日誌不含密碼與 token、`.gitignore` 涵蓋 `.env`、`.secrets/`、`service-account*.json`（FR-008、constitution Principle VI）
 - [X] T077 [P] 撰寫根目錄 `README.md`：啟動方式（對照 quickstart 指令）、Google 授權設定步驟、專案結構
 - [ ] T078 錄製 Demo 影片（issue #10）：依 SC-006 的 5 分鐘流程
 - [ ] T079 彙整繳交材料（issue #11）：AI 對話紀錄、repo 連結、Demo 影片；最後確認兩組實作的功能行為仍然一致，差異記錄於 issue #8
