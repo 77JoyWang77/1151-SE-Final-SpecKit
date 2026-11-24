@@ -181,7 +181,7 @@ describe('老師密碼從不出現在任何儲存空間', () => {
     const api = fakeApi();
     renderAt('/', api);
     fireEvent.change(screen.getByLabelText('老師密碼'), { target: { value: PASSWORD } });
-    fireEvent.change(screen.getByLabelText('組數'), { target: { value: '5' } });
+    fireEvent.change(screen.getByLabelText('組別數量'), { target: { value: '5' } });
     fireEvent.click(screen.getByRole('button', { name: '建立活動' }));
 
     expect((await screen.findByTestId('phase')).textContent).toBe('進行中');
@@ -193,7 +193,7 @@ describe('老師密碼從不出現在任何儲存空間', () => {
   it('老師重新登入後', async () => {
     renderAt('/', fakeApi());
     fireEvent.change(screen.getByLabelText('重新登入活動代碼'), { target: { value: 'ABC123' } });
-    fireEvent.change(screen.getByLabelText('重新登入密碼'), { target: { value: PASSWORD } });
+    fireEvent.change(screen.getByLabelText('重新登入活動密碼'), { target: { value: PASSWORD } });
     fireEvent.click(screen.getByRole('button', { name: '老師重新登入' }));
 
     await screen.findByTestId('phase');
@@ -207,7 +207,7 @@ describe('重新登入與重新加入後與伺服器一致', () => {
     const api = fakeApi({ getState: vi.fn(async () => state) });
     renderAt('/', api);
     fireEvent.change(screen.getByLabelText('重新登入活動代碼'), { target: { value: 'abc123' } });
-    fireEvent.change(screen.getByLabelText('重新登入密碼'), { target: { value: PASSWORD } });
+    fireEvent.change(screen.getByLabelText('重新登入活動密碼'), { target: { value: PASSWORD } });
     fireEvent.click(screen.getByRole('button', { name: '老師重新登入' }));
 
     expect((await screen.findByTestId('phase')).textContent).toBe('已結束');

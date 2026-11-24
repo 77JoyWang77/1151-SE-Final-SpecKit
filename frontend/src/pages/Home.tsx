@@ -128,8 +128,10 @@ function TeacherLoginForm({ api, onEntered }: FormProps) {
     <section className="home-form">
       <h2>老師：重新登入</h2>
       <form onSubmit={handleSubmit} noValidate>
+        {/* 畫面上只顯示「活動代碼」「活動密碼」（使用者要求）；前面的「重新登入」只給螢幕閱讀器，
+            與學生表單的「活動代碼」區分（三份表單都在 DOM 中）。 */}
         <label>
-          重新登入活動代碼
+          <span className="sr-only">重新登入</span>活動代碼
           <input
             type="text"
             autoComplete="off"
@@ -139,7 +141,7 @@ function TeacherLoginForm({ api, onEntered }: FormProps) {
           />
         </label>
         <label>
-          重新登入密碼
+          <span className="sr-only">重新登入</span>活動密碼
           <input
             type="password"
             autoComplete="current-password"
@@ -172,7 +174,7 @@ function CreateSessionForm({ api, onEntered }: FormProps) {
     if (pwError) return setError(pwError);
     const count = Number(groupCount);
     if (!Number.isInteger(count) || count < 1 || count > GROUP_MAX) {
-      return setError(`組數必須是 1 至 ${GROUP_MAX} 的整數。`);
+      return setError(`組別數量必須是 1 至 ${GROUP_MAX} 的整數。`);
     }
 
     setError(null);
@@ -204,7 +206,7 @@ function CreateSessionForm({ api, onEntered }: FormProps) {
           />
         </label>
         <label>
-          組數
+          組別數量
           <input
             type="number"
             min={1}

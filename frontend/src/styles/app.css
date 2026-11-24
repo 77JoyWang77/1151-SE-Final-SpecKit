@@ -182,9 +182,9 @@
   }
 
   /* 全站焦點框；不使用沒有替代樣式的 outline: none（FR-013）。 */
-  /* 焦點框（FR-013、FR-023②）：出現的當下就是完整樣式，只有位置由稍寬處收斂，不淡入。 */
+  /* 焦點框（FR-013、FR-023②）：2px，出現的當下就是完整樣式，只有位置由 3px 收斂到 2px，不淡入。 */
   :focus-visible {
-    outline: 3px solid var(--ui-focus);
+    outline: 2px solid var(--ui-focus);
     outline-offset: 2px;
     animation: focus-bloom 0.2s ease-out;
   }
@@ -209,7 +209,7 @@
 
 @keyframes focus-bloom {
   from {
-    outline-offset: 5px;
+    outline-offset: 3px;
   }
   to {
     outline-offset: 2px;

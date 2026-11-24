@@ -69,7 +69,7 @@ function LiveConsole({
           </dd>
         </div>
         <div>
-          <dt className="text-sm text-ink-muted">組數</dt>
+          <dt className="text-sm text-ink-muted">組別數量</dt>
           <dd className="text-xl tabular-nums">{state.groupCount}</dd>
         </div>
         <div>
