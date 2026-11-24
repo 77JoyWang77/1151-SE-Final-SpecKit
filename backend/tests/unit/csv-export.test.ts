@@ -22,9 +22,9 @@ function lines(csv: string): string[] {
 }
 
 describe('buildResultsCsv：結構', () => {
-  it('UTF-8 BOM 開頭；標題列與欄位順序為 question,group,blank_index,answer,rank；以 CRLF 換行', () => {
+  it('UTF-8 BOM 開頭；標題列與欄位順序為 題號,組別,填空序號,答案,搶答順位；以 CRLF 換行', () => {
     const csv = buildResultsCsv([sub(1, 2, 5, ['甲'])]);
-    expect(CSV_HEADER).toBe('question,group,blank_index,answer,rank');
+    expect(CSV_HEADER).toBe('題號,組別,填空序號,答案,搶答順位');
     expect(lines(csv)).toEqual([CSV_HEADER, '1,2,1,甲,1']);
   });
 
