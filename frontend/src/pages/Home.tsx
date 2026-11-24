@@ -259,8 +259,9 @@ function JoinSessionForm({ api, onEntered }: FormProps) {
   return (
     <section className="home-form">
       <h2>學生：加入活動</h2>
-      {/* T020：重新加入與首次加入是同一個動作，伺服器簽發新 token；提交以組別為單位，既有答案不受影響。 */}
-      <p>關閉分頁後，以相同活動代碼與組別編號重新加入即可；本組已送出的答案不會受影響。</p>
+      {/* T020：重新加入與首次加入是同一個動作，伺服器簽發新 token；提交以組別為單位，既有答案不受影響。
+          說明文字依使用者要求不在畫面上顯示，只留給螢幕閱讀器（001 T020 要求保留此說明）。 */}
+      <p className="sr-only">關閉分頁後，以相同活動代碼與組別編號重新加入即可；本組已送出的答案不會受影響。</p>
       <form onSubmit={handleSubmit} noValidate>
         <label>
           活動代碼

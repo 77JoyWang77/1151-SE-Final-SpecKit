@@ -515,6 +515,7 @@
   }
   .home-form .btn-primary {
     width: 100%;
+    margin-top: 1rem;
   }
 
   /* 分頁（Tabs）。未選取的面板不顯示（另設 inert）。 */
