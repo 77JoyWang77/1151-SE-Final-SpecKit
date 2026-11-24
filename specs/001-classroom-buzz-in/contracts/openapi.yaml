@@ -315,7 +315,7 @@ paths:
                     items: { type: object, required: [question], properties: { question: { type: integer } } }
                   skipped:
                     type: array
-                    description: 無人作答，或寫入前無法重新定位填空格的題目
+                    description: 無人作答的題目（`NO_SUBMISSION`）。任何「有搶答成功答案」的題目寫入前無法重新定位填空格時，整份匯出中止並回 502（不會出現在此清單，`CELL_NOT_FOUND` 保留為相容值）
                     items:
                       type: object
                       required: [question, reason]
@@ -327,7 +327,7 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/InvalidPhase' }
         '502':
-          description: 'Google Sheets 重新讀取或寫入失敗（`SHEETS_WRITE_FAILED`，`message` 說明原因，例如沒有寫入權限），文件不會被部分寫入；可重試，重試不會造成重複或錯置'
+          description: 'Google Sheets 重新讀取或寫入失敗，或重新解析後有答案的題目找不到對應填空格（`SHEETS_WRITE_FAILED`，`message` 說明原因，例如沒有寫入權限、第 N 題找不到填空格），文件不會被部分寫入；可重試，重試不會造成重複或錯置'
           content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } }
 
   /api/sessions/{code}/export.csv:
