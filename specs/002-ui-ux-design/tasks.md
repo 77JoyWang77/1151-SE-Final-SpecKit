@@ -159,21 +159,21 @@
 
 ### FR-020：作答狀況預設收起（分支 `feat/monitor-collapse`，可與 Phase 2 平行，最優先合併）
 
-- [ ] T023 [US2] 在 `frontend/tests/teacher-monitor.test.tsx` 新增 `describe('進行中預設收起（FR-020、SC-007）')`，先寫、確認失敗：
+- [X] T023 [US2] 在 `frontend/tests/teacher-monitor.test.tsx` 新增 `describe('進行中預設收起（FR-020、SC-007）')`，先寫、確認失敗：
   - **預設收起**：`IN_PROGRESS` 且有 2 組以上提交時，畫面有文字「搶答進行中，作答狀況已隱藏。」與 button「顯示作答狀況」（`aria-expanded="false"`）。不存在 `table`「提交狀況」、list「各題作答組數」，也沒有「題號」與「排序」下拉選單。元件的 `textContent` 不含任何「第 N 組」、任何提交答案字串或名次（SC-007）。
   - **展開後**：點擊後出現表格與清單，按鈕變為「隱藏作答狀況」（`aria-expanded="true"`，`aria-controls` 指向內容區的 `id`）。
   - **再收起**：再點一次即恢復收起。
   - **重新掛載**：卸載後重新渲染時恢復收起（不保存）。
   - **已結束**：`ENDED` 時直接顯示完整內容，沒有切換按鈕。
   - **尚未開始**：`NOT_STARTED` 時照常顯示空狀態，沒有切換按鈕。
-- [ ] T024 [US2] 修改 `frontend/tests/teacher-monitor.test.tsx` 既有以 `IN_PROGRESS` 渲染、並檢查作答組數／篩選／排序／表格的案例：在斷言前加一步 `fireEvent.click(screen.getByRole('button', { name: '顯示作答狀況' }))`，**不得修改任何斷言**（spec SC-006 的唯一例外；research U-D7）
-- [ ] T025 [US2] 修改 `frontend/src/components/SubmissionMonitor.tsx`：
+- [X] T024 [US2] 修改 `frontend/tests/teacher-monitor.test.tsx` 既有以 `IN_PROGRESS` 渲染、並檢查作答組數／篩選／排序／表格的案例：在斷言前加一步 `fireEvent.click(screen.getByRole('button', { name: '顯示作答狀況' }))`，**不得修改任何斷言**（spec SC-006 的唯一例外；research U-D7）
+- [X] T025 [US2] 修改 `frontend/src/components/SubmissionMonitor.tsx`：
   - 新增 `const [revealed, setRevealed] = useState(false)`（不寫入任何儲存）與 `const hidden = phase === 'IN_PROGRESS' && !revealed`。
   - `IN_PROGRESS` 時在標題下顯示切換按鈕：文字依 `revealed` 為「顯示作答狀況」／「隱藏作答狀況」，帶 `aria-expanded={revealed}` 與 `aria-controls="monitor-body"`。
   - `hidden` 時只渲染說明「搶答進行中，作答狀況已隱藏。」與按鈕。作答組數清單、題號與排序下拉、空狀態文字與表格全部包在 `<div id="monitor-body">` 內，且**不渲染**（不是 CSS 隱藏）。
   - `ENDED` 的搶答結果區塊不受影響。
   - 不呼叫任何 API（FR-020、FR-017；data-model §3）。
-- [ ] T026 [US2] 更新 `specs/001-classroom-buzz-in/quickstart.md` 的 V9 步驟：註明「進行中須先點『顯示作答狀況』」（預期結果不變），並在同一 PR 執行 `npm --prefix frontend test` 確認全數通過
+- [X] T026 [US2] 更新 `specs/001-classroom-buzz-in/quickstart.md` 的 V9 步驟：註明「進行中須先點『顯示作答狀況』」（預期結果不變），並在同一 PR 執行 `npm --prefix frontend test` 確認全數通過
 
 ### 活動資訊區（分支 `feat/ui-teacher-console`）
 
