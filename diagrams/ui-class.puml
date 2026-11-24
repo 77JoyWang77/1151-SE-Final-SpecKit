@@ -1,0 +1,73 @@
+@startuml ui-class
+!pragma layout smetana
+skinparam defaultFontName "Microsoft JhengHei"
+skinparam classAttributeIconSize 0
+title 課堂搶答系統 - UI Class Diagram（狀態標示，002）
+
+enum Phase {
+  NOT_STARTED  尚未開始
+  IN_PROGRESS  進行中
+  ENDED        已結束
+}
+
+enum FeedbackKind {
+  SUCCESS  成功
+  ERROR    錯誤
+  NOTICE   提醒
+  BUSY     處理中
+}
+
+enum ReceivedState {
+  NOT_SENT  尚未送出
+  RECEIVED  已收到
+}
+
+abstract class StatusIndicator <<呈現規則>> {
+  文字標籤 : 必有
+  顏色 : 輔助，不可單獨傳達
+  對比 : 文字至少 4.5:1，大字與圖形至少 3:1
+  可被螢幕閱讀器得知 : 是
+}
+
+class PhaseBadge {
+  phase : Phase
+  --
+  老師端：大字、投影可讀
+  學生端：說明目前能否作答
+}
+
+class FeedbackMessage {
+  kind : FeedbackKind
+  text : 沿用 001 既有訊息
+  --
+  位置：觸發操作的附近
+  多則訊息可同時分辨
+}
+
+class ReceivedBadge {
+  state : ReceivedState
+  --
+  僅呈現自己組別的資料
+}
+
+class EmptyState {
+  說明尚無資料的原因
+}
+
+StatusIndicator <|-- PhaseBadge
+StatusIndicator <|-- FeedbackMessage
+StatusIndicator <|-- ReceivedBadge
+StatusIndicator <|-- EmptyState
+PhaseBadge ..> Phase
+FeedbackMessage ..> FeedbackKind
+ReceivedBadge ..> ReceivedState
+
+note bottom of ReceivedBadge
+  不顯示序號、順位或他組資訊
+  （001 FR-021、FR-029）
+end note
+note right of Phase
+  沿用 001 class.puml 的 Phase；
+  本功能不新增或改變資料
+end note
+@enduml
