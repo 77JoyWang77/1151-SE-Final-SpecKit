@@ -53,15 +53,15 @@
 
 | 圖表元素 | 程式位置 | 子功能 |
 | --- | --- | --- |
-| 角色權限檢查（驗證老師密碼） | `backend/src/domain/access.ts`、API `preHandler` | B、C、D、E |
+| 角色權限檢查（驗證老師密碼） | `backend/src/domain/access.ts`、`backend/src/api/auth.ts`（`authenticate`、`requireTeacher`、`requireStudent`） | B、C、D、E |
 | 活動階段管理 / `Session` | `backend/src/domain/session.ts` | B |
 | 搶答服務 / `SubmissionPolicy` | `backend/src/domain/submission-policy.ts` | C |
-| 結果與可見性控制 / `VisibilityPolicy` | `backend/src/domain/visibility-policy.ts` | D、E |
-| 狀態同步通道 | `backend/src/sync/` | B、D |
-| Guided Notes 解析器 / `GuidedNotesSource.parseQuestions` | `backend/src/guided-notes/parser.ts` | A |
-| Guided Notes 回寫器 / `GuidedNotesSource.writeAnswers` | `backend/src/guided-notes/google-sheets-gateway.ts` | A |
+| 結果與可見性控制 / `VisibilityPolicy` | `backend/src/domain/visibility-policy.ts`、`backend/src/api/results.routes.ts`；CSV 匯出 `backend/src/domain/csv-export.ts` | A、D、E |
+| 狀態同步通道 | `backend/src/sync/`（`event-bus.ts`、`sse-hub.ts`、`tickets.ts`、`commit.ts`、`state.ts`）、`backend/src/api/events.routes.ts`；前端 `frontend/src/api/sync.ts`、`live-state.ts` | B、C、D |
+| Guided Notes 解析器 / `GuidedNotesSource.parseQuestions` | `backend/src/guided-notes/parser.ts`、`select-sheet.ts` | A |
+| Guided Notes 回寫器 / `GuidedNotesSource.writeAnswers` | `backend/src/guided-notes/export-plan.ts`（重新定位與寫入計畫）、`google-sheets-gateway.ts`（`writeCells`） | A |
 | 活動資料 | `backend/src/store/` | 全部 |
-| 老師端介面、學生端介面 | `frontend/src/pages/` | B、C、D、E |
+| 老師端介面、學生端介面 | `frontend/src/pages/`（`TeacherConsole`、`StudentBoard`）、`frontend/src/components/` | A、B、C、D、E |
 | 線上 Google Sheets | `GuidedNotesGateway` 介面與 `google-sheets-gateway.ts` | A |
 
 ## Project Structure
@@ -101,16 +101,22 @@ backend/
 │   │   ├── session.ts               # 階段狀態機
 │   │   ├── submission-policy.ts
 │   │   ├── visibility-policy.ts
-│   │   └── access.ts                # 密碼雜湊、token、角色檢查
+│   │   ├── access.ts                # 密碼雜湊、token、角色檢查
+│   │   └── csv-export.ts            # 結果 CSV（純函式）
 │   ├── store/
 │   │   ├── db.ts                    # 連線與 migration
 │   │   └── repositories.ts
 │   ├── sync/
 │   │   ├── event-bus.ts
-│   │   └── sse-hub.ts
+│   │   ├── sse-hub.ts
+│   │   ├── tickets.ts               # SSE 一次性票券
+│   │   ├── commit.ts                # 交易 commit 後才發布事件
+│   │   └── state.ts                 # GET /state 快照
 │   └── guided-notes/
 │       ├── gateway.ts               # GuidedNotesGateway 介面
 │       ├── parser.ts                # 純函式：grid + merges → 題目或錯誤
+│       ├── select-sheet.ts          # 多工作表時選出題目所在的工作表
+│       ├── export-plan.ts           # 匯出：重新定位並產生寫入計畫
 │       ├── google-sheets-gateway.ts
 │       └── fake-gateway.ts          # 測試與開發用
 ├── scripts/
@@ -128,7 +134,7 @@ frontend/
 ├── vite.config.ts
 ├── src/
 │   ├── main.tsx
-│   ├── api/                         # API client、SSE 同步（sync.ts）、身分恢復（session-store.ts）
+│   ├── api/                         # API client、SSE 同步（sync.ts、live-state.ts）、身分恢復（session-store.ts）
 │   ├── pages/                       # Home、TeacherConsole、StudentBoard
 │   └── components/
 └── tests/

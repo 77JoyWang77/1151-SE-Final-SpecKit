@@ -23,14 +23,17 @@ T -> TUI : 輸入老師密碼，提供 Guided Notes 連結
 TUI -> Access : 匯入請求（驗證老師密碼）
 note right of Access : 老師密碼錯誤時，所有老師專屬操作一律拒絕
 Access -> Parser : 匯入
+note right of Parser : 只能在「尚未開始」階段匯入；\n其他階段直接拒絕，不讀取文件
 Parser -> Sheets : 讀取文件
-alt 讀取失敗 / 無題號
+alt 讀取失敗 / 無權存取 / 無題號 / 題號重複
   Sheets --> Parser : 錯誤
   Parser --> TUI : 明確錯誤訊息（不建立活動）
 else 成功
   Sheets --> Parser : 文件內容
   Parser -> Parser : 動態辨識題號與填空位置
-  Parser -> Store : 建立題目清單
+  Parser -> Store : 建立題目清單（取代舊清單）
+  Parser -> Sync : 題號清單變更
+  Sync --> TUI : 題號清單（已加入的學生同時收到）
   Parser --> TUI : 題號清單
 end
 

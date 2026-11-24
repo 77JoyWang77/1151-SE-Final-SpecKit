@@ -17,6 +17,7 @@ enum Role {
 
 class Session {
   id
+  code  /' 6 碼活動代碼，學生以此加入 '/
   phase : Phase
   teacherPasswordHash  /' 加鹽雜湊，不存明文 '/
   groupCount : int {1..100}
