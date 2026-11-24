@@ -40,7 +40,6 @@
 | --- | --- | --- | --- |
 | `data-phase` | 階段標示（`PhaseBadge`） | `NOT_STARTED`／`IN_PROGRESS`／`ENDED` | FR-002 |
 | `aria-live` | 階段標示（`PhaseBadge`） | `polite`（階段改變時播報；不加 role，`textContent` 不變） | FR-015 |
-| `data-step` | 老師端各流程區塊 `<section>` | `current`／`upcoming`／`done` | FR-009；推導規則見 data-model §2 |
 | `data-kind` | 訊息（`FeedbackMessage`） | `success`／`error`／`notice`／`busy` | FR-003 |
 | `data-received` | 學生端作答狀態（`ReceivedBadge`） | `true`（即 `received-status` 元素）／`false`（另一個不帶 testid 的元素，文字「尚未送出」） | FR-012 |
 | `data-result` | 老師端與學生端「搶答結果」清單的每一列 | `winner`／`none`（無人作答） | US4 情境 3 |
@@ -87,11 +86,16 @@
 - 資料內容（數字、名次、清單項目）的變化不得加動畫；收起作答狀況不得以動畫延後移除內容。
 - 動畫只是呈現：測試與 001 的行為不依賴任何動畫完成。
 
-### 2.6 目前步驟的文字標籤（FR-009）
+### 2.6 新增的版面與控制項（U-D13）
 
-| 元素 | 內容 | 出現條件 |
+| 元素 | 角色與名稱 | 說明 |
 | --- | --- | --- |
-| 「下一步」標籤 | 純文字「下一步」，在該步驟區塊的右上角；不放進 `<h2>`，區塊標題的可存取名稱不變 | 只在 `data-step="current"` 的區塊出現一次 |
+| 首頁身分切換 | tablist「身分」：tab「我是學生」「我是老師」 | 未選取的 tabpanel 設 `inert` 並隱藏 |
+| 老師登入方式 | tablist「老師」：tab「建立新活動」「重新登入」 | 同上 |
+| 作答組數圖 | list「各題作答組數」（每項文字「第 N 題：M 組」只留給螢幕閱讀器） | `.answer-chart`，高度由 `--bar` 決定 |
+| 各組搶答成功題數 | list「各組搶答成功題數」 | `.win-bars` |
+| 搶答結果格子 | list「搶答結果」／「每題搶答成功」的每項內含一個按鈕（`aria-pressed`），文字與原本相同 | 點選後 `.result-detail`（`aria-live="polite"`）顯示完整答案 |
+| 本組答案表 | list「本組各題答案與順位」＋`aria-hidden` 的欄名列 | `.own-table` |
 
 ## 3. 設計 token（`frontend/src/styles/tokens.css`）
 

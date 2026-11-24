@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useState, type CSSProperties } from 'react';
 import { ApiError, type ApiClient } from '../api/client';
 import { clearIdentity } from '../api/session-store';
 import type { Identity, Phase, QuestionInfo, ResultsResponse, SubmissionView } from '../api/types';
@@ -19,6 +19,8 @@ interface Props {
   identity: Identity;
   phase: Phase;
   questions: QuestionInfo[];
+  /** 組數，作為作答組數圖的上限；未提供時以最多作答組數為上限。 */
+  groupCount?: number;
   submissions: SubmissionView[];
 }
 
@@ -30,12 +32,21 @@ type ResultsState =
 
 const formatAnswers = (answers: string[]) => answers.join('／');
 
-export function SubmissionMonitor({ api, identity, phase, questions, submissions }: Props) {
+export function SubmissionMonitor({
+  api,
+  identity,
+  phase,
+  questions,
+  groupCount,
+  submissions,
+}: Props) {
   const [question, setQuestion] = useState<number | 'all'>('all');
   const [order, setOrder] = useState<Order>('asc');
   const [results, setResults] = useState<ResultsState | null>(null);
   const [attempt, setAttempt] = useState(0);
   const [revealed, setRevealed] = useState(false);
+  // 搶答結果：點選某一題才在下方顯示完整答案（使用者要求），格子只顯示題號與組別。
+  const [picked, setPicked] = useState<number | null>(null);
   const hidden = phase === 'IN_PROGRESS' && !revealed;
 
   // 結束後才查詢結果；重試會重新查詢。卸載或階段改變後回來的回應一律忽略。
@@ -81,6 +92,8 @@ export function SubmissionMonitor({ api, identity, phase, questions, submissions
     .filter((s) => question === 'all' || s.question === question)
     .sort((a, b) => (order === 'asc' ? a.seq - b.seq : b.seq - a.seq));
   const countOf = (n: number) => submissions.filter((s) => s.question === n).length;
+  // 作答組數圖的上限：組數；未提供時用最多的作答組數（至少 1，避免除以 0）。
+  const chartMax = Math.max(groupCount ?? 0, ...questions.map((q) => countOf(q.number)), 1);
 
   return (
     <section aria-labelledby="monitor-heading" className="card">
@@ -113,18 +126,87 @@ export function SubmissionMonitor({ api, identity, phase, questions, submissions
         </button>
       )}
 
+      {/* 結束後老師最想看結果：放在作答明細之前（使用者要求）。 */}
+      {phase === 'ENDED' && (
+        <div>
+          <h3>搶答結果</h3>
+          {!shown && <FeedbackMessage kind="busy">載入結果中…</FeedbackMessage>}
+          {shown?.kind === 'error' && (
+            <div>
+              <FeedbackMessage kind="error" role="alert">
+                {shown.message}
+              </FeedbackMessage>
+              <button type="button" onClick={retry}>
+                重試
+              </button>
+            </div>
+          )}
+          {shown?.kind === 'done' && (
+            <>
+              <WinsByGroup results={shown.data.results} />
+              <p className="mt-4 mb-2 text-sm text-ink-muted">每題搶答成功（點選題目查看答案）</p>
+              <ul aria-label="搶答結果" className="result-grid" data-mode="compact">
+                {shown.data.results.map((r) => (
+                  <li key={r.question} data-result={r.winner ? 'winner' : 'none'}>
+                    <button
+                      type="button"
+                      className="result-tile"
+                      aria-pressed={picked === r.question}
+                      onClick={() => setPicked((p) => (p === r.question ? null : r.question))}
+                    >
+                      <span className="result-q">第 {r.question} 題</span>
+                      <span className="sr-only">：</span>
+                      {r.winner ? (
+                        <>
+                          <span className="result-who">第 {r.winner.groupNumber} 組</span>
+                          <span className="result-answer">
+                            （{formatAnswers(r.winner.answers)}）
+                          </span>
+                        </>
+                      ) : (
+                        <span className="result-who result-none">無人作答</span>
+                      )}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+              <PickedResult
+                result={shown.data.results.find((r) => r.question === picked) ?? null}
+              />
+            </>
+          )}
+        </div>
+      )}
+
       {hidden ? (
         <FeedbackMessage kind="notice">搶答進行中，作答狀況已隱藏。</FeedbackMessage>
       ) : (
         // 老師點開時由上而下展開（FR-023①）；已結束自動顯示時不加動畫。
         <div className={phase === 'IN_PROGRESS' ? 'reveal' : undefined}>
           <div id="monitor-body">
-            <ul aria-label="各題作答組數" className="chip-list">
-              {questions.map((q) => (
-                <li key={q.number}>
-                  第 {q.number} 題：{countOf(q.number)} 組
-                </li>
-              ))}
+            {/* 各題作答組數：直條圖（每題一根，高度＝作答組數／組數）。文字仍在每個項目中（畫面上隱藏），
+                供螢幕閱讀器與既有測試使用；精確數字在滑鼠提示與下方的提交表格。 */}
+            <div className="mt-3 flex items-baseline justify-between text-sm text-ink-muted">
+              <span>各題作答組數</span>
+              <span className="tabular-nums">最多 {chartMax} 組</span>
+            </div>
+            <ul aria-label="各題作答組數" className="answer-chart">
+              {questions.map((q, i) => {
+                const count = countOf(q.number);
+                const label = i === 0 || q.number % 5 === 0 || i === questions.length - 1;
+                return (
+                  <li
+                    key={q.number}
+                    data-tip={`第 ${q.number} 題：${count} 組`}
+                    data-axis={label ? String(q.number) : undefined}
+                    style={{ '--bar': `${(count / chartMax) * 100}%` } as CSSProperties}
+                  >
+                    <span className="sr-only">
+                      第 {q.number} 題：{count} 組
+                    </span>
+                  </li>
+                );
+              })}
             </ul>
 
             <div className="grid gap-x-4 sm:grid-cols-2">
@@ -158,7 +240,7 @@ export function SubmissionMonitor({ api, identity, phase, questions, submissions
             ) : visible.length === 0 ? (
               <EmptyState>第 {question} 題目前還沒有任何提交。</EmptyState>
             ) : (
-              <div className="table-scroll max-h-[70vh] overflow-y-auto">
+              <div className="table-scroll mb-2 max-h-[70vh] overflow-y-auto border-b border-line-subtle">
                 <table aria-label="提交狀況">
                   <thead className="sticky top-0">
                     <tr>
@@ -185,39 +267,59 @@ export function SubmissionMonitor({ api, identity, phase, questions, submissions
           </div>
         </div>
       )}
-
-      {phase === 'ENDED' && (
-        <div>
-          <h3>搶答結果</h3>
-          {!shown && <FeedbackMessage kind="busy">載入結果中…</FeedbackMessage>}
-          {shown?.kind === 'error' && (
-            <div>
-              <FeedbackMessage kind="error" role="alert">
-                {shown.message}
-              </FeedbackMessage>
-              <button type="button" onClick={retry}>
-                重試
-              </button>
-            </div>
-          )}
-          {shown?.kind === 'done' && (
-            <ul aria-label="搶答結果" className="flex list-none flex-col gap-2 ps-0">
-              {shown.data.results.map((r) => (
-                <li
-                  key={r.question}
-                  data-result={r.winner ? 'winner' : 'none'}
-                  className="rounded-ui px-3 py-2 data-[result=none]:text-ink-muted data-[result=winner]:bg-msg-success-bg data-[result=winner]:font-semibold data-[result=winner]:text-msg-success-fg"
-                >
-                  第 {r.question} 題：
-                  {r.winner
-                    ? `第 ${r.winner.groupNumber} 組（${formatAnswers(r.winner.answers)}）`
-                    : '無人作答'}
-                </li>
-              ))}
-            </ul>
-          )}
-        </div>
-      )}
     </section>
+  );
+}
+
+/**
+ * 各組搶答成功題數（結束後）：橫條圖，依題數由多到少；只列出至少成功一題的組別。
+ * 單一資料系列用主色，數值寫在條末，文字用一般文字色（不用資料色）。
+ */
+function WinsByGroup({ results }: { results: ResultsResponse['results'] }) {
+  const wins = new Map<number, number>();
+  for (const r of results) {
+    if (r.winner) wins.set(r.winner.groupNumber, (wins.get(r.winner.groupNumber) ?? 0) + 1);
+  }
+  const rows = [...wins.entries()].sort((a, b) => b[1] - a[1] || a[0] - b[0]);
+  const unanswered = results.filter((r) => !r.winner).length;
+  if (rows.length === 0) return null;
+  const max = rows[0]![1];
+  return (
+    <div className="my-3">
+      <div className="mb-2 flex items-baseline justify-between text-sm text-ink-muted">
+        <span>各組搶答成功題數</span>
+        <span className="tabular-nums">無人作答 {unanswered} 題</span>
+      </div>
+      <ul aria-label="各組搶答成功題數" className="win-bars">
+        {rows.map(([group, count]) => (
+          <li key={group} style={{ '--bar': `${(count / max) * 100}%` } as CSSProperties}>
+            <span className="win-bars-label">第 {group} 組</span>
+            <span className="win-bars-track" aria-hidden="true">
+              <span className="win-bars-bar" />
+            </span>
+            <span className="win-bars-value tabular-nums">{count} 題</span>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+/** 點選的那一題：題號、搶答成功的組別與完整答案（長答案在此完整換行）。 */
+function PickedResult({ result }: { result: ResultsResponse['results'][number] | null }) {
+  return (
+    <div aria-live="polite" className="result-detail" data-empty={result ? undefined : ''}>
+      {result && (
+        <>
+          <span className="result-q">第 {result.question} 題</span>
+          <span className="result-who">
+            {result.winner ? `第 ${result.winner.groupNumber} 組` : '無人作答'}
+          </span>
+          {result.winner && (
+            <span className="result-detail-answer">{formatAnswers(result.winner.answers)}</span>
+          )}
+        </>
+      )}
+    </div>
   );
 }

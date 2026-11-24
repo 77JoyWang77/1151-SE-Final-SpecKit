@@ -37,9 +37,9 @@
   --ui-msg-success-fg: #3730a3;
   --ui-msg-error-bg: #fef2f2;
   --ui-msg-error-fg: #b91c1c;
-  --ui-msg-notice-bg: #f4f4f5;
+  --ui-msg-notice-bg: #ebebef;
   --ui-msg-notice-fg: #3f3f46;
-  --ui-msg-busy-bg: #f4f4f5;
+  --ui-msg-busy-bg: #ebebef;
   --ui-msg-busy-fg: #4338ca;
 
   /* 已收到／尚未送出 */

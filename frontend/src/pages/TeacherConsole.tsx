@@ -9,27 +9,9 @@ import { PhaseBadge } from '../components/ui/PhaseBadge';
 import { QuestionImport } from '../components/QuestionImport';
 import { ResultsExport } from '../components/ResultsExport';
 import { SubmissionMonitor } from '../components/SubmissionMonitor';
-import { currentStep } from './current-step';
+import { visibleSteps } from './current-step';
 
 // 老師端（T018 空殼＋T019 恢復＋T038 匯入＋T046 階段控制＋T058 監看＋T069／T083 匯出）。
-
-/**
- * 流程步驟的區塊外觀（002 FR-009；data-model §2；ui-contract §2.4）：
- * current＝主色粗左框線＋陰影、done＝一般外框、upcoming＝虛線外框、無陰影、canvas 底色。
- * 只改區塊外框、陰影與底色，不改文字顏色、不使用 opacity，以免削弱對比（FR-014）。
- */
-const STEP_CLASS =
-  'relative data-[step=current]:[&>section]:border-l-8 data-[step=current]:[&>section]:border-l-primary data-[step=current]:[&>section]:shadow-md data-[step=upcoming]:[&>section]:border-dashed data-[step=upcoming]:[&>section]:bg-canvas data-[step=upcoming]:[&>section]:shadow-none';
-
-/** 目前步驟的文字標籤（FR-009；TypeUI Status signals）：不只靠框線顏色區分，且不放進標題。 */
-function NextStepLabel({ show }: { show: boolean }) {
-  if (!show) return null;
-  return (
-    <span className="absolute top-3 right-4 z-[1] rounded-full bg-primary px-2.5 py-0.5 text-xs font-bold text-on-primary">
-      下一步
-    </span>
-  );
-}
 
 export function TeacherConsole({ api }: { api: ApiClient }) {
   const session = useRestoredSession('TEACHER', api);
@@ -63,8 +45,8 @@ function LiveConsole({
 
   const questions =
     imported && state.version <= imported.atVersion ? imported.questions : state.questions;
-  // 002 FR-009：依流程排列，並以 data-step 標出目前該做的步驟（只影響外觀，不停用任何控制項）。
-  const step = currentStep(state.phase, questions.length);
+  // 002 FR-009：每個階段只顯示當下會用到的區塊（依流程順序）；只影響呈現，不停用任何控制項。
+  const shown = new Set(visibleSteps(state.phase));
 
   return (
     <main>
@@ -83,7 +65,7 @@ function LiveConsole({
         <div className="col-span-2 min-w-0 md:self-end">
           <dt className="text-sm text-ink-muted">階段</dt>
           <dd data-testid="phase">
-            <PhaseBadge phase={state.phase} size="lg" />
+            <PhaseBadge phase={state.phase} />
           </dd>
         </div>
         <div>
@@ -97,8 +79,7 @@ function LiveConsole({
           </dd>
         </div>
       </dl>
-      <div data-step={step.import} className={STEP_CLASS}>
-        <NextStepLabel show={step.import === 'current'} />
+      {shown.has('import') && (
         <QuestionImport
           api={api}
           identity={identity}
@@ -106,9 +87,8 @@ function LiveConsole({
           questions={questions}
           onImported={(list) => setImported({ questions: list, atVersion: state.version })}
         />
-      </div>
-      <div data-step={step.phase} className={STEP_CLASS}>
-        <NextStepLabel show={step.phase === 'current'} />
+      )}
+      {shown.has('phase') && (
         <PhaseControl
           api={api}
           identity={identity}
@@ -116,22 +96,19 @@ function LiveConsole({
           questionCount={questions.length}
           onChanged={adopt}
         />
-      </div>
+      )}
       {/* 提交狀況來自同步狀態（快照＋submission 事件），不呼叫 GET /submissions（T058）。 */}
-      <div data-step={step.monitor} className={STEP_CLASS}>
-        <NextStepLabel show={step.monitor === 'current'} />
+      {shown.has('monitor') && (
         <SubmissionMonitor
           api={api}
           identity={identity}
           phase={state.phase}
           questions={questions}
+          groupCount={state.groupCount}
           submissions={state.submissions ?? []}
         />
-      </div>
-      <div data-step={step.export} className={STEP_CLASS}>
-        <NextStepLabel show={step.export === 'current'} />
-        <ResultsExport api={api} identity={identity} phase={state.phase} />
-      </div>
+      )}
+      {shown.has('export') && <ResultsExport api={api} identity={identity} phase={state.phase} />}
     </main>
   );
 }

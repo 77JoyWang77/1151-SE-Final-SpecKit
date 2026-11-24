@@ -18,8 +18,8 @@ package "共用視覺基礎（U1）" {
 }
 
 package "首頁（U2）" {
-  [老師區：建立活動、老師重新登入] as HomeTeacher
-  [學生區：加入活動] as HomeStudent
+  [我是老師：建立新活動／重新登入（分頁）] as HomeTeacher
+  [我是學生：加入活動] as HomeStudent
 }
 
 package "老師端（U3）" {
@@ -42,10 +42,10 @@ Student --> HomeStudent
 HomeTeacher --> TInfo : 建立或重新登入後
 HomeStudent --> SInfo : 加入後
 
-TInfo -down-> TImport : 1. 匯入
-TImport -down-> TPhase : 2. 開啟
-TPhase -down-> TMonitor : 3. 監看
-TMonitor -down-> TResults : 4. 結束後
+TInfo -down-> TImport : 尚未開始：匯入
+TImport -down-> TPhase : 開啟
+TPhase -down-> TMonitor : 進行中：結束＋監看
+TMonitor -down-> TResults : 已結束：結果＋匯出
 
 SInfo -down-> SForm
 SForm -down-> SReceived
@@ -73,4 +73,7 @@ note right of TInfo
 end note
 Theme ..> Tokens : 覆寫系統配色（FR-022）
 Motion ..> Controls : FR-023
+note bottom of TResults
+  每個階段只顯示當下會用到的區塊（FR-009）
+end note
 @enduml

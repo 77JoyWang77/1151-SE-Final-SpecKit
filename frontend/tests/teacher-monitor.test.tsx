@@ -183,6 +183,25 @@ describe('SubmissionMonitor：結束後的結果（FR-020）', () => {
     expect(kinds).toEqual(['winner', 'winner', 'none']);
   });
 
+  it('點選題目才顯示完整答案，再點一次收起（使用者要求）', async () => {
+    renderMonitor({ phase: 'ENDED' });
+    const list = await screen.findByRole('list', { name: '搶答結果' });
+    const tiles = within(list).getAllByRole('button');
+    expect(tiles).toHaveLength(3);
+    expect(tiles.every((b) => b.getAttribute('aria-pressed') === 'false')).toBe(true);
+    const detail = () => document.querySelector('.result-detail')!;
+    expect(detail().hasAttribute('data-empty')).toBe(true);
+    fireEvent.click(tiles[1]!);
+    expect(tiles[1]!.getAttribute('aria-pressed')).toBe('true');
+    expect(detail().textContent).toContain('第 2 題');
+    expect(detail().textContent).toContain('第 1 組');
+    expect(detail().textContent).toContain('子一／子二');
+    fireEvent.click(tiles[1]!);
+    expect(detail().hasAttribute('data-empty')).toBe(true);
+    fireEvent.click(tiles[2]!);
+    expect(detail().textContent).toContain('無人作答');
+  });
+
   it('取得結果失敗時顯示訊息與「重試」', async () => {
     const getResults = vi
       .fn()
@@ -404,9 +423,8 @@ describe('TeacherConsole：以 SSE 即時更新（T058）', () => {
     });
     await connect(api);
     await waitFor(() => expect(screen.getByTestId('phase').textContent).toBe('進行中'));
-    expect(
-      (screen.getByRole('button', { name: '匯出至 Guided Notes' }) as HTMLButtonElement).disabled,
-    ).toBe(true);
+    // 002 FR-009：進行中不顯示匯出區塊（原本為停用），結束前仍無法匯出。
+    expect(screen.queryByRole('button', { name: '匯出至 Guided Notes' })).toBeNull();
 
     await act(async () => FakeEventSource.current().emit('phase', { phase: 'ENDED', version: 11 }));
     expect(screen.getByTestId('phase').textContent).toBe('已結束');

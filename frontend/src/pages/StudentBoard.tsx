@@ -89,9 +89,8 @@ function LiveBoard({
       {state.phase === 'NOT_STARTED' && (
         <FeedbackMessage kind="notice">等待老師開始搶答。</FeedbackMessage>
       )}
-      {state.phase === 'ENDED' && (
-        <FeedbackMessage kind="notice">搶答已結束，僅提供結果檢視。</FeedbackMessage>
-      )}
+      {/* 已結束：階段標示已說明，這段文字只留給螢幕閱讀器（使用者要求不在畫面上重複）。 */}
+      {state.phase === 'ENDED' && <p className="sr-only">搶答已結束，僅提供結果檢視。</p>}
       {/* 等待時列出題號與格數（001 V16）；開始後下拉選單已列出題號，只在畫面上隱藏以免重複，
           清單仍在 DOM，螢幕閱讀器與 001 的重連檢查不受影響（research U-D12）。 */}
       <div data-question-list className={state.phase === 'NOT_STARTED' ? undefined : 'sr-only'}>
@@ -105,15 +104,18 @@ function LiveBoard({
           本組已送出 {submittedCount} / {state.questions.length} 題
         </p>
       )}
-      <BuzzInForm
-        api={api}
-        identity={identity}
-        phase={state.phase}
-        questions={state.questions}
-        mySubmissions={state.mySubmissions ?? []}
-        syncVersion={state.version}
-        onAccepted={handleAccepted}
-      />
+      {/* 結束後不再顯示作答表單：本組的答案與順位改由下方結果區塊呈現（使用者要求）。 */}
+      {state.phase !== 'ENDED' && (
+        <BuzzInForm
+          api={api}
+          identity={identity}
+          phase={state.phase}
+          questions={state.questions}
+          mySubmissions={state.mySubmissions ?? []}
+          syncVersion={state.version}
+          onAccepted={handleAccepted}
+        />
+      )}
       {state.phase === 'ENDED' && <StudentResults api={api} identity={identity} />}
     </>
   );

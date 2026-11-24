@@ -8,7 +8,7 @@ import { PHASE_LABEL } from '../SessionStatus';
 // size="lg"：老師端活動資訊的大字版本（投影可讀，FR-008）。class 須為完整字串，Tailwind 才掃得到。
 const SIZE = {
   md: 'gap-2 px-3 py-1 text-sm before:size-2.5',
-  lg: 'gap-2.5 px-4 py-1.5 text-2xl md:text-3xl before:size-3.5',
+  lg: 'gap-2 px-3.5 py-1 text-lg before:size-2.5',
 } as const;
 
 export function PhaseBadge({ phase, size = 'md' }: { phase: Phase; size?: keyof typeof SIZE }) {

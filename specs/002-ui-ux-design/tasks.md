@@ -33,6 +33,7 @@
 | US1 的老師端、US2 的活動資訊、US4 | U3 老師端 | `feat/ui-teacher-console` | T015–T018、T020–T022、T027–T029、T036–T040 | U1、`feat/monitor-collapse` |
 | US3、US5 | U4 學生端 | `feat/ui-student-board` | T030–T035、T041–T044 | U1 |
 | Phase 9（FR-022） | U1 配色切換 | `feat/theme-toggle` | T052–T057 | `feat/ui-palette` |
+| Phase 12（FR-007～FR-009） | U2–U4 依階段顯示與圖表 | `feat/ui-polish` | T070–T074 | — |
 | Phase 11（FR-019） | U1–U4 單一色系與簡化 | `feat/ui-polish` | T065–T068 | `feat/ui-motion` |
 | Phase 10（FR-023） | U1、U3 動畫與準則 | `feat/ui-motion` | T058–T064 | `feat/theme-toggle` |
 
@@ -351,6 +352,18 @@
 - [X] T067 `PhaseBadge` 改用 `.phase-badge`；`QuestionImport`、`QuestionList`、`SubmissionMonitor` 的標籤改用 `.chip-list`；監看表格的題號、組別、名次不換行；勝者列改主色淡底；學生端活動資訊改為與老師端相同的版面
 - [X] T069 `frontend/src/pages/StudentBoard.tsx`：題號清單只在「尚未開始」時顯示於畫面，之後外層加 `sr-only`（仍在 DOM）；「本組已送出 X / Y 題」移到搶答表單之前；`frontend/tests/student-phase.test.tsx` 新增對應測試（research U-D12）
 - [ ] T068 以無頭 Chrome 或瀏覽器重新截圖檢查淺色、深色與 390px 寬度，並更新 `diagrams/ui-class.puml`（若圖上的狀態說明需配合調整）
+
+---
+
+## Phase 12: 追加——依階段顯示、圖表化結果與首頁分頁（FR-007～FR-009，U2–U4）
+
+**Goal**: 依使用者逐項回饋簡化畫面（research U-D13）
+
+- [X] T070 `frontend/src/pages/current-step.ts` 改為 `visibleSteps(phase)`；`TeacherConsole.tsx` 只顯示該階段的區塊，移除「下一步」與步驟強弱樣式；階段標示與學生端同大小；測試 `current-step.test.ts`、`teacher-flow.test.tsx` 改寫；001 的 3 處斷言改為「不顯示」（spec SC-006）
+- [X] T071 `SubmissionMonitor.tsx`：作答組數直條圖、各組搶答成功題數橫條圖、可點選看答案的結果格子；結束後結果在作答明細之前；表格捲動區與下一區塊的間距；`teacher-monitor.test.tsx` 新增點選測試
+- [X] T072 學生端：結束後不顯示作答表單（001 的 2 處斷言改為「沒有作答表單」）、「本組的答案與順位」獨立且表格式排列、「每題搶答成功」點選看答案、「搶答已結束」只留給螢幕閱讀器；提醒訊息底色加深（淺色下與頁面底色區分）
+- [X] T073 首頁：`components/ui/Tabs.tsx`（WAI-ARIA tabs）＋「我是學生／我是老師」與「建立新活動／重新登入」；`home-layout.test.tsx` 改寫並新增分頁、方向鍵、保留輸入的測試
+- [ ] T074 重新截圖檢查（淺色、深色、390px）並更新 `diagrams/ui-component.puml`（首頁分頁、老師端依階段顯示），重新產生 PNG
 
 ---
 

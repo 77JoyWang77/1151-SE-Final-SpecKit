@@ -25,65 +25,67 @@ function sectionOf(headingText: string): HTMLElement {
   return h2.closest('section') as HTMLElement;
 }
 
-describe('首頁分組（FR-007）', () => {
-  it('老師區含「建立活動」「重新登入」兩個區塊，學生區含「加入活動」，且位於 home-grid 內', () => {
-    const { container } = renderHome();
-    const grid = container.querySelector('.home-grid') as HTMLElement;
-    expect(grid).not.toBeNull();
-    const areas = Array.from(grid.children) as HTMLElement[];
-    expect(areas).toHaveLength(2);
-    const [teacherArea, studentArea] = areas as [HTMLElement, HTMLElement];
+// 002 FR-007（使用者後續要求修改）：以「我是學生／我是老師」切換身分，老師再以分頁區分兩種方式。
+describe('首頁身分切換（FR-007）', () => {
+  const tab = (name: string) => screen.getByRole('tab', { name });
+  const panelOf = (name: string) =>
+    document.getElementById(tab(name).getAttribute('aria-controls')!)!;
 
-    const create = sectionOf('老師：建立活動');
-    const login = sectionOf('老師：重新登入');
-    const join = sectionOf('學生：加入活動');
-    expect(teacherArea.contains(create)).toBe(true);
-    expect(teacherArea.contains(login)).toBe(true);
-    expect(teacherArea.contains(join)).toBe(false);
-    expect(studentArea.contains(join)).toBe(true);
+  it('預設為學生：學生面板啟用，老師面板 inert', () => {
+    renderHome();
+    expect(tab('我是學生').getAttribute('aria-selected')).toBe('true');
+    expect(tab('我是老師').getAttribute('aria-selected')).toBe('false');
+    expect(panelOf('我是學生').hasAttribute('inert')).toBe(false);
+    expect(panelOf('我是老師').hasAttribute('inert')).toBe(true);
+    expect(panelOf('我是學生').contains(sectionOf('學生：加入活動'))).toBe(true);
   });
 
-  it('兩區上方各有一行非標題的小字說明', () => {
-    const { container } = renderHome();
-    const [teacherArea, studentArea] = Array.from(
-      (container.querySelector('.home-grid') as HTMLElement).children,
-    ) as [HTMLElement, HTMLElement];
-    const teacherHint = screen.getByText('老師使用');
-    const studentHint = screen.getByText('學生使用');
-    expect(teacherArea.contains(teacherHint)).toBe(true);
-    expect(studentArea.contains(studentHint)).toBe(true);
-    for (const el of [teacherHint, studentHint]) {
-      expect(el.closest('h1,h2,h3,h4,h5,h6')).toBeNull();
-    }
+  it('切到老師：預設「建立新活動」，可切到「重新登入」', () => {
+    renderHome();
+    fireEvent.click(tab('我是老師'));
+    expect(panelOf('我是老師').hasAttribute('inert')).toBe(false);
+    expect(panelOf('我是學生').hasAttribute('inert')).toBe(true);
+    expect(panelOf('建立新活動').contains(sectionOf('老師：建立活動'))).toBe(true);
+    expect(panelOf('重新登入').hasAttribute('inert')).toBe(true);
+    fireEvent.click(tab('重新登入'));
+    expect(panelOf('重新登入').hasAttribute('inert')).toBe(false);
+    expect(panelOf('重新登入').contains(sectionOf('老師：重新登入'))).toBe(true);
+    expect(panelOf('建立新活動').hasAttribute('inert')).toBe(true);
   });
 
-  it('不新增標題：維持一個 h1 與三個 h2', () => {
+  it('方向鍵切換分頁並移動焦點；未選取的分頁不在 Tab 順序中', () => {
+    renderHome();
+    const student = tab('我是學生');
+    expect(student.tabIndex).toBe(0);
+    expect(tab('我是老師').tabIndex).toBe(-1);
+    fireEvent.keyDown(student, { key: 'ArrowRight' });
+    expect(tab('我是老師').getAttribute('aria-selected')).toBe('true');
+    expect(document.activeElement).toBe(tab('我是老師'));
+    fireEvent.keyDown(tab('我是老師'), { key: 'Home' });
+    expect(tab('我是學生').getAttribute('aria-selected')).toBe('true');
+  });
+
+  it('切換分頁保留已輸入的內容', () => {
+    renderHome();
+    fireEvent.change(screen.getByLabelText('活動代碼'), { target: { value: 'ABC123' } });
+    fireEvent.click(tab('我是老師'));
+    fireEvent.click(tab('我是學生'));
+    expect((screen.getByLabelText('活動代碼') as HTMLInputElement).value).toBe('ABC123');
+  });
+
+  it('不新增可見標題：維持一個 h1 與三個 h2（h2 由分頁取代，只留給螢幕閱讀器）', () => {
     renderHome();
     expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
     expect(screen.getAllByRole('heading', { level: 2 })).toHaveLength(3);
-    expect(screen.getAllByRole('heading')).toHaveLength(4);
-  });
-
-  it('三個 section 都套用 card', () => {
-    renderHome();
-    for (const name of ['老師：建立活動', '老師：重新登入', '學生：加入活動']) {
-      expect(sectionOf(name).classList.contains('card')).toBe(true);
-    }
   });
 });
 
 describe('主要按鈕（FR-004）', () => {
-  it('「建立活動」「加入活動」為主要按鈕；「老師重新登入」不是', () => {
+  it('每個分頁的送出按鈕都是主要按鈕', () => {
     renderHome();
-    expect(screen.getByRole('button', { name: '建立活動' }).classList.contains('btn-primary')).toBe(
-      true,
-    );
-    expect(screen.getByRole('button', { name: '加入活動' }).classList.contains('btn-primary')).toBe(
-      true,
-    );
-    expect(
-      screen.getByRole('button', { name: '老師重新登入' }).classList.contains('btn-primary'),
-    ).toBe(false);
+    for (const name of ['建立活動', '加入活動', '老師重新登入']) {
+      expect(screen.getByRole('button', { name }).classList.contains('btn-primary')).toBe(true);
+    }
   });
 });
 
