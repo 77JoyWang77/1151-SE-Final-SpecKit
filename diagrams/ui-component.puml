@@ -24,7 +24,7 @@ package "老師端（U3，投影）" {
   [活動資訊：活動代碼（大字）＋階段] as TInfo
   [匯入題目與題號清單] as TImport
   [開始／結束搶答] as TPhase
-  [作答狀況（篩選、排序、名次）] as TMonitor
+  [作答狀況（篩選、排序、名次；進行中答案預設遮蔽）] as TMonitor
   [結果與匯出（勝者、無人作答、匯出、下載 CSV）] as TResults
 }
 
