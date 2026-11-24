@@ -3,6 +3,7 @@ import { ApiError, type ApiClient } from '../api/client';
 import { clearIdentity } from '../api/session-store';
 import type { ExportResponse, Identity, Phase } from '../api/types';
 import { navigate } from '../router';
+import { FeedbackMessage } from './ui/FeedbackMessage';
 
 // 老師端匯出結果（T069：匯出至 Guided Notes；T083：下載 CSV）。FR-005～FR-007、FR-026。
 // 兩者都只在 ENDED 可用；按鈕停用只是即時提示，階段與權限一律由伺服器判定。
@@ -94,41 +95,58 @@ export function ResultsExport({ api, identity, phase }: Props) {
   const noSubmission = result?.skipped.filter((s) => s.reason === 'NO_SUBMISSION') ?? [];
 
   return (
-    <section aria-labelledby="export-heading">
+    <section aria-labelledby="export-heading" className="card">
       <h2 id="export-heading">匯出結果</h2>
-      {!ended && <p>搶答結束後才能匯出結果。</p>}
+      {!ended && <FeedbackMessage kind="notice">搶答結束後才能匯出結果。</FeedbackMessage>}
 
-      <button type="button" onClick={runExport} disabled={!ended || exporting}>
-        匯出至 Guided Notes
-      </button>
-      <button type="button" onClick={downloadCsv} disabled={!ended || csvBusy}>
-        下載 CSV
-      </button>
+      <div className="flex flex-wrap gap-2">
+        <button
+          type="button"
+          className="btn-primary"
+          onClick={runExport}
+          disabled={!ended || exporting}
+        >
+          匯出至 Guided Notes
+        </button>
+        <button type="button" onClick={downloadCsv} disabled={!ended || csvBusy}>
+          下載 CSV
+        </button>
+      </div>
 
-      {exporting && <p>匯出中…</p>}
+      {exporting && <FeedbackMessage kind="busy">匯出中…</FeedbackMessage>}
       {result && (
         <div>
-          <p role="status">已寫入 {result.written.length} 題。</p>
+          <FeedbackMessage kind="success" role="status">
+            已寫入 {result.written.length} 題。
+          </FeedbackMessage>
           {notFound.length > 0 && (
-            <p>
+            <FeedbackMessage kind="notice">
               第 {questionList(notFound.map((s) => s.question))}{' '}
               題在文件中找不到對應的填空格，未寫入，請確認文件版面。
-            </p>
+            </FeedbackMessage>
           )}
           {noSubmission.length > 0 && (
-            <p>第 {questionList(noSubmission.map((s) => s.question))} 題無人作答，保持原狀。</p>
+            <FeedbackMessage kind="notice">
+              第 {questionList(noSubmission.map((s) => s.question))} 題無人作答，保持原狀。
+            </FeedbackMessage>
           )}
         </div>
       )}
       {exportState.kind === 'error' && (
         <div>
-          <p role="alert">{exportState.message}</p>
+          <FeedbackMessage kind="error" role="alert">
+            {exportState.message}
+          </FeedbackMessage>
           <button type="button" onClick={runExport}>
             重試
           </button>
         </div>
       )}
-      {csvError && <p role="alert">{csvError}</p>}
+      {csvError && (
+        <FeedbackMessage kind="error" role="alert">
+          {csvError}
+        </FeedbackMessage>
+      )}
     </section>
   );
 }

@@ -4,12 +4,22 @@ import { useLiveState } from '../api/live-state';
 import { useRestoredSession } from '../api/session-store';
 import type { Identity, QuestionInfo, SessionState } from '../api/types';
 import { PhaseControl } from '../components/PhaseControl';
-import { PHASE_LABEL, SessionPending } from '../components/SessionStatus';
+import { SessionPending } from '../components/SessionStatus';
+import { PhaseBadge } from '../components/ui/PhaseBadge';
 import { QuestionImport } from '../components/QuestionImport';
 import { ResultsExport } from '../components/ResultsExport';
 import { SubmissionMonitor } from '../components/SubmissionMonitor';
+import { currentStep } from './current-step';
 
 // 老師端（T018 空殼＋T019 恢復＋T038 匯入＋T046 階段控制＋T058 監看＋T069／T083 匯出）。
+
+/**
+ * 流程步驟的區塊外觀（002 FR-009；data-model §2；ui-contract §2.4）：
+ * current＝主色粗左框線＋陰影、done＝一般外框、upcoming＝虛線外框、無陰影、canvas 底色。
+ * 只改區塊外框、陰影與底色，不改文字顏色、不使用 opacity，以免削弱對比（FR-014）。
+ */
+const STEP_CLASS =
+  'data-[step=current]:*:border-l-8 data-[step=current]:*:border-l-primary data-[step=current]:*:shadow-md data-[step=upcoming]:*:border-dashed data-[step=upcoming]:*:bg-canvas data-[step=upcoming]:*:shadow-none';
 
 export function TeacherConsole({ api }: { api: ApiClient }) {
   const session = useRestoredSession('TEACHER', api);
@@ -43,43 +53,71 @@ function LiveConsole({
 
   const questions =
     imported && state.version <= imported.atVersion ? imported.questions : state.questions;
+  // 002 FR-009：依流程排列，並以 data-step 標出目前該做的步驟（只影響外觀，不停用任何控制項）。
+  const step = currentStep(state.phase, questions.length);
 
   return (
     <main>
       <h1>老師端</h1>
-      <dl>
-        <dt>活動代碼</dt>
-        <dd data-testid="session-code">{state.code}</dd>
-        <dt>階段</dt>
-        <dd data-testid="phase">{PHASE_LABEL[state.phase]}</dd>
-        <dt>組數</dt>
-        <dd>{state.groupCount}</dd>
-        <dt>題數</dt>
-        <dd data-testid="question-count">{questions.length}</dd>
+      {/* 活動資訊（FR-008）：投影時活動代碼與階段要讓全班看清楚；寬螢幕時固定在頂端（session-info）。 */}
+      <dl className="session-info grid grid-cols-2 gap-x-6 gap-y-3 md:grid-cols-4">
+        <div className="col-span-2 min-w-0">
+          <dt className="text-sm text-ink-muted">活動代碼</dt>
+          <dd
+            data-testid="session-code"
+            className="font-mono text-display leading-none font-bold tracking-widest"
+          >
+            {state.code}
+          </dd>
+        </div>
+        <div className="col-span-2 min-w-0 md:self-end">
+          <dt className="text-sm text-ink-muted">階段</dt>
+          <dd data-testid="phase">
+            <PhaseBadge phase={state.phase} size="lg" />
+          </dd>
+        </div>
+        <div>
+          <dt className="text-sm text-ink-muted">組數</dt>
+          <dd className="text-xl tabular-nums">{state.groupCount}</dd>
+        </div>
+        <div>
+          <dt className="text-sm text-ink-muted">題數</dt>
+          <dd data-testid="question-count" className="text-xl tabular-nums">
+            {questions.length}
+          </dd>
+        </div>
       </dl>
-      <PhaseControl
-        api={api}
-        identity={identity}
-        phase={state.phase}
-        questionCount={questions.length}
-        onChanged={adopt}
-      />
-      <QuestionImport
-        api={api}
-        identity={identity}
-        phase={state.phase}
-        questions={questions}
-        onImported={(list) => setImported({ questions: list, atVersion: state.version })}
-      />
+      <div data-step={step.import} className={STEP_CLASS}>
+        <QuestionImport
+          api={api}
+          identity={identity}
+          phase={state.phase}
+          questions={questions}
+          onImported={(list) => setImported({ questions: list, atVersion: state.version })}
+        />
+      </div>
+      <div data-step={step.phase} className={STEP_CLASS}>
+        <PhaseControl
+          api={api}
+          identity={identity}
+          phase={state.phase}
+          questionCount={questions.length}
+          onChanged={adopt}
+        />
+      </div>
       {/* 提交狀況來自同步狀態（快照＋submission 事件），不呼叫 GET /submissions（T058）。 */}
-      <SubmissionMonitor
-        api={api}
-        identity={identity}
-        phase={state.phase}
-        questions={questions}
-        submissions={state.submissions ?? []}
-      />
-      <ResultsExport api={api} identity={identity} phase={state.phase} />
+      <div data-step={step.monitor} className={STEP_CLASS}>
+        <SubmissionMonitor
+          api={api}
+          identity={identity}
+          phase={state.phase}
+          questions={questions}
+          submissions={state.submissions ?? []}
+        />
+      </div>
+      <div data-step={step.export} className={STEP_CLASS}>
+        <ResultsExport api={api} identity={identity} phase={state.phase} />
+      </div>
     </main>
   );
 }
