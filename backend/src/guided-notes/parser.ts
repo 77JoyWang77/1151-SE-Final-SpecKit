@@ -65,9 +65,46 @@ export function locateQuestions(values: string[][], merges: CellMerge[]): Locate
     return m ? { start: m.startCol, end: m.endCol } : { start: col, end: col + 1 };
   };
 
-  const header = findHeader(values, text, colSpan);
-  if (!header) return null;
-  const { row: headerRow, questionCol, answerCol } = header;
+  // 依序嘗試每個候選表頭，採用第一個「其下真的找得到題目」的表頭；說明列即使以關鍵字開頭，
+  // 其下沒有題目也不會被採用。
+  const headers = findHeaders(values, text, colSpan);
+  if (headers.length === 0) return null;
+  for (const header of headers) {
+    const questions = scanQuestions(values, merges, header, text, mergeAt);
+    if (questions.length > 0) return questions;
+  }
+  return [];
+}
+
+/** 在表頭之下逐題定位。 */
+function scanQuestions(
+  values: string[][],
+  merges: CellMerge[],
+  header: Header,
+  text: (row: number, col: number) => string,
+  mergeAt: (row: number, col: number) => CellMerge | undefined,
+): LocatedQuestion[] {
+  const { row: headerRow, questionCol, answerCol, textCol } = header;
+  /** 題目欄在這些列中是否有文字（被合併蓋住的儲存格看合併範圍左上角）。 */
+  const hasQuestionText = (rows: Span) => {
+    for (let r = rows.start; r < rows.end; r++) {
+      const m = mergeAt(r, textCol!);
+      if (text(m ? m.startRow : r, m ? m.startCol : textCol!) !== '') return true;
+    }
+    return false;
+  };
+  /**
+   * 作答欄在這些列中是否有「有結構」的作答格：從作答欄開始、跨欄或跨列的合併儲存格。
+   * 課程範本的作答格都是合併儲存格，老師即使清空題目文字，作答格仍在；頁尾的頁碼列則沒有。
+   */
+  const hasStructuredAnswer = (rows: Span) =>
+    merges.some(
+      (m) =>
+        m.startCol === answerCol &&
+        m.startRow >= rows.start &&
+        m.startRow < rows.end &&
+        (m.endCol - m.startCol > 1 || m.endRow - m.startRow > 1),
+    );
 
   const questions: LocatedQuestion[] = [];
   let row = headerRow + 1;
@@ -84,6 +121,14 @@ export function locateQuestions(values: string[][], merges: CellMerge[]): Locate
     const rows: Span = numberMerge
       ? { start: numberMerge.startRow, end: numberMerge.endRow }
       : { start: row, end: row + 1 };
+
+    // 表頭有「題目」欄時，排除表格下方的頁碼、分數等數字（否則匯出會把答案寫到頁尾那一列）：
+    // 題目欄有文字，或作答欄有合併的作答格，才算一題。只看其中一項會誤刪題目文字被清空的題目
+    // （FR-003 題數須與文件一致）。沒有「題目」欄的學習單維持原規則。
+    if (textCol !== undefined && !hasQuestionText(rows) && !hasStructuredAnswer(rows)) {
+      row = rows.end;
+      continue;
+    }
 
     const blanks: string[] = [];
     for (let r = rows.start; r < rows.end; r++) {
@@ -130,24 +175,39 @@ function noQuestions(): ParseResult {
   };
 }
 
-function findHeader(
+interface Header {
+  row: number;
+  questionCol: number;
+  answerCol: number;
+  /** 「題目」欄；表頭沒有此欄時為 undefined。 */
+  textCol: number | undefined;
+}
+
+/**
+ * 前 HEADER_SCAN_ROWS 列中所有候選表頭列，由上到下：同列有以「題號」開頭與以「作答」開頭的
+ * 不同儲存格（例：「題號」「作答」「作答區」）。只是「包含」關鍵字的說明文字（例：「請依題號順序」）不算。
+ */
+function findHeaders(
   values: string[][],
   text: (row: number, col: number) => string,
   colSpan: (row: number, col: number) => Span,
-): { row: number; questionCol: number; answerCol: number } | null {
+): Header[] {
+  const headers: Header[] = [];
   const limit = Math.min(values.length, HEADER_SCAN_ROWS);
   for (let row = 0; row < limit; row++) {
     const width = values[row]?.length ?? 0;
     let questionCol = -1;
     let answerCol = -1;
+    let textCol: number | undefined;
     for (let col = 0; col < width; col++) {
       const value = text(row, col);
-      if (questionCol < 0 && value.includes('題號')) questionCol = colSpan(row, col).start;
-      if (answerCol < 0 && value.includes('作答')) answerCol = colSpan(row, col).start;
+      if (questionCol < 0 && value.startsWith('題號')) questionCol = colSpan(row, col).start;
+      if (answerCol < 0 && value.startsWith('作答')) answerCol = colSpan(row, col).start;
+      if (textCol === undefined && value.startsWith('題目')) textCol = colSpan(row, col).start;
     }
     if (questionCol >= 0 && answerCol >= 0 && questionCol !== answerCol) {
-      return { row, questionCol, answerCol };
+      headers.push({ row, questionCol, answerCol, textCol });
     }
   }
-  return null;
+  return headers;
 }

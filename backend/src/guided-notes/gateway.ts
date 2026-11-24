@@ -28,6 +28,7 @@ export type GuidedNotesErrorCode =
   | 'INVALID_URL' // 無效連結
   | 'NO_ACCESS' // 無權存取
   | 'READ_FAILED' // 讀取失敗
+  | 'AUTH_FAILED' // 伺服器的 Google 憑證未設定、格式錯誤、已失效或被撤銷
   | 'WRITE_FAILED'; // 寫入失敗（可重試）
 
 export class GuidedNotesError extends Error {
