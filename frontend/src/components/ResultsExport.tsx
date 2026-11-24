@@ -74,8 +74,12 @@ export function ResultsExport({ api, identity, phase }: Props) {
       const a = document.createElement('a');
       a.href = url;
       a.download = `buzz-in-${identity.code}-results.csv`;
+      // 部分瀏覽器（例如 Firefox）只會對已加入頁面的連結觸發下載；點擊後才移除。
+      document.body.appendChild(a);
       a.click();
-      URL.revokeObjectURL(url);
+      a.remove();
+      // 下載是非同步開始的：立刻釋放檔案網址可能讓瀏覽器還沒讀取就失效，因此延後釋放。
+      setTimeout(() => URL.revokeObjectURL(url), 100);
     } catch (err) {
       if (!mounted.current) return;
       if (isIdentityLost(err)) return handleIdentityLost();

@@ -51,6 +51,8 @@ const csvButton = () => screen.getByRole('button', { name: '下載 CSV' });
 let createObjectURL: ReturnType<typeof vi.fn>;
 let revokeObjectURL: ReturnType<typeof vi.fn>;
 let clicked: HTMLAnchorElement[];
+/** 每次點擊當下：連結是否已在頁面上、檔案網址是否已被釋放。 */
+let atClick: Array<{ inDocument: boolean; revokedRightAfter?: boolean }>;
 
 beforeEach(() => {
   window.sessionStorage.clear();
@@ -60,10 +62,19 @@ beforeEach(() => {
   revokeObjectURL = vi.fn();
   Object.assign(URL, { createObjectURL, revokeObjectURL });
   clicked = [];
+  atClick = [];
   vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (
     this: HTMLAnchorElement,
   ) {
     clicked.push(this);
+    const entry: { inDocument: boolean; revokedRightAfter?: boolean } = {
+      inDocument: this.isConnected,
+    };
+    atClick.push(entry);
+    // 點擊後同一段程式若立刻釋放檔案網址，到下一個 microtask 時就已被呼叫。
+    queueMicrotask(() => {
+      entry.revokedRightAfter = revokeObjectURL.mock.calls.length > 0;
+    });
   });
 });
 
@@ -209,7 +220,16 @@ describe('ResultsExport：下載 CSV（T083）', () => {
     expect(a.download).toBe('buzz-in-ABC123-results.csv');
     expect(a.href).not.toContain('teacher-secret-token');
     expect(createObjectURL).toHaveBeenCalledWith(expect.any(Blob));
-    expect(revokeObjectURL).toHaveBeenCalledWith('blob:fake-url');
+    await waitFor(() => expect(revokeObjectURL).toHaveBeenCalledWith('blob:fake-url'));
+  });
+
+  it('點擊時連結已加入頁面、檔案網址尚未釋放（部分瀏覽器否則不會下載）；之後移除連結並釋放', async () => {
+    renderPanel();
+    fireEvent.click(csvButton());
+    await waitFor(() => expect(clicked).toHaveLength(1));
+    expect(atClick[0]).toEqual({ inDocument: true, revokedRightAfter: false });
+    expect(clicked[0]!.isConnected).toBe(false);
+    await waitFor(() => expect(revokeObjectURL).toHaveBeenCalledWith('blob:fake-url'));
   });
 
   it('下載中按鈕停用、不能重複下載', async () => {
