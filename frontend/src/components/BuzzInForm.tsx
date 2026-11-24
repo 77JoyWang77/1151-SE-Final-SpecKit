@@ -111,8 +111,13 @@ export function BuzzInForm({ api, identity, phase, questions, mySubmissions, onA
       });
     } catch (err) {
       if (!mounted.current) return;
-      if (err instanceof ApiError && (err.status === 401 || err.status === 404)) {
-        // 與重新整理時的身分恢復一致：身分失效或活動不存在 → 清除並回 Home。
+      // 與重新整理時的身分恢復一致：身分失效或活動不存在 → 清除並回 Home。
+      // 送出時的 404 也可能是 UNKNOWN_QUESTION（題號清單過期），那只是這一題的錯誤，
+      // 不能因此登出（否則學生要重新加入，其他題未送出的草稿也會遺失），改為顯示伺服器訊息。
+      const identityLost =
+        err instanceof ApiError &&
+        (err.status === 401 || (err.status === 404 && err.code === 'NOT_FOUND'));
+      if (identityLost) {
         clearIdentity();
         navigate('/', { replace: true });
         return;
