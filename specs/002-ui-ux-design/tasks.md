@@ -312,7 +312,7 @@
 - [X] T054 建立 `frontend/src/theme.ts`：型別 `ThemeChoice = 'system' | 'light' | 'dark'`、`readTheme()`（try/catch，不合法或失敗回傳 `system`）、`applyTheme(choice)`（設定或移除 `<html>` 的 `data-theme`）、`saveTheme(choice)`（try/catch，失敗回傳 false）
 - [X] T055 修改 `frontend/src/styles/tokens.css`：深色 media 區塊改為 `:root:not([data-theme='light'])`，新增內容相同的 `:root[data-theme='dark']`（含 `color-scheme: dark`），並加 `:root[data-theme='light'] { color-scheme: light; }`；在 `frontend/index.html` `<head>` 最前面加內嵌腳本（只讀 `buzz-in.theme`，`light`／`dark` 才設定屬性，全部包在 try/catch）
 - [X] T056 建立 `frontend/src/components/ui/ThemeToggle.tsx`：單一圓形圖示按鈕（淺色顯示太陽、深色顯示月亮，SVG 以 `currentColor` 繪製並 `aria-hidden`），`aria-label="深色模式"`＋`aria-pressed`，`title` 提示「切換為深色／淺色」；尚未切換過時跟著系統設定變化；並在 `frontend/src/App.tsx` 於各頁內容之上加一列靠右的工具列放置它（不放進各頁的 `<main>`，不改變各頁既有結構）（FR-022、FR-013）
-- [ ] T057 在 `frontend/tests/a11y.test.tsx` 加入含配色切換的首頁案例；執行全部前端測試、lint、build；在瀏覽器確認三種選擇、重新整理不閃現、隱私視窗中切換仍有效
+- [X] T057 在 `frontend/tests/a11y.test.tsx` 加入含配色切換的首頁案例；執行全部前端測試、lint、build；在瀏覽器確認三種選擇、重新整理不閃現、隱私視窗中切換仍有效
 
 **Checkpoint**: 配色切換完成；同步更新 `diagrams/ui-component.puml`、`ui-class.puml` 並重新產生 PNG（constitution I），並於 issue #8 告知 OpenSpec 組新增的配色切換（T050 已告知 FR-020，FR-022 須另行補充）。
 
@@ -337,7 +337,7 @@
 - [X] T061 修改 `frontend/src/components/SubmissionMonitor.tsx`：展開時內容外層加 `.reveal`，切換按鈕加旋轉箭頭（`aria-hidden`）；收起邏輯不變
 - [X] T062 修改 `frontend/src/components/ui/ThemeToggle.tsx`：太陽與月亮疊放、以 `opacity` 交替（150ms）
 - [X] T063 修改 `frontend/src/pages/TeacherConsole.tsx`：`current` 區塊右上角加「下一步」標籤；`STEP_CLASS` 改為只作用於區塊本身（`[&>section]`），標籤不受框線樣式影響
-- [ ] T064 執行全部前端測試、lint、build；在瀏覽器以一般與「減少動態效果」兩種設定檢查四種動畫，並同步更新 `diagrams/ui-component.puml`（重新產生 PNG）
+- [X] T064 執行全部前端測試、lint、build；在瀏覽器以一般與「減少動態效果」兩種設定檢查四種動畫，並同步更新 `diagrams/ui-component.puml`（重新產生 PNG）
 
 ---
 
@@ -351,7 +351,7 @@
 - [X] T066 改寫 `frontend/src/styles/tokens.css` 為單一色系並移除 `primary-2`；`app.css` 移除漸層與背景光暈、停用按鈕改實線淡底、新增 `.phase-badge` 與 `.chip-list`；`design-tokens.test.ts` 移除 `primary-2` 對比
 - [X] T067 `PhaseBadge` 改用 `.phase-badge`；`QuestionImport`、`QuestionList`、`SubmissionMonitor` 的標籤改用 `.chip-list`；監看表格的題號、組別、名次不換行；勝者列改主色淡底；學生端活動資訊改為與老師端相同的版面
 - [X] T069 `frontend/src/pages/StudentBoard.tsx`：題號清單只在「尚未開始」時顯示於畫面，之後外層加 `sr-only`（仍在 DOM）；「本組已送出 X / Y 題」移到搶答表單之前；`frontend/tests/student-phase.test.tsx` 新增對應測試（research U-D12）
-- [ ] T068 以無頭 Chrome 或瀏覽器重新截圖檢查淺色、深色與 390px 寬度，並更新 `diagrams/ui-class.puml`（若圖上的狀態說明需配合調整）
+- [X] T068 以無頭 Chrome 或瀏覽器重新截圖檢查淺色、深色與 390px 寬度，並更新 `diagrams/ui-class.puml`（若圖上的狀態說明需配合調整）
 
 ---
 
@@ -364,7 +364,7 @@
 - [X] T072 學生端：結束後不顯示作答表單（001 的 2 處斷言改為「沒有作答表單」）、「本組的答案與順位」獨立且表格式排列、「每題搶答成功」點選看答案、「搶答已結束」只留給螢幕閱讀器；提醒訊息底色加深（淺色下與頁面底色區分）
 - [X] T073 首頁：`components/ui/Tabs.tsx`（WAI-ARIA tabs）＋「我是學生／我是老師」與「建立新活動／重新登入」；`home-layout.test.tsx` 改寫並新增分頁、方向鍵、保留輸入的測試
 - [X] T075 搶答結果改為下拉選單選題查看（老師端與學生端）；老師端拆成搶答結果、作答狀況、作答明細三個區塊；學生端「本組」只以顏色區分、移除「每題搶答成功」小標；頁面標題只留給螢幕閱讀器；老師端階段間距；`teacher-monitor.test.tsx` 改寫選題測試
-- [ ] T074 重新截圖檢查（淺色、深色、390px）並更新 `diagrams/ui-component.puml`（首頁分頁、老師端依階段顯示），重新產生 PNG
+- [X] T074 重新截圖檢查（淺色、深色、390px）並更新 `diagrams/ui-component.puml`（首頁分頁、老師端依階段顯示），重新產生 PNG
 
 ---
 

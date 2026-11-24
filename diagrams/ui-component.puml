@@ -13,7 +13,7 @@ package "共用視覺基礎（U1）" {
   [階段標示] as PhaseBadge
   [訊息（成功／錯誤／提醒／處理中）] as Feedback
   [載入中與空狀態] as Empty
-  [配色切換（太陽／月亮圖示，淺色↔深色）] as Theme
+  [配色切換（太陽／月亮圖示，切換淺色與深色）] as Theme
   [互動回饋（展開、焦點框、按下；200ms 內，可關閉）] as Motion
 }
 
@@ -26,8 +26,8 @@ package "老師端（U3）" {
   [活動資訊：活動代碼（大字）＋階段] as TInfo
   [匯入題目與題號清單] as TImport
   [開始／結束搶答] as TPhase
-  [作答狀況（篩選、排序、名次）\n進行中預設收起，老師點開才顯示] as TMonitor
-  [結果與匯出（勝者、無人作答、匯出、下載 CSV）] as TResults
+  [作答狀況（各題作答組數圖、選題查看結果）\n＋作答明細（篩選、排序、表格）\n進行中預設收起，老師點開才顯示] as TMonitor
+  [搶答結果（各組搶答成功題數圖）＋匯出、下載 CSV] as TResults
 }
 
 package "學生端（U4，手機／筆電）" {

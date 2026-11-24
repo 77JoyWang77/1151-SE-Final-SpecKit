@@ -50,7 +50,7 @@ abstract class StatusIndicator <<呈現規則>> {
 class PhaseBadge {
   phase : Phase
   --
-  老師端：大字、投影可讀
+  老師端與學生端同一尺寸
   學生端：說明目前能否作答
   階段改變時播報（aria-live）
 }
