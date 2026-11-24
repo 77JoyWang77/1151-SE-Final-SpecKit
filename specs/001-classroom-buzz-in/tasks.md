@@ -235,7 +235,7 @@
 **Purpose**: 整合、驗證與繳交材料
 
 - [ ] T071 契約覆蓋檢查 `backend/scripts/check-contract-coverage.ts`：解析 `contracts/openapi.yaml`，列出每個「路徑 × 方法 × 宣告的狀態碼」，與 T015 寫入的 `records.jsonl` 比對，每一項都須至少被一個契約測試以符合 schema 的方式驗證過；有任何缺漏即以非零結束碼失敗並列出缺漏項目（SSE 端點由 T023 另行驗證）。`backend/package.json` 的 `test` 指令改為 `vitest run && tsx scripts/check-contract-coverage.ts`，使完整測試後必定執行此檢查（只跑部分測試時不執行）；另以 `backend/tests/unit/contract-coverage-check.test.ts` 對檢查器本身做單元測試（缺漏時失敗、齊全時通過）
-- [ ] T072 端到端串接真實 Google Sheets：以 quickstart 手動情境 V1–V17 全跑一次，結果記錄於 PR 或 issue
+- [ ] T072 端到端串接真實 Google Sheets：以 quickstart 手動情境 V1–V20 全跑一次，結果記錄於 PR 或 issue
 - [ ] T073 第一次使用者驗證（SC-007）：找一位**未參與開發**的人，不給任何說明，計時其從「建立活動」到「匯入題目並開啟搶答」，須在 3 分鐘內；結果（人數、耗時、卡住的地方）記錄於 `docs/usability-check.md`
 - [ ] T074 [P] （選做）Playwright E2E `frontend/tests/e2e/flow.spec.ts`：老師＋兩個學生視窗完成「匯入→開啟→搶答→結束→檢視→匯出」（SC-006），支援 Demo 影片
 - [ ] T075 Diagram First 全面比對：依 plan.md「元件對應表」逐項確認程式模組與 `diagrams/*.puml` 一致；不一致者於同一個 PR 更新 `.puml` 並以 `java -jar plantuml.jar "./diagrams/*.puml"` 重新產生 PNG（constitution Principle I、research D13）
