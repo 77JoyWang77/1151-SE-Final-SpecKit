@@ -33,6 +33,7 @@
 | US1 的老師端、US2 的活動資訊、US4 | U3 老師端 | `feat/ui-teacher-console` | T015–T018、T020–T022、T027–T029、T036–T040 | U1、`feat/monitor-collapse` |
 | US3、US5 | U4 學生端 | `feat/ui-student-board` | T030–T035、T041–T044 | U1 |
 | Phase 9（FR-022） | U1 配色切換 | `feat/theme-toggle` | T052–T057 | `feat/ui-palette` |
+| Phase 11（FR-019） | U1–U4 單一色系與簡化 | `feat/ui-polish` | T065–T068 | `feat/ui-motion` |
 | Phase 10（FR-023） | U1、U3 動畫與準則 | `feat/ui-motion` | T058–T064 | `feat/theme-toggle` |
 
 每個 PR 描述對應 spec 的 user story 與 FR，審查依 constitution v1.1.0，檢查表含「程式模組與 plan 元件對應表一致」。
@@ -336,6 +337,19 @@
 - [X] T062 修改 `frontend/src/components/ui/ThemeToggle.tsx`：太陽與月亮疊放、以 `opacity` 交替（150ms）
 - [X] T063 修改 `frontend/src/pages/TeacherConsole.tsx`：`current` 區塊右上角加「下一步」標籤；`STEP_CLASS` 改為只作用於區塊本身（`[&>section]`），標籤不受框線樣式影響
 - [ ] T064 執行全部前端測試、lint、build；在瀏覽器以一般與「減少動態效果」兩種設定檢查四種動畫，並同步更新 `diagrams/ui-component.puml`（重新產生 PNG）
+
+---
+
+## Phase 11: 追加——單一色系與畫面簡化（FR-019，U1–U4）
+
+**Goal**: 配色只用中性灰＋靛藍，兩種配色風格一致，畫面簡潔（使用者後續要求；research U-D5）
+
+分支 `feat/ui-polish`（接在 `feat/ui-motion` 之後）。
+
+- [X] T065 [P] 新增 `frontend/tests/tailwind-classes.test.ts`：Tailwind `data-[…=值]` 的值不得含未跳脫的底線，且 `app.css` 為三種階段都定義 `.phase-badge` 顏色（回歸：「進行中」「尚未開始」原本沒有顏色）
+- [X] T066 改寫 `frontend/src/styles/tokens.css` 為單一色系並移除 `primary-2`；`app.css` 移除漸層與背景光暈、停用按鈕改實線淡底、新增 `.phase-badge` 與 `.chip-list`；`design-tokens.test.ts` 移除 `primary-2` 對比
+- [X] T067 `PhaseBadge` 改用 `.phase-badge`；`QuestionImport`、`QuestionList`、`SubmissionMonitor` 的標籤改用 `.chip-list`；監看表格的題號、組別、名次不換行；勝者列改主色淡底；學生端活動資訊改為與老師端相同的版面
+- [ ] T068 以無頭 Chrome 或瀏覽器重新截圖檢查淺色、深色與 390px 寬度，並更新 `diagrams/ui-class.puml`（若圖上的狀態說明需配合調整）
 
 ---
 

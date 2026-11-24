@@ -71,7 +71,6 @@ const PAIRS: Array<[string, string, number]> = [
   ['ink-muted', 'canvas', 4.5],
   ['ink-muted', 'surface', 4.5],
   ['on-primary', 'primary', 4.5],
-  ['on-primary', 'primary-2', 4.5],
   ['primary', 'surface', 4.5],
   ['phase-not-started-fg', 'phase-not-started-bg', 4.5],
   ['phase-in-progress-fg', 'phase-in-progress-bg', 4.5],

@@ -70,6 +70,8 @@
 | `session-info` | 活動資訊區（大字代碼＋階段；寬螢幕時 sticky） |
 | `home-grid` | 首頁老師區／學生區的分組版面（FR-007） |
 | `btn-primary` | 每個區塊的主要按鈕（FR-004）；其餘按鈕為次要樣式 |
+| `phase-badge` | 階段標示；顏色依 `data-phase` 由 `app.css` 決定（不用 Tailwind 的 `data-[…]`，見 research U-D5） |
+| `chip-list` | 題號清單、各題作答組數等大量小標籤的網格 |
 
 ### 2.4 對比不得被樣式削弱
 
@@ -100,7 +102,7 @@
 | 群組 | token |
 | --- | --- |
 | 中性色 | `canvas`、`surface`、`ink`、`ink-muted`、`line`（輸入欄等需 3:1 的外框）、`line-subtle`（卡片與表格的裝飾線，不得用於輸入欄外框）、`shadow-card` |
-| 主色與焦點 | `primary`、`primary-2`（漸層終點，只用於按鈕底色與背景裝飾）、`on-primary`（主色上的文字）、`focus` |
+| 主色與焦點 | `primary`（單一色系的主色）、`on-primary`（主色上的文字）、`focus` |
 | 階段 | `phase-not-started-bg`／`-fg`、`phase-in-progress-bg`／`-fg`、`phase-ended-bg`／`-fg` |
 | 訊息 | `msg-success-bg`／`-fg`、`msg-error-bg`／`-fg`、`msg-notice-bg`／`-fg`、`msg-busy-bg`／`-fg` |
 | 已收到 | `received-bg`／`-fg`、`not-sent-fg` |
@@ -112,7 +114,7 @@
 | 前景 | 背景 | 最低對比 |
 | --- | --- | --- |
 | `ink`、`ink-muted` | `canvas`、`surface` | 4.5:1 |
-| `on-primary` | `primary`、`primary-2` | 4.5:1 |
+| `on-primary` | `primary` | 4.5:1 |
 | `primary`（次要按鈕滑過時的文字） | `surface` | 4.5:1 |
 | 各 `phase-*-fg` | 對應 `phase-*-bg` | 4.5:1 |
 | 各 `msg-*-fg` | 對應 `msg-*-bg` | 4.5:1 |

@@ -104,12 +104,9 @@ export function QuestionImport({ api, identity, phase, questions, onImported }: 
       {questions.length === 0 ? (
         <EmptyState>尚未匯入題目。</EmptyState>
       ) : (
-        <ul aria-label="題號清單" className="flex list-none flex-wrap gap-2 ps-0">
+        <ul aria-label="題號清單" className="chip-list">
           {questions.map((q) => (
-            <li
-              key={q.number}
-              className="rounded-ui border border-line bg-canvas px-2 py-1 text-sm tabular-nums"
-            >
+            <li key={q.number}>
               第 {q.number} 題：{q.blankCount} 格
             </li>
           ))}

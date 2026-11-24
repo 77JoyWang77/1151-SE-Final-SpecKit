@@ -119,12 +119,9 @@ export function SubmissionMonitor({ api, identity, phase, questions, submissions
         // 老師點開時由上而下展開（FR-023①）；已結束自動顯示時不加動畫。
         <div className={phase === 'IN_PROGRESS' ? 'reveal' : undefined}>
           <div id="monitor-body">
-            <ul aria-label="各題作答組數" className="flex list-none flex-wrap gap-2 ps-0">
+            <ul aria-label="各題作答組數" className="chip-list">
               {questions.map((q) => (
-                <li
-                  key={q.number}
-                  className="rounded-ui border border-line bg-canvas px-2 py-1 text-sm tabular-nums"
-                >
+                <li key={q.number}>
                   第 {q.number} 題：{countOf(q.number)} 組
                 </li>
               ))}
@@ -165,19 +162,20 @@ export function SubmissionMonitor({ api, identity, phase, questions, submissions
                 <table aria-label="提交狀況">
                   <thead className="sticky top-0">
                     <tr>
-                      <th>題號</th>
-                      <th>組別</th>
+                      {/* 題號、組別、名次不換行並縮到內容寬，答案欄佔其餘空間（長答案在此換行）。 */}
+                      <th className="w-0 whitespace-nowrap">題號</th>
+                      <th className="w-0 whitespace-nowrap">組別</th>
                       <th>答案</th>
-                      <th>名次</th>
+                      <th className="w-0 whitespace-nowrap">名次</th>
                     </tr>
                   </thead>
                   <tbody>
                     {visible.map((s) => (
                       <tr key={`${s.question}-${s.groupNumber}`}>
-                        <td>{s.question}</td>
-                        <td>第 {s.groupNumber} 組</td>
+                        <td className="whitespace-nowrap">{s.question}</td>
+                        <td className="whitespace-nowrap">第 {s.groupNumber} 組</td>
                         <td>{formatAnswers(s.answers)}</td>
-                        <td>{rankOf.get(s)}</td>
+                        <td className="whitespace-nowrap">{rankOf.get(s)}</td>
                       </tr>
                     ))}
                   </tbody>
@@ -208,7 +206,7 @@ export function SubmissionMonitor({ api, identity, phase, questions, submissions
                 <li
                   key={r.question}
                   data-result={r.winner ? 'winner' : 'none'}
-                  className="rounded-ui px-3 py-2 data-[result=none]:border data-[result=none]:border-dashed data-[result=none]:border-line data-[result=none]:text-ink-muted data-[result=winner]:bg-received-bg data-[result=winner]:font-bold data-[result=winner]:text-received-fg"
+                  className="rounded-ui px-3 py-2 data-[result=none]:text-ink-muted data-[result=winner]:bg-msg-success-bg data-[result=winner]:font-semibold data-[result=winner]:text-msg-success-fg"
                 >
                   第 {r.question} 題：
                   {r.winner

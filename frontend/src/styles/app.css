@@ -13,7 +13,6 @@
   --color-line: var(--ui-line);
   --color-line-subtle: var(--ui-line-subtle);
   --color-primary: var(--ui-primary);
-  --color-primary-2: var(--ui-primary-2);
   --color-on-primary: var(--ui-on-primary);
   --color-focus: var(--ui-focus);
   --color-phase-not-started-bg: var(--ui-phase-not-started-bg);
@@ -48,19 +47,6 @@
 @layer base {
   body {
     background-color: var(--ui-canvas);
-    /* 極淡的主色光暈（research U-D5）：只是背景裝飾，文字都在卡片或高對比的底色上。 */
-    background-image:
-      radial-gradient(
-        60rem 28rem at 0% -10%,
-        color-mix(in srgb, var(--ui-primary) 7%, transparent),
-        transparent 70%
-      ),
-      radial-gradient(
-        50rem 28rem at 100% -10%,
-        color-mix(in srgb, var(--ui-primary-2) 6%, transparent),
-        transparent 70%
-      );
-    background-attachment: fixed;
     color: var(--ui-ink);
     font-family: var(--ui-font-sans);
     line-height: 1.6;
@@ -179,9 +165,11 @@
     border-color: var(--ui-primary);
     color: var(--ui-primary);
   }
+  /* 停用：實線淡底（虛線保留給「尚未到的步驟」，避免同一種線條代表兩件事）。 */
   button:disabled {
     cursor: not-allowed;
-    border-style: dashed;
+    background-color: var(--ui-canvas);
+    border-color: var(--ui-line-subtle);
     color: var(--ui-ink-muted);
   }
 
@@ -296,24 +284,61 @@
   }
 
   /* 主要按鈕：主色→漸層終點（on-primary 對兩端都至少 4.5:1，見 design-tokens 測試）。 */
+  /* 主要按鈕：單一主色實心，不用漸層（research U-D5）。 */
   .btn-primary {
     background-color: var(--ui-primary);
-    background-image: linear-gradient(135deg, var(--ui-primary), var(--ui-primary-2));
     color: var(--ui-on-primary);
     border-color: transparent;
   }
   .btn-primary:hover:not(:disabled) {
     color: var(--ui-on-primary);
     border-color: transparent;
-    box-shadow: 0 6px 20px color-mix(in srgb, var(--ui-primary) 35%, transparent);
+    box-shadow: 0 4px 14px color-mix(in srgb, var(--ui-primary) 30%, transparent);
   }
   .btn-primary:active:not(:disabled) {
     box-shadow: inset 0 2px 6px rgb(0 0 0 / 0.25);
   }
   .btn-primary:disabled {
-    background-image: none;
-    background-color: var(--ui-surface);
+    background-color: var(--ui-canvas);
     color: var(--ui-ink-muted);
-    border-color: var(--ui-line);
+    border-color: var(--ui-line-subtle);
+  }
+
+  /*
+   * 階段標示的顏色（FR-002）。用一般 CSS 屬性選擇器而非 Tailwind 的 data-[phase=…]：
+   * Tailwind 會把方括號內的底線轉成空白，NOT_STARTED、IN_PROGRESS 因此比對不到。
+   */
+  .phase-badge[data-phase='NOT_STARTED'] {
+    background-color: var(--ui-phase-not-started-bg);
+    color: var(--ui-phase-not-started-fg);
+  }
+  .phase-badge[data-phase='IN_PROGRESS'] {
+    background-color: var(--ui-phase-in-progress-bg);
+    color: var(--ui-phase-in-progress-fg);
+  }
+  .phase-badge[data-phase='ENDED'] {
+    background-color: var(--ui-phase-ended-bg);
+    color: var(--ui-phase-ended-fg);
+  }
+
+  /* 題號、作答組數等小標籤：細框、等寬欄位對齊，大量時不顯得雜亂。 */
+  .chip-list {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(6.75rem, 1fr));
+    gap: 0.375rem;
+    list-style: none;
+    margin-block: 0.75rem;
+    padding: 0;
+  }
+  .chip-list > li {
+    /* 透明底＋細框：放在卡片內或頁面底色上都一致。 */
+    border: 1px solid var(--ui-line-subtle);
+    border-radius: calc(var(--ui-radius) - 0.25rem);
+    color: var(--ui-ink-muted);
+    font-size: 0.8125rem;
+    font-variant-numeric: tabular-nums;
+    padding: 0.25rem 0.5rem;
+    text-align: center;
+    white-space: nowrap;
   }
 }

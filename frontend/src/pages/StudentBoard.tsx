@@ -65,15 +65,26 @@ function LiveBoard({
 
   return (
     <>
-      <dl className="session-info card">
-        <dt>活動代碼</dt>
-        <dd data-testid="session-code">{state.code}</dd>
-        <dt>組別</dt>
-        <dd data-testid="group-number">第 {identity.groupNumber} 組</dd>
-        <dt>階段</dt>
-        <dd data-testid="phase">
-          <PhaseBadge phase={state.phase} />
-        </dd>
+      {/* 與老師端相同的活動資訊版面（風格一致），學生端字級較小。 */}
+      <dl className="session-info card grid grid-cols-2 gap-x-6 gap-y-3 sm:grid-cols-3">
+        <div className="min-w-0">
+          <dt className="text-sm text-ink-muted">活動代碼</dt>
+          <dd data-testid="session-code" className="font-mono text-xl font-bold tracking-widest">
+            {state.code}
+          </dd>
+        </div>
+        <div className="min-w-0">
+          <dt className="text-sm text-ink-muted">組別</dt>
+          <dd data-testid="group-number" className="text-xl font-bold">
+            第 {identity.groupNumber} 組
+          </dd>
+        </div>
+        <div className="col-span-2 min-w-0 sm:col-span-1">
+          <dt className="text-sm text-ink-muted">階段</dt>
+          <dd data-testid="phase" className="mt-1">
+            <PhaseBadge phase={state.phase} />
+          </dd>
+        </div>
       </dl>
       {state.phase === 'NOT_STARTED' && (
         <FeedbackMessage kind="notice">等待老師開始搶答。</FeedbackMessage>

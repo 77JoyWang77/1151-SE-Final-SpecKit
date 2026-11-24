@@ -6,12 +6,9 @@ import { EmptyState } from './ui/EmptyState';
 export function QuestionList({ questions }: { questions: QuestionInfo[] }) {
   if (questions.length === 0) return <EmptyState>老師尚未匯入題目。</EmptyState>;
   return (
-    <ul aria-label="題號清單" className="flex list-none flex-wrap gap-2 p-0">
+    <ul aria-label="題號清單" className="chip-list">
       {questions.map((q) => (
-        <li
-          key={q.number}
-          className="rounded-full border border-line bg-surface px-3 py-1 text-sm font-semibold"
-        >
+        <li key={q.number}>
           第 {q.number} 題：{q.blankCount} 格
         </li>
       ))}
