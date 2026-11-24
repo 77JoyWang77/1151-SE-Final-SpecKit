@@ -145,7 +145,7 @@
   - 題號清單改為可換行的標籤排列（`flex flex-wrap gap-2`），每項 `tabular-nums`，項目文字不變。
   - 連結輸入欄寬度 100%，長連結自動換行（FR-003、Edge Cases）。
 - [X] T021 [US1] 修改 `frontend/src/components/PhaseControl.tsx`：外層 `<section>` 加 `card`；「開啟搶答」「結束搶答」加 `btn-primary`；停用說明「請先匯入題目才能開啟搶答。」與「搶答已結束，無法重新開啟。」改用 `FeedbackMessage kind="notice"`（**不加** role），文字不變；錯誤改用 `FeedbackMessage kind="error" role="alert"`（FR-004）
-- [ ] T022 [US1] 執行 `npm --prefix frontend test`（T015、T016 通過、001 測試全過），在瀏覽器走一次「建立 → 匯入 → 開啟」確認目前步驟的凸顯隨狀態移動（`ui-sequence-first-use` 圖的流程）
+- [X] T022 [US1] 執行 `npm --prefix frontend test`（T015、T016 通過、001 測試全過），在瀏覽器走一次「建立 → 匯入 → 開啟」確認目前步驟的凸顯隨狀態移動（`ui-sequence-first-use` 圖的流程）
 
 **Checkpoint**: 首頁與老師端主流程有清楚引導；`feat/ui-home` 可開 PR，`feat/ui-teacher-console` 繼續加入 US2、US4。
 
@@ -246,8 +246,8 @@
   - 「搶答結果」清單的每個 `<li>` 加 `data-result={r.winner ? 'winner' : 'none'}`：`winner` 以 `received-*` 色標示、`none` 以 `text-ink-muted` 呈現，文字不變。
   - 不得改動 T025 的收起邏輯（FR-010、US4 情境 3）。
 - [X] T038 [US4] 修改 `frontend/src/components/ResultsExport.tsx`：外層 `<section>` 加 `card`；「匯出至 Guided Notes」加 `btn-primary`、「下載 CSV」為次要按鈕；成功訊息改用 `FeedbackMessage kind="success" role="status"`、錯誤改用 `FeedbackMessage kind="error" role="alert"`、匯出中的提示改用 `kind="busy"`（依原本有無 role）；部分題目找不到填空等多則訊息各自成行可分辨（Edge Cases）
-- [ ] T039 [US4] 以 50 題、多組、接近 200 字答案的資料（001 `backend/scripts/sheets-smoke.ts --prepare-fifty` 或手動造資料）檢查老師端：表格在區塊內捲動、整頁無水平捲動、長答案換行（quickstart Q8）
-- [ ] T040 [US4] 執行 `npm --prefix frontend test`（T036 通過、001 測試全過），並依 quickstart Q4 的老師流程在 360×740 下走一次（含首頁建立活動、展開作答狀況、匯出、下載 CSV）（SC-003、FR-021）
+- [X] T039 [US4] 以 50 題、多組、接近 200 字答案的資料（001 `backend/scripts/sheets-smoke.ts --prepare-fifty` 或手動造資料）檢查老師端：表格在區塊內捲動、整頁無水平捲動、長答案換行（quickstart Q8）
+- [X] T040 [US4] 執行 `npm --prefix frontend test`（T036 通過、001 測試全過），並依 quickstart Q4 的老師流程在 360×740 下走一次（含首頁建立活動、展開作答狀況、匯出、下載 CSV）（SC-003、FR-021）
 
 **Checkpoint**: 老師端完整；`feat/ui-teacher-console` 可開 PR。
 
