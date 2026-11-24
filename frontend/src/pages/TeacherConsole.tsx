@@ -52,33 +52,46 @@ function LiveConsole({
     <main>
       <h1 className="sr-only">老師端</h1>
       {/* 活動資訊（FR-008）：投影時活動代碼與階段要讓全班看清楚；寬螢幕時固定在頂端（session-info）。 */}
-      <dl className="session-info grid grid-cols-2 gap-x-6 gap-y-3 md:grid-cols-4">
-        <div className="col-span-2 min-w-0">
-          <dt className="text-sm text-ink-muted">活動代碼</dt>
-          <dd
-            data-testid="session-code"
-            className="font-mono text-display leading-none font-bold tracking-widest"
-          >
-            {state.code}
-          </dd>
-        </div>
-        <div className="col-span-2 min-w-0 md:self-end">
-          <dt className="text-sm text-ink-muted">階段</dt>
-          <dd data-testid="phase" className="mt-1">
-            <PhaseBadge phase={state.phase} />
-          </dd>
-        </div>
-        <div>
-          <dt className="text-sm text-ink-muted">組別數量</dt>
-          <dd className="text-xl tabular-nums">{state.groupCount}</dd>
-        </div>
-        <div>
-          <dt className="text-sm text-ink-muted">題數</dt>
-          <dd data-testid="question-count" className="text-xl tabular-nums">
-            {questions.length}
-          </dd>
-        </div>
-      </dl>
+      {/* 活動資訊與開始／結束按鈕同一張卡片（使用者要求）；寬螢幕時固定在頂端，按鈕隨時按得到。 */}
+      <div className="session-info flex flex-col gap-4 md:flex-row md:items-center">
+        <dl className="grid flex-1 grid-cols-2 gap-x-6 gap-y-3 md:grid-cols-4">
+          <div className="col-span-2 min-w-0">
+            <dt className="text-sm text-ink-muted">活動代碼</dt>
+            <dd
+              data-testid="session-code"
+              className="font-mono text-display leading-none font-bold tracking-widest"
+            >
+              {state.code}
+            </dd>
+          </div>
+          <div className="col-span-2 min-w-0 md:self-end">
+            <dt className="text-sm text-ink-muted">階段</dt>
+            <dd data-testid="phase" className="mt-1">
+              <PhaseBadge phase={state.phase} />
+            </dd>
+          </div>
+          <div>
+            <dt className="text-sm text-ink-muted">組別數量</dt>
+            <dd className="text-xl tabular-nums">{state.groupCount}</dd>
+          </div>
+          <div>
+            <dt className="text-sm text-ink-muted">題數</dt>
+            <dd data-testid="question-count" className="text-xl tabular-nums">
+              {questions.length}
+            </dd>
+          </div>
+        </dl>
+        {shown.has('phase') && (
+          <PhaseControl
+            api={api}
+            identity={identity}
+            phase={state.phase}
+            questionCount={questions.length}
+            onChanged={adopt}
+            variant="inline"
+          />
+        )}
+      </div>
       {shown.has('import') && (
         <QuestionImport
           api={api}
@@ -86,15 +99,6 @@ function LiveConsole({
           phase={state.phase}
           questions={questions}
           onImported={(list) => setImported({ questions: list, atVersion: state.version })}
-        />
-      )}
-      {shown.has('phase') && (
-        <PhaseControl
-          api={api}
-          identity={identity}
-          phase={state.phase}
-          questionCount={questions.length}
-          onChanged={adopt}
         />
       )}
       {/* 提交狀況來自同步狀態（快照＋submission 事件），不呼叫 GET /submissions（T058）。 */}

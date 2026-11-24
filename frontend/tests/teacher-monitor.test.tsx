@@ -269,7 +269,8 @@ describe('進行中預設收起（FR-020、SC-007）', () => {
 
   it('預設收起：只有說明與「顯示作答狀況」，看不到任何組別的作答狀況', () => {
     const { container } = renderMonitor();
-    expect(screen.getByText('搶答進行中，作答狀況已隱藏。')).toBeTruthy();
+    // 收起時不另顯示說明文字（使用者要求），只有切換按鈕。
+    expect(screen.queryByText('搶答進行中，作答狀況已隱藏。')).toBeNull();
     expect(toggle('顯示作答狀況').getAttribute('aria-expanded')).toBe('false');
     expect(screen.queryByRole('table', { name: '提交狀況' })).toBeNull();
     expect(screen.queryByRole('list', { name: '各題作答組數' })).toBeNull();

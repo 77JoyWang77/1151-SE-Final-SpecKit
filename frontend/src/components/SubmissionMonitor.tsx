@@ -102,7 +102,7 @@ export function SubmissionMonitor({
       {/* 已結束：搶答結果獨立成一個區塊，放在最前面（使用者要求）。 */}
       {phase === 'ENDED' && (
         <section aria-labelledby="teacher-results-heading" className="card">
-          <h2 id="teacher-results-heading">搶答結果</h2>
+          <h2 id="teacher-results-heading">各組成績</h2>
           {!shown && <FeedbackMessage kind="busy">載入結果中…</FeedbackMessage>}
           {shown?.kind === 'error' && (
             <div>
@@ -162,9 +162,9 @@ export function SubmissionMonitor({
           </button>
         )}
 
-        {hidden ? (
-          <FeedbackMessage kind="notice">搶答進行中，作答狀況已隱藏。</FeedbackMessage>
-        ) : (
+        {/* 收起時只有「顯示作答狀況」按鈕（使用者要求移除說明文字；按鈕的 aria-expanded 已表示狀態）。 */}
+
+        {!hidden && (
           <div className={reveal}>
             <div id="monitor-body">
               {/* 各題作答組數：直條圖（每題一根，高度＝作答組數／組數）。文字仍在每個項目中（畫面上隱藏），
@@ -204,10 +204,10 @@ export function SubmissionMonitor({
         )}
       </section>
 
-      {/* 作答明細（篩選、排序、提交表格）獨立成一個區塊；進行中同樣預設收起（FR-020），收起時不渲染。 */}
+      {/* 搶答結果（篩選、排序、提交表格；答案欄只在畫面上隱藏，改由「選擇題目查看結果」查看）獨立成一個區塊；進行中同樣預設收起（FR-020），收起時不渲染。 */}
       {!hidden && (
         <section aria-labelledby="monitor-detail-heading" className="card">
-          <h2 id="monitor-detail-heading">作答明細</h2>
+          <h2 id="monitor-detail-heading">搶答結果</h2>
           <div className={reveal}>
             <div id="monitor-detail">
               <div className="grid gap-x-4 sm:grid-cols-2">
@@ -247,8 +247,9 @@ export function SubmissionMonitor({
                       <tr>
                         {/* 題號、組別、名次不換行並縮到內容寬，答案欄佔其餘空間（長答案在此換行）。 */}
                         <th className="w-0 whitespace-nowrap">題號</th>
-                        <th className="w-0 whitespace-nowrap">組別</th>
-                        <th>答案</th>
+                        {/* 答案欄只在畫面上隱藏，組別欄佔其餘寬度，避免中間留空。 */}
+                        <th className="whitespace-nowrap">組別</th>
+                        <th className="sr-only">答案</th>
                         <th className="w-0 whitespace-nowrap">名次</th>
                       </tr>
                     </thead>
@@ -257,7 +258,7 @@ export function SubmissionMonitor({
                         <tr key={`${s.question}-${s.groupNumber}`}>
                           <td className="whitespace-nowrap">{s.question}</td>
                           <td className="whitespace-nowrap">第 {s.groupNumber} 組</td>
-                          <td>{formatAnswers(s.answers)}</td>
+                          <td className="sr-only">{formatAnswers(s.answers)}</td>
                           <td className="whitespace-nowrap">{rankOf.get(s)}</td>
                         </tr>
                       ))}

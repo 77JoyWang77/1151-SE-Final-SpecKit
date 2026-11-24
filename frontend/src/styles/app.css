@@ -264,6 +264,13 @@
     padding: 1.25rem;
     margin-block: 1rem;
   }
+  /* 放在活動資訊卡片內的開始／結束按鈕。 */
+  .phase-inline {
+    min-width: 0;
+  }
+  .phase-inline .btn-primary {
+    min-width: 8rem;
+  }
   @media (min-width: 64rem) {
     .session-info {
       position: sticky;

@@ -55,10 +55,14 @@ describe('老師端每個階段只顯示會用到的區塊（FR-009）', () => {
     expect(shownHeadings()).toEqual(expected);
   });
 
-  it('顯示的區塊依流程順序排列', async () => {
+  it('開始／結束按鈕在最上方的活動資訊卡片內，其餘區塊在其後（使用者要求）', async () => {
     await renderConsole('NOT_STARTED');
-    const [first, second] = ['匯入題目', '階段控制'].map(heading);
-    expect(first!.compareDocumentPosition(second!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    const info = screen.getByTestId('session-code').closest('.session-info')!;
+    expect(info.contains(heading('階段控制'))).toBe(true);
+    expect(info.contains(screen.getByRole('button', { name: '開啟搶答' }))).toBe(true);
+    expect(
+      info.compareDocumentPosition(heading('匯入題目')) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
   });
 
   it('不再顯示「下一步」標籤', async () => {

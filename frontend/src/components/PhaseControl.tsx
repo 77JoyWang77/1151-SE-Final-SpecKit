@@ -16,9 +16,18 @@ interface Props {
   questionCount: number;
   /** 伺服器回應的新狀態，讓畫面立即更新。 */
   onChanged: (state: SessionState) => void;
+  /** inline：放在活動資訊卡片內（使用者要求），不另成卡片，標題只留給螢幕閱讀器。 */
+  variant?: 'card' | 'inline';
 }
 
-export function PhaseControl({ api, identity, phase, questionCount, onChanged }: Props) {
+export function PhaseControl({
+  api,
+  identity,
+  phase,
+  questionCount,
+  onChanged,
+  variant = 'card',
+}: Props) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -57,8 +66,13 @@ export function PhaseControl({ api, identity, phase, questionCount, onChanged }:
   const noQuestions = questionCount === 0;
 
   return (
-    <section aria-labelledby="phase-heading" className="card">
-      <h2 id="phase-heading">階段控制</h2>
+    <section
+      aria-labelledby="phase-heading"
+      className={variant === 'card' ? 'card' : 'phase-inline'}
+    >
+      <h2 id="phase-heading" className={variant === 'inline' ? 'sr-only' : undefined}>
+        階段控制
+      </h2>
       {phase === 'NOT_STARTED' && (
         <>
           <button
