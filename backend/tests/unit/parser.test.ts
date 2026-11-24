@@ -273,3 +273,79 @@ describe('錯誤', () => {
     expect(run({ values: [], merges: [] })).toMatchObject({ ok: false, error: 'NO_QUESTIONS' });
   });
 });
+
+// 審查後加強：表格下方的數字不是題目、說明列不會被誤認成表頭（research D9 第 2、6 步）。
+describe('表格範圍與表頭判斷', () => {
+  const sheet = fixture('single-template.json');
+  const SIX = { 1: ['G5'], 2: ['G7'], 3: ['G9'], 4: ['G11'], 5: ['G13'], 6: ['G15'] };
+
+  /** 在工作表最下方加一列（例如頁尾），只在題號欄放值。 */
+  function withRowBelow(value: string, extra: Partial<Record<number, string>> = {}): SheetData {
+    const width = sheet.values[0]!.length;
+    const row = Array.from({ length: width }, (_, c) => (c === 1 ? value : (extra[c] ?? '')));
+    return { ...sheet, values: [...sheet.values, [], [], row] };
+  }
+
+  it('表格下方題號欄的頁碼（題目欄空白）不視為題目', () => {
+    expect(anchors(run(withRowBelow('7')))).toEqual(SIX);
+  });
+
+  it('頁碼與既有題號相同時也不會造成重複題號', () => {
+    expect(anchors(run(withRowBelow('2')))).toEqual(SIX);
+  });
+
+  it('表格下方若是真的題目（有題目文字），仍視為題目', () => {
+    expect(anchors(run(withRowBelow('7', { 2: '補充題：請作答。' })))).toEqual({
+      ...SIX,
+      7: [`G${sheet.values.length + 3}`],
+    });
+  });
+
+  it('題組的子題列題目欄空白不影響（只要題號範圍內有題目文字即可）', () => {
+    expect(anchors(run(fixture('group-template.json')))[2]).toEqual(['G7', 'G8', 'G9']);
+  });
+
+  it('表頭沒有「題目」欄的學習單維持原本規則：題號欄的數字即為題目', () => {
+    const values = sheet.values.map((r) => r.map((v) => (v === '題目' ? '' : v)));
+    const result = run({ values, merges: sheet.merges });
+    expect(result.ok && result.questions.map((q) => q.number)).toEqual([1, 2, 3, 4, 5, 6]);
+  });
+
+  it('說明列只是「包含」關鍵字（依題號順序／作答時間 10 分鐘）不會被當成表頭', () => {
+    const shifted = shiftRows(sheet, 2);
+    shifted.values[0] = ['請依題號順序', '', '', '作答時間 10 分鐘', '', '', '', ''];
+    expect(anchors(run(shifted))).toEqual({
+      1: ['G7'],
+      2: ['G9'],
+      3: ['G11'],
+      4: ['G13'],
+      5: ['G15'],
+      6: ['G17'],
+    });
+  });
+
+  it.each([
+    ['題號只是被包含', ['', '請依題號順序', '作答時間 10 分鐘', '', '', '', '', '']],
+    ['作答只是被包含', ['', '題號（請依序）', '請於右欄作答', '', '', '', '', '']],
+  ])(
+    '說明列的關鍵字落在題號欄與題目欄（%s）時不可被當成表頭，否則填空會被抓成題目欄',
+    (_label, instruction) => {
+      const shifted = shiftRows(sheet, 2);
+      shifted.values[0] = instruction as string[];
+      expect(anchors(run(shifted))).toEqual({
+        1: ['G7'],
+        2: ['G9'],
+        3: ['G11'],
+        4: ['G13'],
+        5: ['G15'],
+        6: ['G17'],
+      });
+    },
+  );
+
+  it('說明列以關鍵字開頭但其下找不到題目時，改用下一個候選表頭', () => {
+    const shifted = shiftRows(sheet, 2);
+    shifted.values[0] = ['題號說明：見下表', '', '', '', '', '', '作答時間 10 分鐘', ''];
+    expect(anchors(run(shifted))[1]).toEqual(['G7']);
+  });
+});

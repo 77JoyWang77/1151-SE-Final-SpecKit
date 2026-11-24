@@ -372,6 +372,24 @@ describe('POST /api/sessions/{code}/import：授權（伺服器端強制，FR-01
   });
 });
 
+describe('Gateway 憑證失效', () => {
+  it('422 SHEET_UNREADABLE：伺服器憑證失效時訊息說明是憑證問題，而非連結或共用設定', async () => {
+    await app.close();
+    const failing: GuidedNotesGateway = {
+      read: async () => {
+        throw new GuidedNotesError('AUTH_FAILED', 'invalid_grant: account not found');
+      },
+      writeCells: async () => undefined,
+    };
+    await setup(failing);
+    const res = await importSheet(SINGLE_URL);
+    expect(res.statusCode).toBe(422);
+    expect(res.body).toMatchObject({ error: 'SHEET_UNREADABLE' });
+    expect((res.body as { message: string }).message).toContain('憑證');
+    expect(res.raw).not.toContain('account not found');
+  });
+});
+
 describe('Gateway 讀取失敗', () => {
   it('422 SHEET_UNREADABLE：讀取失敗（READ_FAILED）時回明確錯誤，不洩漏內部訊息', async () => {
     await app.close();

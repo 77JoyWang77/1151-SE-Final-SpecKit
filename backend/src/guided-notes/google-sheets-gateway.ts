@@ -26,7 +26,7 @@ export interface ServiceAccount {
 
 /**
  * 讀取 service account 金鑰檔，只取出 email 與私鑰。
- * 檔案不存在、不是合法 JSON 或不是 service account 時回 READ_FAILED；
+ * 檔案不存在、不是合法 JSON 或不是 service account 時回 AUTH_FAILED；
  * 錯誤訊息為固定文字，絕不包含檔案內容或路徑。
  */
 export function loadServiceAccount(credentialsPath: string): ServiceAccount {
@@ -34,7 +34,7 @@ export function loadServiceAccount(credentialsPath: string): ServiceAccount {
   try {
     json = JSON.parse(fs.readFileSync(credentialsPath, 'utf8'));
   } catch {
-    throw new GuidedNotesError('READ_FAILED', '伺服器的 Google 憑證無法讀取。');
+    throw new GuidedNotesError('AUTH_FAILED', '伺服器的 Google 憑證無法讀取。');
   }
   const j = (typeof json === 'object' && json !== null ? json : {}) as Record<string, unknown>;
   if (
@@ -44,7 +44,7 @@ export function loadServiceAccount(credentialsPath: string): ServiceAccount {
     j.client_email === '' ||
     j.private_key === ''
   ) {
-    throw new GuidedNotesError('READ_FAILED', '伺服器的 Google 憑證格式不正確。');
+    throw new GuidedNotesError('AUTH_FAILED', '伺服器的 Google 憑證格式不正確。');
   }
   return { email: j.client_email, key: j.private_key };
 }
@@ -116,9 +116,31 @@ function httpStatus(err: unknown): number | undefined {
   return undefined;
 }
 
-/** Google API 錯誤 → 無效連結／無權存取／讀取失敗。訊息為固定文字，不含原始回應。 */
+const OAUTH_ERRORS = new Set(['invalid_grant', 'invalid_client', 'unauthorized_client']);
+
+/**
+ * 是否為伺服器憑證的問題（OAuth token 交換失敗），而非試算表本身的問題。
+ * 實測：金鑰被刪除或帳號不存在時，Google 以 400 invalid_grant 回應 oauth2.googleapis.com/token；
+ * 這類錯誤若只看狀態碼，會被誤判成「連結無效」或「無權存取」。
+ */
+export function isCredentialError(err: unknown): boolean {
+  if (typeof err !== 'object' || err === null) return false;
+  const e = err as { response?: { data?: unknown }; config?: { url?: unknown } };
+  const data = e.response?.data as { error?: unknown } | undefined;
+  if (typeof data?.error === 'string' && OAUTH_ERRORS.has(data.error)) return true;
+  return typeof e.config?.url === 'string' && e.config.url.includes('oauth2.googleapis.com/token');
+}
+
+const credentialError = () =>
+  new GuidedNotesError(
+    'AUTH_FAILED',
+    '伺服器的 Google 憑證無效或已被撤銷，請管理者檢查 service account 金鑰。',
+  );
+
+/** Google API 錯誤 → 憑證問題／無效連結／無權存取／讀取失敗。訊息為固定文字，不含原始回應。 */
 export function classifyReadError(err: unknown): GuidedNotesError {
   if (err instanceof GuidedNotesError) return err;
+  if (isCredentialError(err)) return credentialError();
   const status = httpStatus(err);
   if (status === 404 || status === 400) {
     return new GuidedNotesError('INVALID_URL', '找不到這份 Guided Notes，請確認連結是否正確。');
@@ -135,6 +157,7 @@ export function classifyReadError(err: unknown): GuidedNotesError {
 /** 寫入時的 Google API 錯誤 → 無效連結／無權存取／寫入失敗（可重試）。訊息為固定文字。 */
 export function classifyWriteError(err: unknown): GuidedNotesError {
   if (err instanceof GuidedNotesError) return err;
+  if (isCredentialError(err)) return credentialError();
   const status = httpStatus(err);
   if (status === 404) {
     return new GuidedNotesError('INVALID_URL', '找不到這份 Guided Notes，請確認連結是否正確。');
@@ -170,7 +193,7 @@ export class GoogleSheetsGateway implements GuidedNotesGateway {
   private async api(): Promise<sheets_v4.Sheets> {
     if (this.client) return this.client;
     if (!this.credentialsPath) {
-      throw new GuidedNotesError('READ_FAILED', '伺服器尚未設定 Google 憑證。');
+      throw new GuidedNotesError('AUTH_FAILED', '伺服器尚未設定 Google 憑證。');
     }
     this.client = await createSheetsClient(loadServiceAccount(this.credentialsPath));
     return this.client;

@@ -28,6 +28,12 @@ function readErrorResponse(err: unknown): { error: string; message: string } {
         error: 'PERMISSION_DENIED',
         message: '系統沒有存取這份 Guided Notes 的權限，請將文件共用給系統的服務帳戶後再試。',
       };
+    case 'AUTH_FAILED':
+      return {
+        error: 'SHEET_UNREADABLE',
+        message:
+          '伺服器的 Google 憑證無效或未設定，無法讀取 Guided Notes；請管理者檢查 service account 金鑰。',
+      };
     case 'INVALID_URL':
       return {
         error: 'SHEET_UNREADABLE',
@@ -59,6 +65,8 @@ function exportErrorMessage(err: unknown): string {
   switch (code) {
     case 'NO_ACCESS':
       return '系統沒有寫入這份 Guided Notes 的權限，請以「編輯者」身分共用給系統的服務帳戶後重試。';
+    case 'AUTH_FAILED':
+      return '伺服器的 Google 憑證無效或未設定，無法寫入 Guided Notes；請管理者檢查 service account 金鑰後重試。';
     case 'INVALID_URL':
       return '找不到原本的 Guided Notes，請確認文件仍存在後重試。';
     default:

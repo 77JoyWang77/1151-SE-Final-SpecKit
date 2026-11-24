@@ -3,7 +3,7 @@ import type { FastifyInstance } from 'fastify';
 import { buildApp } from '../../src/server.js';
 import { loadConfig } from '../../src/config.js';
 import { FakeGuidedNotesGateway, parseA1 } from '../../src/guided-notes/fake-gateway.js';
-import type { SheetData } from '../../src/guided-notes/gateway.js';
+import { GuidedNotesError, type SheetData } from '../../src/guided-notes/gateway.js';
 import { toA1 } from '../../src/guided-notes/parser.js';
 import { injectAndValidate, type ContractResult } from '../contract/helpers.js';
 import { loadFixture } from '../helpers/fixtures.js';
@@ -298,6 +298,20 @@ describe('POST /export：錯誤', () => {
     expect(res.body).toMatchObject({ error: 'SHEETS_WRITE_FAILED' });
     expect((res.body as { message: string }).message).toContain('權限');
     expect(gateway.writes).toHaveLength(0);
+  });
+
+  it('502：伺服器憑證失效時訊息說明是憑證問題', async () => {
+    await startSession(SINGLE_URL);
+    await submit(1, 1, ['甲']);
+    await endSession();
+    vi.spyOn(gateway, 'read').mockRejectedValueOnce(
+      new GuidedNotesError('AUTH_FAILED', 'invalid_grant: account not found'),
+    );
+    const res = await exportSheet();
+    expect(res.statusCode).toBe(502);
+    expect(res.body).toMatchObject({ error: 'SHEETS_WRITE_FAILED' });
+    expect((res.body as { message: string }).message).toContain('憑證');
+    expect(res.raw).not.toContain('account not found');
   });
 
   it.each(['NOT_STARTED', 'IN_PROGRESS'] as const)(

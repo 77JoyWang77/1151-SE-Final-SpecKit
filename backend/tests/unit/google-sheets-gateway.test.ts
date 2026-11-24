@@ -160,11 +160,11 @@ describe('GoogleSheetsGateway.read', () => {
     });
   });
 
-  it('未設定憑證 → READ_FAILED（GuidedNotesError），不嘗試連線', async () => {
+  it('未設定憑證 → AUTH_FAILED（GuidedNotesError），不嘗試連線', async () => {
     const read = new GoogleSheetsGateway(undefined).read(URL_OK);
     await expect(read).rejects.toBeInstanceOf(GuidedNotesError);
     await expect(new GoogleSheetsGateway(undefined).read(URL_OK)).rejects.toMatchObject({
-      code: 'READ_FAILED',
+      code: 'AUTH_FAILED',
     });
   });
 });
@@ -207,7 +207,7 @@ describe('loadServiceAccount / createSheetsClient', () => {
     ['缺少私鑰', JSON.stringify({ ...FAKE, private_key: undefined })],
     ['email 為空字串', JSON.stringify({ ...FAKE, client_email: '' })],
     ['JSON 不是物件', '"just a string"'],
-  ])('%s → READ_FAILED，訊息不含檔案內容與路徑', (_label, content) => {
+  ])('%s → AUTH_FAILED，訊息不含檔案內容與路徑', (_label, content) => {
     const file = content === null ? path.join(dir, 'missing.json') : write('bad.json', content);
     let caught: unknown;
     try {
@@ -217,7 +217,7 @@ describe('loadServiceAccount / createSheetsClient', () => {
     }
     expect(caught).toBeInstanceOf(GuidedNotesError);
     const err = caught as GuidedNotesError;
-    expect(err.code).toBe('READ_FAILED');
+    expect(err.code).toBe('AUTH_FAILED');
     expect(err.message).not.toContain(dir);
     expect(err.message).not.toContain(FAKE.private_key);
     expect(err.message).not.toContain(FAKE.client_email);
@@ -231,10 +231,10 @@ describe('loadServiceAccount / createSheetsClient', () => {
     // 首次載入 googleapis 體積大，整套測試平行執行時可能超過預設 5 秒。
   }, 30_000);
 
-  it('gateway 讀取時憑證格式錯誤 → READ_FAILED，且不嘗試連線', async () => {
+  it('gateway 讀取時憑證格式錯誤 → AUTH_FAILED，且不嘗試連線', async () => {
     const file = write('bad.json', JSON.stringify({ ...FAKE, type: 'other' }));
     await expect(new GoogleSheetsGateway(file).read(URL_OK)).rejects.toMatchObject({
-      code: 'READ_FAILED',
+      code: 'AUTH_FAILED',
     });
   });
 });
@@ -330,5 +330,45 @@ describe('GoogleSheetsGateway.writeCells', () => {
 
   it('quoteSheetTitle 跳脫單引號', () => {
     expect(quoteSheetTitle("a'b")).toBe("'a''b'");
+  });
+});
+
+// 審查後加強：伺服器憑證失效（例如金鑰被刪除）不可被誤報為「連結無效」或「請共用文件」。
+// 錯誤格式取自實測：Google 以 400 invalid_grant 回應 OAuth token 端點。
+describe('憑證錯誤的分類', () => {
+  const tokenError = (error: string, status = 400) => ({
+    status,
+    response: { status, data: { error, error_description: 'Invalid grant: account not found' } },
+    config: { url: 'https://oauth2.googleapis.com/token' },
+    message: `${error}: Invalid grant: account not found`,
+  });
+
+  it.each([
+    ['invalid_grant（金鑰被刪除或撤銷）', tokenError('invalid_grant')],
+    ['invalid_client', tokenError('invalid_client', 401)],
+    ['unauthorized_client', tokenError('unauthorized_client', 401)],
+    [
+      'token 端點的其他錯誤',
+      { response: { status: 400 }, config: { url: 'https://oauth2.googleapis.com/token' } },
+    ],
+  ])('%s → 讀取與寫入都歸為 AUTH_FAILED', (_label, err) => {
+    expect(classifyReadError(err).code).toBe('AUTH_FAILED');
+    expect(classifyWriteError(err).code).toBe('AUTH_FAILED');
+  });
+
+  it('一般的 Sheets API 400／403 不受影響', () => {
+    const sheetsUrl = { url: 'https://sheets.googleapis.com/v4/spreadsheets/x' };
+    expect(classifyReadError({ response: { status: 400 }, config: sheetsUrl }).code).toBe(
+      'INVALID_URL',
+    );
+    expect(classifyReadError({ response: { status: 403 }, config: sheetsUrl }).code).toBe(
+      'NO_ACCESS',
+    );
+  });
+
+  it('訊息說明是伺服器憑證的問題，且不含 Google 的原始回應', () => {
+    const err = classifyReadError(tokenError('invalid_grant'));
+    expect(err.message).toContain('憑證');
+    expect(err.message).not.toContain('account not found');
   });
 });
