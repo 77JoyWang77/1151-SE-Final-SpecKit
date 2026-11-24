@@ -3,6 +3,7 @@ import { ApiError, type ApiClient } from '../api/client';
 import { clearIdentity } from '../api/session-store';
 import type { Identity, Phase, SessionState } from '../api/types';
 import { navigate } from '../router';
+import { FeedbackMessage } from './ui/FeedbackMessage';
 
 // 老師端階段控制（T046；US2、FR-009、FR-012、FR-011）。
 // 只能依序 尚未開始 → 進行中 → 已結束，結束後沒有任何按鈕（不可重新開啟）。
@@ -56,23 +57,41 @@ export function PhaseControl({ api, identity, phase, questionCount, onChanged }:
   const noQuestions = questionCount === 0;
 
   return (
-    <section aria-labelledby="phase-heading">
+    <section aria-labelledby="phase-heading" className="card">
       <h2 id="phase-heading">階段控制</h2>
       {phase === 'NOT_STARTED' && (
         <>
-          <button type="button" disabled={busy || noQuestions} onClick={() => void run('start')}>
+          <button
+            type="button"
+            className="btn-primary"
+            disabled={busy || noQuestions}
+            onClick={() => void run('start')}
+          >
             開啟搶答
           </button>
-          {noQuestions && <p>請先匯入題目才能開啟搶答。</p>}
+          {noQuestions && (
+            <FeedbackMessage kind="notice">請先匯入題目才能開啟搶答。</FeedbackMessage>
+          )}
         </>
       )}
       {phase === 'IN_PROGRESS' && (
-        <button type="button" disabled={busy} onClick={() => void run('end')}>
+        <button
+          type="button"
+          className="btn-primary"
+          disabled={busy}
+          onClick={() => void run('end')}
+        >
           結束搶答
         </button>
       )}
-      {phase === 'ENDED' && <p>搶答已結束，無法重新開啟。</p>}
-      {error && <p role="alert">{error}</p>}
+      {phase === 'ENDED' && (
+        <FeedbackMessage kind="notice">搶答已結束，無法重新開啟。</FeedbackMessage>
+      )}
+      {error && (
+        <FeedbackMessage kind="error" role="alert">
+          {error}
+        </FeedbackMessage>
+      )}
     </section>
   );
 }

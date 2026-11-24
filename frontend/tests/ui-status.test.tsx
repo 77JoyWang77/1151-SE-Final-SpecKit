@@ -25,6 +25,18 @@ describe('PhaseBadge', () => {
       expect(el.hasAttribute('role')).toBe(false);
     },
   );
+
+  it('size="lg"（老師端投影用）：只放大外觀，文字、data-phase 與 aria-live 不變', () => {
+    const { container } = render(<PhaseBadge phase="IN_PROGRESS" size="lg" />);
+    const el = container.firstElementChild as HTMLElement;
+    expect(el.textContent).toBe('進行中');
+    expect(el.getAttribute('data-phase')).toBe('IN_PROGRESS');
+    expect(el.getAttribute('aria-live')).toBe('polite');
+    expect(el.className).toContain('text-3xl');
+    expect(container.innerHTML).not.toBe(
+      render(<PhaseBadge phase="IN_PROGRESS" />).container.innerHTML,
+    );
+  });
 });
 
 describe('FeedbackMessage', () => {

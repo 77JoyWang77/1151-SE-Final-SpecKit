@@ -3,6 +3,8 @@ import { ApiError, type ApiClient } from '../api/client';
 import { clearIdentity } from '../api/session-store';
 import type { Identity, Phase, QuestionInfo } from '../api/types';
 import { navigate } from '../router';
+import { EmptyState } from './ui/EmptyState';
+import { FeedbackMessage } from './ui/FeedbackMessage';
 
 // 老師端匯入 Guided Notes（T038；US1、FR-003、FR-004、FR-012）。
 // 只顯示題號與各題填空數量，不顯示題目敘述。是否允許匯入、連結是否有效都由伺服器判定；
@@ -67,10 +69,10 @@ export function QuestionImport({ api, identity, phase, questions, onImported }: 
   }
 
   return (
-    <section aria-labelledby="import-heading">
+    <section aria-labelledby="import-heading" className="card">
       <h2 id="import-heading">匯入題目</h2>
-      <form onSubmit={handleSubmit}>
-        <label>
+      <form onSubmit={handleSubmit} className="flex flex-col gap-2 sm:flex-row sm:items-end">
+        <label className="min-w-0 flex-1">
           Guided Notes 連結
           <input
             type="url"
@@ -80,21 +82,34 @@ export function QuestionImport({ api, identity, phase, questions, onImported }: 
             disabled={!canImport}
           />
         </label>
-        <button type="submit" disabled={busy || !canImport}>
+        <button type="submit" disabled={busy || !canImport} className="btn-primary">
           匯入
         </button>
       </form>
-      {!canImport && <p>只有尚未開始的活動可以匯入題目。</p>}
-      {busy && <p>匯入中…</p>}
-      {feedback?.kind === 'error' && <p role="alert">{feedback.text}</p>}
-      {feedback?.kind === 'success' && <p role="status">{feedback.text}</p>}
+      {!canImport && (
+        <FeedbackMessage kind="notice">只有尚未開始的活動可以匯入題目。</FeedbackMessage>
+      )}
+      {busy && <FeedbackMessage kind="busy">匯入中…</FeedbackMessage>}
+      {feedback?.kind === 'error' && (
+        <FeedbackMessage kind="error" role="alert">
+          {feedback.text}
+        </FeedbackMessage>
+      )}
+      {feedback?.kind === 'success' && (
+        <FeedbackMessage kind="success" role="status">
+          {feedback.text}
+        </FeedbackMessage>
+      )}
 
       {questions.length === 0 ? (
-        <p>尚未匯入題目。</p>
+        <EmptyState>尚未匯入題目。</EmptyState>
       ) : (
-        <ul aria-label="題號清單">
+        <ul aria-label="題號清單" className="flex list-none flex-wrap gap-2 ps-0">
           {questions.map((q) => (
-            <li key={q.number}>
+            <li
+              key={q.number}
+              className="rounded-ui border border-line bg-canvas px-2 py-1 text-sm tabular-nums"
+            >
               第 {q.number} 題：{q.blankCount} 格
             </li>
           ))}
