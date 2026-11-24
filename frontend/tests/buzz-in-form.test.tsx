@@ -527,3 +527,86 @@ describe('資料隔離（FR-029）', () => {
     }
   });
 });
+
+// T030：作答狀態標示（002 FR-012；ui-contract §2.1、§2.2）。
+describe('作答狀態標示（002 FR-012）', () => {
+  it('進行中、目前題目尚未送出：顯示「尚未送出」，且 received-status 不存在', async () => {
+    await renderBoard(state());
+    const notSent = screen.getByText('尚未送出');
+    expect(notSent.getAttribute('data-received')).toBe('false');
+    expect(notSent.hasAttribute('data-testid')).toBe(false);
+    expect(notSent.hasAttribute('role')).toBe(false);
+    expect(screen.queryByTestId('received-status')).toBeNull();
+  });
+
+  it('送出成功後：received-status 的 data-received 為 true，「尚未送出」消失', async () => {
+    await renderBoard(state());
+    fill('CPU');
+    fireEvent.click(submitButton()!);
+    const received = await screen.findByTestId('received-status');
+    expect(received.getAttribute('data-received')).toBe('true');
+    expect(received.textContent).toBe('已收到');
+    expect(screen.queryByText('尚未送出')).toBeNull();
+  });
+
+  it('已送出的題目一開始就顯示已收到，不顯示「尚未送出」', async () => {
+    await renderBoard(state({ mySubmissions: [{ question: 1, answers: ['CPU'] }] }));
+    expect(screen.getByTestId('received-status').getAttribute('data-received')).toBe('true');
+    expect(screen.queryByText('尚未送出')).toBeNull();
+  });
+
+  it('已結束：未作答的題目不顯示「尚未送出」（只在可編輯時顯示）', async () => {
+    await renderBoard(state({ phase: 'ENDED' }));
+    expect(screen.queryByText('尚未送出')).toBeNull();
+    expect(screen.getByText('本組未作答此題。')).toBeTruthy();
+  });
+});
+
+// T032–T034：學生端畫面使用共用元件與版面掛點（002 FR-003、FR-004、FR-017）。
+describe('學生端共用元件（002 U4）', () => {
+  it('搶答區塊套用 card，送出按鈕為主要按鈕', async () => {
+    await renderBoard(state());
+    const section = screen.getByRole('heading', { name: '搶答' }).closest('section')!;
+    expect(section.classList.contains('card')).toBe(true);
+    expect(submitButton()!.classList.contains('btn-primary')).toBe(true);
+  });
+
+  it('活動資訊為 session-info card，階段以 PhaseBadge 呈現且 textContent 不變', async () => {
+    await renderBoard(state());
+    const dl = screen.getByTestId('session-code').closest('dl')!;
+    expect(dl.classList.contains('session-info')).toBe(true);
+    expect(dl.classList.contains('card')).toBe(true);
+    const phase = screen.getByTestId('phase');
+    expect(phase.textContent).toBe('進行中');
+    expect(phase.querySelector('[data-phase="IN_PROGRESS"]')).not.toBeNull();
+  });
+
+  it('提示文字以 notice 呈現且沒有 role；錯誤以 error＋alert 呈現', async () => {
+    await renderBoard(state(), {
+      submit: vi.fn(async () => {
+        throw new ApiError(422, 'VALIDATION_ERROR', '格式錯誤');
+      }),
+    });
+    const hint = screen.getByText('每一格都要填寫才能送出。');
+    expect(hint.getAttribute('data-kind')).toBe('notice');
+    expect(hint.hasAttribute('role')).toBe(false);
+
+    fill('CPU');
+    fireEvent.click(submitButton()!);
+    const alert = await screen.findByRole('alert');
+    expect(alert.textContent).toBe('格式錯誤');
+    expect(alert.getAttribute('data-kind')).toBe('error');
+  });
+
+  it('等待提示以 notice 呈現且沒有 role', async () => {
+    await renderBoard(state({ phase: 'NOT_STARTED' }));
+    const wait = screen.getByText('等待老師開始搶答。');
+    expect(wait.getAttribute('data-kind')).toBe('notice');
+    expect(wait.hasAttribute('role')).toBe(false);
+  });
+
+  it('尚無題目：空狀態文字不變', async () => {
+    await renderBoard(state({ phase: 'NOT_STARTED', questions: [] }));
+    expect(screen.getByText('老師尚未匯入題目。')).toBeTruthy();
+  });
+});

@@ -1,8 +1,12 @@
-import { afterEach, describe, it, vi } from 'vitest';
-import { cleanup, render } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { Home } from '../src/pages/Home';
+import { StudentBoard } from '../src/pages/StudentBoard';
 import type { ApiClient } from '../src/api/client';
+import { saveIdentity } from '../src/api/session-store';
+import type { Identity, SessionState } from '../src/api/types';
 import { expectNoSeriousA11yIssues } from './helpers/axe';
+import { FakeEventSource } from './helpers/fake-event-source';
 
 // T005：各畫面的結構性無障礙檢查。此處檢查的是現有標記，預期直接通過；
 // 後續各畫面的案例（老師端、學生端）隨各子功能加入。
@@ -14,6 +18,76 @@ const api = { createSession: vi.fn(), join: vi.fn() } as unknown as ApiClient;
 describe('a11y', () => {
   it('首頁沒有嚴重的無障礙問題', async () => {
     const { container } = render(<Home api={api} onEntered={() => {}} />);
+    await expectNoSeriousA11yIssues(container);
+  });
+});
+
+// T031、T041：學生端各階段（NOT_STARTED、IN_PROGRESS 含題組 3 格、ENDED）。
+describe('a11y：學生端', () => {
+  const identity: Identity = { code: 'ABC123', role: 'STUDENT', token: 'stu', groupNumber: 2 };
+
+  function studentState(overrides: Partial<SessionState> = {}): SessionState {
+    return {
+      code: 'ABC123',
+      version: 10,
+      phase: 'IN_PROGRESS',
+      groupCount: 4,
+      questions: [
+        { number: 1, blankCount: 1 },
+        { number: 2, blankCount: 3 },
+      ],
+      mySubmissions: [{ question: 1, answers: ['CPU'] }],
+      ...overrides,
+    };
+  }
+
+  async function renderStudent(initial: SessionState) {
+    const studentApi = {
+      getState: vi.fn(async () => initial),
+      getEventsTicket: vi.fn(async () => ({ ticket: 't', expiresInSeconds: 60 })),
+      getResults: vi.fn(async () => ({
+        results: [
+          { question: 1, winner: { groupNumber: 2, answers: ['CPU'] } },
+          { question: 2, winner: null },
+        ],
+        myResults: [{ question: 1, answers: ['CPU'], rank: 1 }],
+      })),
+    } as unknown as ApiClient;
+    const view = render(<StudentBoard api={studentApi} />);
+    await screen.findByTestId('phase');
+    await waitFor(() => expect(FakeEventSource.instances.length).toBeGreaterThan(0));
+    await act(async () => FakeEventSource.current().open());
+    return view;
+  }
+
+  beforeEach(() => {
+    FakeEventSource.install();
+    window.sessionStorage.clear();
+    saveIdentity(identity);
+    window.history.replaceState(null, '', '/student');
+  });
+
+  afterEach(() => {
+    cleanup();
+    vi.unstubAllGlobals();
+    window.sessionStorage.clear();
+  });
+
+  it('NOT_STARTED 沒有嚴重的無障礙問題', async () => {
+    const { container } = await renderStudent(studentState({ phase: 'NOT_STARTED' }));
+    await expectNoSeriousA11yIssues(container);
+  });
+
+  it('IN_PROGRESS（題組 3 格）沒有嚴重的無障礙問題', async () => {
+    const { container } = await renderStudent(studentState());
+    fireEvent.change(screen.getByLabelText('選擇題號'), { target: { value: '2' } });
+    expect(screen.getAllByLabelText(/^第 \d+ 格$/)).toHaveLength(3);
+    await expectNoSeriousA11yIssues(container);
+  });
+
+  it('ENDED 沒有嚴重的無障礙問題', async () => {
+    const { container } = await renderStudent(studentState({ phase: 'ENDED' }));
+    await screen.findByRole('list', { name: '每題搶答成功' });
     await expectNoSeriousA11yIssues(container);
   });
 });

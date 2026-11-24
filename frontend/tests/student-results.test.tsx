@@ -287,3 +287,45 @@ describe('資料隔離與安全（FR-029）', () => {
     expect(winnerRows()[0]).toContain('「<b>粗體</b>」「=1+1」');
   });
 });
+
+// T041：結果清單的狀態標記（002 US5；ui-contract §2.1）。
+describe('結果清單標記（002 U4）', () => {
+  it('勝者列 data-result="winner"、無人作答列 "none"；勝者為本組的列才有 data-own', async () => {
+    await renderBoard();
+    const list = await screen.findByRole('list', { name: '每題搶答成功' });
+    const rows = within(list).getAllByRole('listitem');
+    expect(rows.map((r) => r.getAttribute('data-result'))).toEqual(['winner', 'winner', 'none']);
+    // 第 1 題勝者是第 3 組、第 2 題是本組（第 2 組）
+    expect(rows.map((r) => r.getAttribute('data-own'))).toEqual([null, 'true', null]);
+    expect(rows[1]!.textContent).toContain('（本組）');
+  });
+
+  it('結果區塊為 card；載入中為 busy 訊息且沒有 role', async () => {
+    let release!: (r: ResultsResponse) => void;
+    await renderBoard(state(), {
+      getResults: vi.fn(
+        () =>
+          new Promise<ResultsResponse>((resolve) => {
+            release = resolve;
+          }),
+      ),
+    } as unknown as Partial<ApiClient>);
+    const loading = screen.getByText('載入結果中…');
+    expect(loading.getAttribute('data-kind')).toBe('busy');
+    expect(loading.hasAttribute('role')).toBe(false);
+    const section = screen.getByRole('heading', { name: '搶答結果' }).closest('section')!;
+    expect(section.classList.contains('card')).toBe(true);
+    await act(async () => release(RESULTS));
+  });
+
+  it('取得失敗：error＋alert', async () => {
+    await renderBoard(state(), {
+      getResults: vi.fn(async () => {
+        throw new ApiError(500, 'HTTP_ERROR', '伺服器忙碌');
+      }),
+    } as unknown as Partial<ApiClient>);
+    const alert = await screen.findByRole('alert');
+    expect(alert.getAttribute('data-kind')).toBe('error');
+    expect(alert.textContent).toBe('伺服器忙碌');
+  });
+});

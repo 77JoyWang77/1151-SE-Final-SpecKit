@@ -5,7 +5,9 @@ import type { Identity, SessionState } from '../api/types';
 import { BuzzInForm } from '../components/BuzzInForm';
 import { QuestionList } from '../components/QuestionList';
 import { StudentResults } from '../components/StudentResults';
-import { PHASE_LABEL, SessionPending } from '../components/SessionStatus';
+import { SessionPending } from '../components/SessionStatus';
+import { FeedbackMessage } from '../components/ui/FeedbackMessage';
+import { PhaseBadge } from '../components/ui/PhaseBadge';
 
 // 學生端（T018 空殼＋T019 恢復＋T047 階段與題號即時更新）：作答與結果檢視由 US3、US5 補上。
 
@@ -63,16 +65,22 @@ function LiveBoard({
 
   return (
     <>
-      <dl>
+      <dl className="session-info card">
         <dt>活動代碼</dt>
         <dd data-testid="session-code">{state.code}</dd>
         <dt>組別</dt>
         <dd data-testid="group-number">第 {identity.groupNumber} 組</dd>
         <dt>階段</dt>
-        <dd data-testid="phase">{PHASE_LABEL[state.phase]}</dd>
+        <dd data-testid="phase">
+          <PhaseBadge phase={state.phase} />
+        </dd>
       </dl>
-      {state.phase === 'NOT_STARTED' && <p>等待老師開始搶答。</p>}
-      {state.phase === 'ENDED' && <p>搶答已結束，僅提供結果檢視。</p>}
+      {state.phase === 'NOT_STARTED' && (
+        <FeedbackMessage kind="notice">等待老師開始搶答。</FeedbackMessage>
+      )}
+      {state.phase === 'ENDED' && (
+        <FeedbackMessage kind="notice">搶答已結束，僅提供結果檢視。</FeedbackMessage>
+      )}
       <QuestionList questions={state.questions} />
       <BuzzInForm
         api={api}
@@ -84,7 +92,7 @@ function LiveBoard({
         onAccepted={handleAccepted}
       />
       {state.phase === 'IN_PROGRESS' && (
-        <p data-testid="own-status">
+        <p data-testid="own-status" className="tabular-nums">
           本組已送出 {submittedCount} / {state.questions.length} 題
         </p>
       )}

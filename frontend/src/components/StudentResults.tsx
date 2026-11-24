@@ -3,6 +3,8 @@ import { ApiError, type ApiClient } from '../api/client';
 import { clearIdentity } from '../api/session-store';
 import type { Identity, ResultsResponse } from '../api/types';
 import { navigate } from '../router';
+import { EmptyState } from './ui/EmptyState';
+import { FeedbackMessage } from './ui/FeedbackMessage';
 
 // 學生端結果畫面（T063；US5、FR-020～FR-022、FR-028、FR-029）。
 // 只在階段為 ENDED 時掛載；結果由伺服器的 GET /results 提供，內容已依角色過濾：
@@ -55,12 +57,14 @@ export function StudentResults({ api, identity }: { api: ApiClient; identity: Id
   }, [api, identity.code, identity.token, attempt]);
 
   return (
-    <section aria-labelledby="results-heading">
+    <section aria-labelledby="results-heading" className="card">
       <h2 id="results-heading">搶答結果</h2>
-      {loaded.status === 'loading' && <p>載入結果中…</p>}
+      {loaded.status === 'loading' && <FeedbackMessage kind="busy">載入結果中…</FeedbackMessage>}
       {loaded.status === 'error' && (
         <div>
-          <p role="alert">{loaded.message}</p>
+          <FeedbackMessage kind="error" role="alert">
+            {loaded.message}
+          </FeedbackMessage>
           <button type="button" onClick={retry}>
             重試
           </button>
@@ -74,7 +78,7 @@ export function StudentResults({ api, identity }: { api: ApiClient; identity: Id
 function ResultsBody({ data, identity }: { data: ResultsResponse; identity: Identity }) {
   const mine = data.myResults ?? [];
 
-  if (data.results.length === 0) return <p>沒有任何題目或結果。</p>;
+  if (data.results.length === 0) return <EmptyState>沒有任何題目或結果。</EmptyState>;
 
   return (
     <>
@@ -82,22 +86,29 @@ function ResultsBody({ data, identity }: { data: ResultsResponse; identity: Iden
       <ul aria-label="每題搶答成功">
         {data.results.map((r) =>
           r.winner ? (
-            <li key={r.question}>
+            <li
+              key={r.question}
+              data-result="winner"
+              data-own={r.winner.groupNumber === identity.groupNumber ? 'true' : undefined}
+              className="border-l-4 border-transparent ps-2 data-[own=true]:border-primary data-[own=true]:font-bold"
+            >
               第 {r.question} 題：第 {r.winner.groupNumber} 組
               {r.winner.groupNumber === identity.groupNumber ? '（本組）' : ''}
               {GAP}答案：{quoted(r.winner.answers)}
             </li>
           ) : (
-            <li key={r.question}>第 {r.question} 題：無人作答</li>
+            <li key={r.question} data-result="none" className="border-l-4 border-transparent ps-2">
+              第 {r.question} 題：無人作答
+            </li>
           ),
         )}
       </ul>
 
       <h3>本組的答案與順位</h3>
       {mine.length === 0 ? (
-        <p>本組沒有作答任何題目。</p>
+        <EmptyState>本組沒有作答任何題目。</EmptyState>
       ) : (
-        <ul aria-label="本組各題答案與順位">
+        <ul aria-label="本組各題答案與順位" className="rounded-ui bg-canvas p-3 ps-8">
           {mine.map((m) => (
             <li key={m.question}>
               第 {m.question} 題：{quoted(m.answers)}
