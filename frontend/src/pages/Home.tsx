@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import { ApiError, type ApiClient } from '../api/client';
 import type { Identity } from '../api/types';
+import { FeedbackMessage } from '../components/ui/FeedbackMessage';
 
 // T017：建立活動（老師）與加入活動（學生）。
 // 畫面上的檢查只為了即時提示；有效條件一律由伺服器再驗證（FR-025、FR-017）。
@@ -44,10 +45,23 @@ export function Home({ api, onEntered, notice }: HomeProps) {
   return (
     <main>
       <h1>課堂搶答系統</h1>
-      {notice && <p role="status">{notice}</p>}
-      <CreateSessionForm api={api} onEntered={onEntered} />
-      <TeacherLoginForm api={api} onEntered={onEntered} />
-      <JoinSessionForm api={api} onEntered={onEntered} />
+      {notice && (
+        <FeedbackMessage kind="notice" role="status">
+          {notice}
+        </FeedbackMessage>
+      )}
+      {/* FR-007：老師區與學生區分組；小字說明不是標題，不改變既有標題層級。 */}
+      <div className="home-grid">
+        <div>
+          <p className="text-sm font-bold text-ink-muted">老師使用</p>
+          <CreateSessionForm api={api} onEntered={onEntered} />
+          <TeacherLoginForm api={api} onEntered={onEntered} />
+        </div>
+        <div>
+          <p className="text-sm font-bold text-ink-muted">學生使用</p>
+          <JoinSessionForm api={api} onEntered={onEntered} />
+        </div>
+      </div>
     </main>
   );
 }
@@ -80,7 +94,7 @@ function TeacherLoginForm({ api, onEntered }: FormProps) {
   }
 
   return (
-    <section>
+    <section className="card">
       <h2>老師：重新登入</h2>
       <form onSubmit={handleSubmit} noValidate>
         <label>
@@ -105,7 +119,11 @@ function TeacherLoginForm({ api, onEntered }: FormProps) {
         <button type="submit" disabled={busy}>
           老師重新登入
         </button>
-        {error && <p role="alert">{error}</p>}
+        {error && (
+          <FeedbackMessage kind="error" role="alert">
+            {error}
+          </FeedbackMessage>
+        )}
       </form>
     </section>
   );
@@ -142,7 +160,7 @@ function CreateSessionForm({ api, onEntered }: FormProps) {
   }
 
   return (
-    <section>
+    <section className="card">
       <h2>老師：建立活動</h2>
       <form onSubmit={handleSubmit} noValidate>
         <label>
@@ -164,10 +182,14 @@ function CreateSessionForm({ api, onEntered }: FormProps) {
             onChange={(e) => setGroupCount(e.target.value)}
           />
         </label>
-        <button type="submit" disabled={busy}>
+        <button type="submit" className="btn-primary" disabled={busy}>
           建立活動
         </button>
-        {error && <p role="alert">{error}</p>}
+        {error && (
+          <FeedbackMessage kind="error" role="alert">
+            {error}
+          </FeedbackMessage>
+        )}
       </form>
     </section>
   );
@@ -204,7 +226,7 @@ function JoinSessionForm({ api, onEntered }: FormProps) {
   }
 
   return (
-    <section>
+    <section className="card">
       <h2>學生：加入活動</h2>
       {/* T020：重新加入與首次加入是同一個動作，伺服器簽發新 token；提交以組別為單位，既有答案不受影響。 */}
       <p>關閉分頁後，以相同活動代碼與組別編號重新加入即可；本組已送出的答案不會受影響。</p>
@@ -229,10 +251,14 @@ function JoinSessionForm({ api, onEntered }: FormProps) {
             ))}
           </select>
         </label>
-        <button type="submit" disabled={busy}>
+        <button type="submit" className="btn-primary" disabled={busy}>
           加入活動
         </button>
-        {error && <p role="alert">{error}</p>}
+        {error && (
+          <FeedbackMessage kind="error" role="alert">
+            {error}
+          </FeedbackMessage>
+        )}
       </form>
     </section>
   );
