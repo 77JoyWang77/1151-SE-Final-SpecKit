@@ -590,7 +590,10 @@ describe('學生端共用元件（002 U4）', () => {
         throw new ApiError(422, 'VALIDATION_ERROR', '格式錯誤');
       }),
     });
-    const hint = screen.getByText('每一格都要填寫才能送出。');
+    // 「每一格都要填寫」改為只給螢幕閱讀器（使用者要求）；以字數上限的提示檢查 notice 樣式。
+    expect(screen.getByText('每一格都要填寫才能送出。').classList.contains('sr-only')).toBe(true);
+    fill('字'.repeat(201));
+    const hint = screen.getByText(/每格最多/);
     expect(hint.getAttribute('data-kind')).toBe('notice');
     expect(hint.hasAttribute('role')).toBe(false);
 

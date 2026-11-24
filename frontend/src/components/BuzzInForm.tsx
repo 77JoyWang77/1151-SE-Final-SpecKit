@@ -200,9 +200,8 @@ export function BuzzInForm({
                 每格最多 {MAX_ANSWER_CHARS} 字，請縮短後再送出。
               </FeedbackMessage>
             )}
-            {!allFilled && (
-              <FeedbackMessage kind="notice">每一格都要填寫才能送出。</FeedbackMessage>
-            )}
+            {/* 「送出」停用的原因：依使用者要求不在畫面上顯示，只留給螢幕閱讀器（FR-004）。 */}
+            {!allFilled && <p className="sr-only">每一格都要填寫才能送出。</p>}
             {submitted && (
               <FeedbackMessage kind="notice">
                 重新送出後，搶答順序以最後一次送出為準。
