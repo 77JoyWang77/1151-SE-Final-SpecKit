@@ -213,12 +213,12 @@
 
 - [X] T064 [P] [US6] 單元測試 `backend/tests/unit/export-plan.test.ts`：以兩份快照產生寫入計畫，答案落在各題錨點儲存格且不含其他儲存格；題組快照的第 *i* 個答案落在第 *i* 個填空，各題互不覆蓋（SC-005）；無人作答的題不出現在請求；`=1+1`、`+SUM(A1)`、`-1`、`@x` 皆以 `RAW` 純文字寫入（FR-006）；寫入計畫須以 `single-template.json`、`group-template.json` 與 `single-template-variant.json` 三份**版面不同**的快照驗證；本任務只測純函式，不涉及路由、資料庫或 gateway
 - [X] T065 [P] [US6] 效能測試 `backend/tests/integration/export-perf.test.ts`：50 題皆有勝者時，匯出流程（重新讀取、解析、批次寫入）在 15 秒內完成（SC-008，使用 fake gateway）；真實 Google Sheets 的耗時與 15 秒門檻由 T070 驗證
-- [X] T066 [P] [US6] 整合測試 `backend/tests/integration/export.test.ts`：`ENDED` 以外回 `409 INVALID_PHASE`；匯出前文件被改動（題目列被移動）時**重新解析**後仍寫入正確位置，無法定位的題目明確回報；題組題號重新解析後填空數量與提交的答案數量不一致時，該題整題不寫入並明確回報（不做部分寫入）；重複匯出結果與一次相同（冪等）；gateway 失敗回明確錯誤且可重試；學生 token 回 `403`；回應須符合 `contracts/openapi.yaml` 的 schema（使用 T015 的工具）
+- [X] T066 [P] [US6] 整合測試 `backend/tests/integration/export.test.ts`：`ENDED` 以外回 `409 INVALID_PHASE`；匯出前文件被改動（題目列被移動）時**重新解析**後仍寫入正確位置，無法定位的題目明確回報；題組題號重新解析後填空數量與提交的答案數量不一致時，整份匯出中止、零寫入並回報題號；重複匯出結果與一次相同（冪等）；gateway 失敗回明確錯誤且可重試；學生 token 回 `403`；回應須符合 `contracts/openapi.yaml` 的 schema（使用 T015 的工具）
 
 ### Implementation
 
 - [X] T067 [US6] 實作 `backend/src/guided-notes/google-sheets-gateway.ts` 的寫入部分：以單一 `spreadsheets.values.batchUpdate`，`valueInputOption: RAW`，目標為各題的每個填空錨點儲存格；錯誤分類同讀取（research D10）
-- [X] T068 [US6] 實作匯出流程與 `POST /api/sessions/{code}/export`（`backend/src/api/teacher.routes.ts`）：`requireTeacher`、階段須為 `ENDED`、重新讀取並重新解析、依題號比對、只寫入有勝者的題目；題組題號依序寫入各個填空，填空數量不一致時整題不寫、回報該題；回傳每題寫入狀態
+- [X] T068 [US6] 實作匯出流程與 `POST /api/sessions/{code}/export`（`backend/src/api/teacher.routes.ts`）：`requireTeacher`、階段須為 `ENDED`、重新讀取並重新解析、依題號比對、只寫入有勝者的題目；題組題號依序寫入各個填空，填空數量不一致或找不到時整份中止、零寫入並回報題號；回傳每題寫入狀態
 - [X] T069 [P] [US6] 老師端匯出按鈕與結果訊息 `frontend/src/pages/TeacherConsole.tsx`：顯示成功、部分題目無法定位、授權或網路錯誤與「重試」
 - [X] T080 [P] [US6] 單元測試 `backend/tests/unit/csv-export.test.ts`：標題列與欄位順序；題組每個填空一列且填空序號正確；順位為該題各組依有效序號的名次；無人作答的題目不列出；`=`、`+`、`-`、`@`、Tab、CR、LF 開頭的答案前加 `'`；含逗號、雙引號、換行的答案依 RFC 4180 處理；輸出為 UTF-8 且含 BOM；先寫並確認失敗（FR-026、FR-027）
 - [X] T081 [P] [US6] 整合測試 `backend/tests/integration/export-csv.test.ts`：`ENDED` 以外回 `409 INVALID_PHASE`；學生 token 回 `403`、無 token 回 `401`，且不回傳任何作答資料；`ENDED` 後老師取得 CSV，內容與資料庫提交一致；下載前後 `version` 與資料不變（唯讀）；重複下載結果相同；回應須符合 `contracts/openapi.yaml`（使用 T015 的工具）

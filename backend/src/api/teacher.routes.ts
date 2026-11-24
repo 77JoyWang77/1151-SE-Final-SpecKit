@@ -184,6 +184,19 @@ export function registerTeacherRoutes(app: FastifyInstance): void {
       try {
         const sheets = await app.gateway.read(source.sheetUrl);
         const plan = planExport(sheets, source.sheetGid, source.numbers, source.winners);
+        // 任何一題在重新解析後找不到對應填空格（或填空數量對不上）→ 整份中止、零寫入，
+        // 避免文件變成一半新一半舊（與 OpenSpec 組統一，2026-11-24）。
+        const unlocatable = plan.skipped.filter((s) => s.reason === 'CELL_NOT_FOUND');
+        if (unlocatable.length > 0) {
+          const list = unlocatable.map((s) => `第 ${s.question} 題`).join('、');
+          request.log.warn({ error: 'LAYOUT_CHANGED' }, 'guided notes export aborted');
+          return sendError(
+            reply,
+            502,
+            'SHEETS_WRITE_FAILED',
+            `${list}在文件中找不到對應的填空格（文件版面可能已被修改）。為避免文件只更新一部分，本次沒有寫入任何內容；請確認文件版面後重試。`,
+          );
+        }
         // 沒有可寫入的題目時不呼叫 Google 寫入。
         if (plan.writes.length > 0) await app.gateway.writeCells(source.sheetUrl, plan.writes);
         return reply.code(200).send({ written: plan.written, skipped: plan.skipped });

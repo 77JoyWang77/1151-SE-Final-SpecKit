@@ -41,6 +41,8 @@ export interface SessionState {
   submissions?: TeacherSubmission[];
   /** 僅學生，只含自己組別。 */
   mySubmissions?: MySubmission[];
+  /** 僅學生、只存在於本分頁：每題答案最後一次來自伺服器時的學生游標（見 types.ts）。 */
+  myAnswerVersions?: Record<number, number>;
 }
 
 export interface EventSourceLike {
@@ -61,6 +63,12 @@ export interface SyncDeps {
   /** 以票券建立 EventSource（網址由呼叫者組出，票券不可被記錄）。 */
   createEventSource: (ticket: string) => EventSourceLike;
   onState: (state: SessionState) => void;
+  /**
+   * 判斷錯誤是否無法靠重連恢復（例如身分失效、活動不存在）。是則停止同步並呼叫 onFatal，
+   * 不再重試；未設定時任何錯誤都退避重連（原本的行為）。
+   */
+  isFatal?: (err: unknown) => boolean;
+  onFatal?: (err: unknown) => void;
   /** 可注入計時器以便測試；預設使用 setTimeout / clearTimeout。 */
   schedule?: (fn: () => void, ms: number) => unknown;
   cancel?: (handle: unknown) => void;
@@ -75,6 +83,17 @@ const BACKOFF_MAX_MS = 10_000;
 type EventData = Record<string, unknown> & { version: number };
 
 /** 套用單一事件，回傳新的狀態（不就地修改傳入的狀態）。 */
+/** 快照中每題答案的來源版本即快照的游標（學生端；老師端與沒有作答的快照原樣回傳）。 */
+export function stampSnapshot(snapshot: SessionState): SessionState {
+  if (!snapshot.mySubmissions) return snapshot;
+  return {
+    ...snapshot,
+    myAnswerVersions: Object.fromEntries(
+      snapshot.mySubmissions.map((s) => [s.question, snapshot.version]),
+    ),
+  };
+}
+
 export function applyEvent(
   state: SessionState,
   _role: Role,
@@ -116,6 +135,7 @@ export function applyEvent(
         ...(state.mySubmissions ?? []).filter((s) => s.question !== incoming.question),
         incoming,
       ].sort((a, b) => a.question - b.question);
+      next.myAnswerVersions = { ...state.myAnswerVersions, [incoming.question]: data.version };
       break;
     }
   }
@@ -160,8 +180,8 @@ export class SyncClient {
     let ticket: string;
     try {
       ticket = await this.deps.api.getTicket();
-    } catch {
-      this.fail(gen);
+    } catch (err) {
+      if (!this.fatal(gen, err)) this.fail(gen);
       return;
     }
     if (gen !== this.gen) return;
@@ -186,14 +206,14 @@ export class SyncClient {
     let snapshot: SessionState;
     try {
       snapshot = await this.deps.api.getState();
-    } catch {
-      this.fail(gen);
+    } catch (err) {
+      if (!this.fatal(gen, err)) this.fail(gen);
       return;
     }
     if (gen !== this.gen) return; // 抓快照途中已斷線或停止：忽略遲到的舊快照
 
     // 以快照「取代」本地狀態，再依 version 由小到大套用暫存事件中 version > V 者。
-    let state = snapshot;
+    let state = stampSnapshot(snapshot);
     let latest = snapshot.version;
     const pending = (this.buffer ?? [])
       .filter((b) => b.data.version > snapshot.version)
@@ -228,6 +248,14 @@ export class SyncClient {
     this.state = applyEvent(this.state, this.deps.role, type, data);
     this.latest = data.version;
     this.deps.onState(this.state);
+  }
+
+  /** 無法靠重連恢復的錯誤：停止同步並通知頁面。回傳是否已處理。 */
+  private fatal(gen: number, err: unknown): boolean {
+    if (gen !== this.gen || !this.deps.isFatal?.(err)) return false;
+    this.stop();
+    this.deps.onFatal?.(err);
+    return true;
   }
 
   /** 連線錯誤、取票券或抓快照失敗：先 close()，再排程重連（退避 1→10 秒）。 */

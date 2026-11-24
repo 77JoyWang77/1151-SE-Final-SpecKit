@@ -258,6 +258,109 @@ describe('送出與修改（FR-015）', () => {
   });
 });
 
+// 審查後加強：送出期間版本號已往前（例如收到隊友的 ack），已收到的狀態不可被丟掉。
+describe('送出期間有其他更新', () => {
+  it('送出期間收到隊友對另一題的 ack：成功後仍顯示已收到與剛送出的答案', async () => {
+    let release!: (v: { accepted: true; revised: boolean }) => void;
+    const submit = vi.fn(
+      () => new Promise<{ accepted: true; revised: boolean }>((r) => (release = r)),
+    );
+    await renderBoard(state(), { submit } as unknown as Partial<ApiClient>);
+    fill('我的答案');
+    fireEvent.click(submitButton()!);
+    // 自己的 ack 還沒到（例如 SSE 正在重連），隊友對第 2 題的 ack 先到，版本號往前。
+    await emit('ack', { version: 11, question: 2, answers: ['a', 'b', 'c'], revised: false });
+    await act(async () => release({ accepted: true, revised: false }));
+    expect(screen.getByTestId('received-status').textContent).toBe('已收到');
+    expect(values()).toEqual(['我的答案']);
+    select(2);
+    expect(values()).toEqual(['a', 'b', 'c']); // 隊友的答案也還在
+  });
+
+  it('送出期間隊友對同一題的較新 ack 先到：舊的送出回應不可把畫面改回自己的舊答案', async () => {
+    let release!: (v: { accepted: true; revised: boolean }) => void;
+    const submit = vi.fn(
+      () => new Promise<{ accepted: true; revised: boolean }>((r) => (release = r)),
+    );
+    await renderBoard(state(), { submit } as unknown as Partial<ApiClient>);
+    fill('我的答案');
+    fireEvent.click(submitButton()!);
+    // 伺服器先接受我的答案，再接受隊友的修改；隊友修改的 ack 比我的 REST 回應先到。
+    await emit('ack', { version: 12, question: 1, answers: ['隊友較新'], revised: true });
+    await act(async () => release({ accepted: true, revised: false }));
+    expect(screen.getByTestId('received-status').textContent).toBe('已收到');
+    expect(values()).toEqual(['隊友較新']);
+  });
+
+  it('隊友把同一題改回原本的答案（A→B→A），舊的送出回應仍不可覆蓋', async () => {
+    let release!: (v: { accepted: true; revised: boolean }) => void;
+    const submit = vi.fn(
+      () => new Promise<{ accepted: true; revised: boolean }>((r) => (release = r)),
+    );
+    await renderBoard(state({ mySubmissions: [{ question: 1, answers: ['原答案'] }] }), {
+      submit,
+    } as unknown as Partial<ApiClient>);
+    fill('我的修改');
+    fireEvent.click(submitButton()!);
+    // 伺服器先接受我的修改，隊友再改回「原答案」；隊友的 ack 先到，內容恰好與送出前相同。
+    await emit('ack', { version: 12, question: 1, answers: ['原答案'], revised: true });
+    await act(async () => release({ accepted: true, revised: true }));
+    expect(values()).toEqual(['原答案']);
+  });
+
+  it('修改快照中已有的答案、之後沒有任何事件：成功回應仍立即顯示修改後的答案', async () => {
+    const submit = vi.fn(async () => ({ accepted: true as const, revised: true }));
+    await renderBoard(state({ mySubmissions: [{ question: 1, answers: ['舊答案'] }] }), {
+      submit,
+    } as unknown as Partial<ApiClient>);
+    fill('新答案');
+    await act(async () => fireEvent.click(submitButton()!));
+    expect(screen.getByTestId('received-status').textContent).toBe('已收到');
+    expect(values()).toEqual(['新答案']);
+  });
+
+  it('自己的 ack 先到、REST 回應後到：顯示已收到與自己的答案', async () => {
+    let release!: (v: { accepted: true; revised: boolean }) => void;
+    const submit = vi.fn(
+      () => new Promise<{ accepted: true; revised: boolean }>((r) => (release = r)),
+    );
+    await renderBoard(state(), { submit } as unknown as Partial<ApiClient>);
+    fill('我的答案');
+    fireEvent.click(submitButton()!);
+    await emit('ack', { version: 11, question: 1, answers: ['我的答案'], revised: false });
+    await act(async () => release({ accepted: true, revised: false }));
+    expect(screen.getByTestId('received-status').textContent).toBe('已收到');
+    expect(values()).toEqual(['我的答案']);
+  });
+});
+
+describe('身分失效（審查後加強）', () => {
+  it('同步時取得票券回 401：清除身分並回 Home，而不是無限重試讓畫面凍結', async () => {
+    render(
+      <StudentBoard
+        api={fakeApi(state(), {
+          getEventsTicket: vi.fn(async () => {
+            throw new ApiError(401, 'UNAUTHORIZED', '缺少或無效的身分憑證。');
+          }),
+        })}
+      />,
+    );
+    await waitFor(() => expect(window.location.pathname).toBe('/'));
+    expect(window.sessionStorage.getItem('buzz-in.identity')).toBeNull();
+  });
+
+  it('同步時連線失敗（非身分問題）：留在頁面，背景重連', async () => {
+    const getEventsTicket = vi.fn(async () => {
+      throw new ApiError(0, 'NETWORK_ERROR', '無法連線到伺服器。');
+    });
+    render(<StudentBoard api={fakeApi(state(), { getEventsTicket })} />);
+    await screen.findByTestId('phase');
+    await waitFor(() => expect(getEventsTicket).toHaveBeenCalled());
+    expect(window.location.pathname).toBe('/student');
+    expect(window.sessionStorage.getItem('buzz-in.identity')).not.toBeNull();
+  });
+});
+
 describe('重新整理與同組同步（FR-024、US3）', () => {
   it('重新整理後以快照還原：顯示已收到與先前送出的答案', async () => {
     await renderBoard(state({ mySubmissions: [{ question: 2, answers: ['甲', '乙', '丙'] }] }));

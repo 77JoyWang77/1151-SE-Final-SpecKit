@@ -28,14 +28,27 @@ interface Props {
   phase: Phase;
   questions: QuestionInfo[];
   mySubmissions: MySubmission[];
-  /** 送出成功後回報，讓畫面立即顯示已收到（不必等 ack）。 */
-  onAccepted: (question: number, answers: string[]) => void;
+  /** 目前的學生同步游標（`SessionState.version`），送出時記下，隨成功回應一併回報。 */
+  syncVersion: number;
+  /**
+   * 送出成功後回報，讓畫面立即顯示已收到（不必等 ack）。`sentAt` 是送出當下的同步游標，
+   * 讓上層判斷送出期間這題是否已被較新的更新（例如隊友的 ack）取代。
+   */
+  onAccepted: (question: number, answers: string[], sentAt: number) => void;
 }
 
 const snapshotOf = (submitted: MySubmission | undefined): string =>
   JSON.stringify(submitted ? submitted.answers : null);
 
-export function BuzzInForm({ api, identity, phase, questions, mySubmissions, onAccepted }: Props) {
+export function BuzzInForm({
+  api,
+  identity,
+  phase,
+  questions,
+  mySubmissions,
+  syncVersion,
+  onAccepted,
+}: Props) {
   const [selected, setSelected] = useState<number | null>(null);
   const [drafts, setDrafts] = useState<Record<number, Draft>>({});
   const [busy, setBusy] = useState(false);
@@ -87,12 +100,13 @@ export function BuzzInForm({ api, identity, phase, questions, mySubmissions, onA
     if (!canSubmit) return;
     const question = current!.number;
     const answers = trimmed;
+    const sentAt = syncVersion;
     setBusy(true);
     setError(null);
     try {
       await api.submit(identity.code, identity.token, { question, answers });
       if (!mounted.current) return;
-      onAccepted(question, answers);
+      onAccepted(question, answers, sentAt);
       setDrafts((all) => {
         const draftNow = all[question];
         if (!draftNow) return all;

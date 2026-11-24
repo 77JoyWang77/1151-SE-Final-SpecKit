@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
-import type { ApiClient } from './client';
+import { ApiError, type ApiClient } from './client';
+import { clearIdentity } from './session-store';
+import { navigate } from '../router';
 import { SyncClient, browserEventSourceFactory } from './sync';
 import type { Identity, SessionState } from './types';
 
@@ -13,7 +15,16 @@ export interface LiveState {
    * 版本較舊者忽略，之後的同步事件仍會照 version 正常套用。
    */
   adopt: (next: SessionState) => void;
+  /**
+   * 以「目前最新的狀態」為基礎更新（例如送出成功後補上自己組別的答案）。
+   * 與 adopt 不同，不會因為送出期間版本號已往前（收到其他事件）而被丟棄。
+   */
+  update: (fn: (current: SessionState) => SessionState) => void;
 }
+
+/** 身分失效（401）或活動不存在（404）：重連也無法恢復，與身分恢復時的處理一致。 */
+const isIdentityLost = (err: unknown) =>
+  err instanceof ApiError && (err.status === 401 || err.status === 404);
 
 export function useLiveState(api: ApiClient, identity: Identity, initial: SessionState): LiveState {
   const [state, setState] = useState<SessionState>(initial);
@@ -34,10 +45,19 @@ export function useLiveState(api: ApiClient, identity: Identity, initial: Sessio
       },
       createEventSource: browserEventSourceFactory(code),
       onState: accept,
+      isFatal: isIdentityLost,
+      onFatal: () => {
+        clearIdentity();
+        navigate('/', { replace: true });
+      },
     });
     void client.start();
     return () => client.stop();
   }, [api, code, token, role, accept]);
 
-  return { state, adopt: accept };
+  const update = useCallback((fn: (current: SessionState) => SessionState) => {
+    setState((current) => fn(current));
+  }, []);
+
+  return { state, adopt: accept, update };
 }
