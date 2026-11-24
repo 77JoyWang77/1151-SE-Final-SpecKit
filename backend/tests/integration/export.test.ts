@@ -246,6 +246,20 @@ describe('POST /export：重新定位（文件在匯入後被修改）', () => {
     expect(await sheetNow(SINGLE_URL)).toEqual(before);
   });
 
+  it('被刪除的題目無人作答：沒有東西要寫，不中止，其他題照常寫入', async () => {
+    await startSession(SINGLE_URL);
+    await submit(1, 1, ['甲']);
+    await endSession();
+    const [sheet] = loadFixture('single-template.json');
+    const row = sheet!.values.findIndex((r) => r[1] === '3');
+    sheet!.values[row]![1] = '';
+    gateway.load(SINGLE_URL, [sheet!]);
+    const res = await exportSheet();
+    expect(res.statusCode).toBe(200);
+    expect(res.body).toMatchObject({ written: [{ question: 1 }] });
+    expect(cell(await sheetNow(SINGLE_URL), 'G5')).toBe('甲');
+  });
+
   it('題組填空數量與答案數量不一致：整份中止（其他題也不寫入），502 並指出題號', async () => {
     await startSession(GROUP_URL);
     await submit(1, 2, ['子一', '子二', '子三']);
