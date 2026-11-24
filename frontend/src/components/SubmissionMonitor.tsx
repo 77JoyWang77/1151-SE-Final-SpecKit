@@ -117,11 +117,6 @@ export function SubmissionMonitor({
           {shown?.kind === 'done' && (
             <>
               <WinsByGroup results={shown.data.results} groupCount={groupCount} />
-              <ResultPicker
-                results={shown.data.results}
-                picked={picked ?? shown.data.results[0]?.question ?? null}
-                onPick={setPicked}
-              />
               {/* 逐題清單：文字不變，只留給螢幕閱讀器（畫面上以選單選題查看）。 */}
               <ul aria-label="搶答結果" className="sr-only">
                 {shown.data.results.map((r) => (
@@ -198,6 +193,14 @@ export function SubmissionMonitor({
               </ul>
             </div>
           </div>
+        )}
+        {/* 已結束：逐題查看結果放在各題作答組數下方（同屬「每一題」的資訊，使用者要求）。 */}
+        {phase === 'ENDED' && shown?.kind === 'done' && (
+          <ResultPicker
+            results={shown.data.results}
+            picked={picked ?? shown.data.results[0]?.question ?? null}
+            onPick={setPicked}
+          />
         )}
       </section>
 
