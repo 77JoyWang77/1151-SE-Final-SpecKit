@@ -110,7 +110,7 @@
 - [X] T011 [P] 建立 `frontend/src/components/ui/ReceivedBadge.tsx`：`ReceivedBadge({ received })`；true 時輸出 `<p role="status" data-testid="received-status" data-received="true">已收到</p>`（`received-bg`／`received-fg` 實心標籤），false 時輸出 `<p data-received="false">尚未送出</p>`（`not-sent-fg` 外框標籤，**不帶** testid 與 role）（data-model §4、ui-contract §2.1、§2.2）
 - [X] T012 [P] 建立 `frontend/src/components/ui/EmptyState.tsx`：`EmptyState({ children })` 輸出 `<p>`，以 `text-ink-muted` 與虛線框呈現空狀態（FR-005）
 - [X] T013 修改 `frontend/src/components/SessionStatus.tsx`：`SessionPending` 的「載入中…」改用 `FeedbackMessage kind="busy"`（不加 role），錯誤改用 `FeedbackMessage kind="error" role="alert"`，「重試」按鈕維持原文字；`PHASE_LABEL` 不變
-- [ ] T014 執行 `npm --prefix frontend test`（T004、T006 應通過，001 測試全數通過）、`npm --prefix frontend run lint`、`npm --prefix frontend run build`；在瀏覽器以 DevTools 切換 `prefers-color-scheme` 確認淺色／深色都套用，`<select>` 沒有白底白字（quickstart Q6 的前置檢查）
+- [X] T014 執行 `npm --prefix frontend test`（T004、T006 應通過，001 測試全數通過）、`npm --prefix frontend run lint`、`npm --prefix frontend run build`；在瀏覽器以 DevTools 切換 `prefers-color-scheme` 確認淺色／深色都套用，`<select>` 沒有白底白字（quickstart Q6 的前置檢查）
 
 **Checkpoint**: token、基礎樣式與四個狀態元件就緒，`feat/ui-foundation` 可開 PR。
 
@@ -131,7 +131,7 @@
 
 - [X] T017 [US1] 建立 `frontend/src/pages/current-step.ts`：匯出型別 `Step = 'import' | 'phase' | 'monitor' | 'export'` 與純函式 `currentStep(phase: Phase, questionCount: number)`，回傳每個步驟的 `'current' | 'upcoming' | 'done'`，規則依 data-model §2（`upcoming` 只改變區塊外觀，不停用任何控制項）；不呼叫 API、不讀寫任何儲存（research U-D6）
 - [X] T018 [US1] 修改 `frontend/src/pages/TeacherConsole.tsx` 的 `LiveConsole`：把 `<QuestionImport>` 移到 `<PhaseControl>` 之前（FR-009）；四個流程元件各包一層 `<div data-step={…}>`，值由 `currentStep(state.phase, questions.length)` 推導；三種狀態的區塊樣式為：`current`＝主色粗左框線＋陰影、`done`＝一般實線外框、`upcoming`＝虛線外框、無陰影、底色用 `bg-canvas`（其餘為 `bg-surface`）；以區塊外框、陰影與底色區分，**不得**用 `opacity`、`filter` 或改變文字顏色降低強度（透明度會連文字、錯誤訊息與焦點外框一起淡化，使實際對比低於 FR-014，而 T004 只檢查原始 token）；元件的 props 與內容不變
-- [ ] T019 [US1] 修改 `frontend/src/pages/Home.tsx`（分支 `feat/ui-home`）：
+- [X] T019 [US1] 修改 `frontend/src/pages/Home.tsx`（分支 `feat/ui-home`）：
   - 「老師：建立活動」與「老師：重新登入」包在一個老師區容器，「學生：加入活動」放在學生區容器，兩者以 `home-grid` 排列（FR-007）。
   - 各容器上方加一行非標題的小字說明（例如「老師使用」「學生使用」），不新增 heading，避免改變既有標題層級。
   - 每個 `<section>` 加 `card`。
