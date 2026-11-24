@@ -49,7 +49,10 @@
 
 收起時，作答組數清單、題號篩選、排序與「提交狀況」表格**不存在於 DOM**。
 
-### 2.3 版面用 className
+### 2.3 className
+
+樣式以 Tailwind utility 撰寫，utility 組合本身**不是**契約（可隨設計調整，測試不得依賴）。
+下列語意 className 定義於 `app.css` 的 `@layer components`，作為穩定的版面掛點：
 
 | className | 用途 |
 | --- | --- |
@@ -60,27 +63,29 @@
 
 ## 3. 設計 token（`frontend/src/styles/tokens.css`）
 
-淺色值定義於 `:root`，深色值在 `@media (prefers-color-scheme: dark)` 內覆寫**同名** token。
-元件樣式只能引用下列 token，不得直接寫色碼。
+原始值以 `--ui-` 為前綴：淺色值定義於 `:root`，深色值在 `@media (prefers-color-scheme: dark)` 內覆寫**同名**變數。
+`app.css` 以 `@theme inline` 把 `--ui-<名稱>` 對應為 Tailwind 主題值 `<名稱>`（顏色 `--ui-surface` → `bg-surface`、`text-surface`、`border-surface`；
+字型 `--ui-font-sans` → `font-sans`）。元件只能使用這些主題 utility，不得使用任意色碼（`bg-[#…]`）或 Tailwind 內建調色盤（`bg-green-600` 等），
+否則深色模式與對比檢查都會失效。下表省略 `--ui-` 前綴。
 
 | 群組 | token |
 | --- | --- |
-| 中性色 | `--color-bg`、`--color-surface`、`--color-text`、`--color-text-muted`、`--color-border` |
-| 主色與焦點 | `--color-primary`、`--color-primary-text`（主色上的文字）、`--color-focus` |
-| 階段 | `--phase-not-started-bg`／`-fg`、`--phase-in-progress-bg`／`-fg`、`--phase-ended-bg`／`-fg` |
-| 訊息 | `--msg-success-bg`／`-fg`、`--msg-error-bg`／`-fg`、`--msg-notice-bg`／`-fg`、`--msg-busy-bg`／`-fg` |
-| 已收到 | `--received-bg`／`-fg`、`--not-sent-fg` |
-| 字級 | `--font-sans`、`--font-mono`、`--text-sm`、`--text-base`、`--text-lg`、`--text-xl`、`--text-display` |
-| 間距與形狀 | `--space-1`…`--space-8`、`--radius`、`--shadow-card`、`--tap-min`（44px） |
+| 中性色 | `canvas`、`surface`、`ink`、`ink-muted`、`line` |
+| 主色與焦點 | `primary`、`on-primary`（主色上的文字）、`focus` |
+| 階段 | `phase-not-started-bg`／`-fg`、`phase-in-progress-bg`／`-fg`、`phase-ended-bg`／`-fg` |
+| 訊息 | `msg-success-bg`／`-fg`、`msg-error-bg`／`-fg`、`msg-notice-bg`／`-fg`、`msg-busy-bg`／`-fg` |
+| 已收到 | `received-bg`／`-fg`、`not-sent-fg` |
+| 字型與字級 | `font-sans`、`font-mono`、`text-display`（活動代碼大字）；其餘字級使用 Tailwind 預設尺度 |
+| 間距與形狀 | 使用 Tailwind 預設間距尺度；`radius`、`tap-min`（44px，觸控最小尺寸） |
 
 **對比契約**（由 `frontend/tests/design-tokens.test.ts` 於兩種配色下檢查）：
 
 | 前景 | 背景 | 最低對比 |
 | --- | --- | --- |
-| `--color-text`、`--color-text-muted` | `--color-bg`、`--color-surface` | 4.5:1 |
-| `--color-primary-text` | `--color-primary` | 4.5:1 |
-| 各 `--phase-*-fg` | 對應 `--phase-*-bg` | 4.5:1 |
-| 各 `--msg-*-fg` | 對應 `--msg-*-bg` | 4.5:1 |
-| `--received-fg` | `--received-bg` | 4.5:1 |
-| `--not-sent-fg` | `--color-surface` | 4.5:1 |
-| `--color-focus`、`--color-border`（輸入欄外框） | `--color-surface` | 3:1 |
+| `ink`、`ink-muted` | `canvas`、`surface` | 4.5:1 |
+| `on-primary` | `primary` | 4.5:1 |
+| 各 `phase-*-fg` | 對應 `phase-*-bg` | 4.5:1 |
+| 各 `msg-*-fg` | 對應 `msg-*-bg` | 4.5:1 |
+| `received-fg` | `received-bg` | 4.5:1 |
+| `not-sent-fg` | `surface` | 4.5:1 |
+| `focus`、`line`（輸入欄外框） | `surface` | 3:1 |

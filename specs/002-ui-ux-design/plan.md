@@ -10,7 +10,7 @@
 活動代碼與階段以投影可讀的大字顯示，搶答進行中作答狀況預設收起（投影不洩漏他組狀態）；學生端在 360px 手機寬度完整可用，
 「已收到」一眼可辨。所有畫面依系統設定自動切換淺色／深色，兩種配色都符合對比要求。
 
-技術做法（詳見 [research.md](research.md)）：原生 CSS＋設計 token（U-D1），以語意元素與 data 屬性表示狀態、只加少量 className（U-D2），
+技術做法（詳見 [research.md](research.md)）：Tailwind CSS v4＋設計 token（U-D1），在既有元素上加 utility className、以 data 屬性表示狀態（U-D2），
 `prefers-color-scheme` 自動切換（U-D3），系統內建繁中字型（U-D4）。`ui-class` 圖的四種狀態標示各為一個小型展示元件（U-D10）。
 唯一的行為新增是作答狀況的本機顯示切換（U-D7）。對比以 token 單元測試、結構性無障礙以 `axe-core` 自動檢查（U-D9）。
 不改任何 API、資料、文字或可存取名稱。
@@ -19,7 +19,7 @@
 
 **Language/Version**: TypeScript 5.x（沿用 001），CSS（原生，含自訂屬性與 media query）
 
-**Primary Dependencies**: React 19、Vite（沿用 001）；新增 devDependency `axe-core`（僅測試用，U-D9）。不新增執行期依賴
+**Primary Dependencies**: React 19、Vite（沿用 001）；新增 devDependency `tailwindcss`、`@tailwindcss/vite`（4.3.x，建置期，U-D1）與 `axe-core`（僅測試用，U-D9）。不新增執行期依賴
 
 **Storage**: N/A（不新增或改變資料；作答狀況的顯示切換只存在於元件記憶體，見 [data-model.md](data-model.md) §3）
 
@@ -31,9 +31,9 @@
 
 **Performance Goals**: 不新增網路請求；不載入外部字型或圖片資源；狀態變化不依賴動畫（Edge Cases）
 
-**Constraints**: 不改 001 的行為、API、資料、文字與可存取名稱（FR-017）；學生端不多顯示任何資料（FR-018）；不引入元件庫（constitution VII）；對比 4.5:1／3:1（FR-014）；可點按元件約 44×44px（FR-011、FR-021）
+**Constraints**: 不改 001 的行為、API、資料、文字與可存取名稱（FR-017）；學生端不多顯示任何資料（FR-018）；不引入元件庫，Tailwind 僅作建置期樣式工具（constitution VII）；對比 4.5:1／3:1（FR-014）；可點按元件約 44×44px（FR-011、FR-021）
 
-**Scale/Scope**: 3 個畫面、約 10 個既有元件＋4 個新增展示元件、4 個樣式檔；資料量以 50 題、100 組驗證版面
+**Scale/Scope**: 3 個畫面、約 10 個既有元件＋4 個新增展示元件、2 個樣式檔；資料量以 50 題、100 組驗證版面
 
 ## Constitution Check
 
@@ -47,7 +47,7 @@
 | IV. 動態匯入匯出 | 不涉及；匯入匯出邏輯與後端不變 | 不適用 | 不適用：只改畫面樣式，`backend/` 無變更 |
 | V. 公平且安全的搶答語意 | 學生端不多顯示資料；老師端投影不揭露他組狀態 | 通過 | 通過：FR-018 由既有伺服器端隔離保證，畫面只呈現既有資料；FR-020 收起時內容不在 DOM（U-D7），SC-007 有自動化測試 |
 | VI. 機敏資料 | 不新增設定或憑證 | 通過 | 通過：無新設定檔；不載入外部資源 |
-| VII. 本機優先、簡單 | 不引入元件庫、CSS 框架或外部字型 | 通過 | 通過：原生 CSS（U-D1）、系統字型（U-D4）；唯一新依賴 `axe-core` 為測試用 devDependency，理由見 U-D9 |
+| VII. 本機優先、簡單 | 不引入元件庫或外部字型；新增依賴須說明理由 | 通過 | 通過：Tailwind 為建置期 devDependency、不是元件庫，產物只含用到的 class，執行期零依賴且離線可用（U-D1）；系統字型（U-D4）；`axe-core` 僅測試用（U-D9） |
 | VIII. 已驗證的 AI 輔助開發 | Spec Kit 流程；自動化測試＋人工驗證 | 通過 | 通過：U-D9；[quickstart.md](quickstart.md) Q1–Q9 |
 
 **結論**：無違規，Complexity Tracking 不需填寫。
@@ -72,17 +72,17 @@
 | 學生端 → 作答表單 | `frontend/src/components/BuzzInForm.tsx` | U4 |
 | 學生端 → 已收到／尚未送出 | `BuzzInForm.tsx` 內的 `ReceivedBadge` | U4 |
 | 學生端 → 結果 | `frontend/src/components/StudentResults.tsx` | U4 |
-| 共用 → 階段標示 | `frontend/src/components/ui/PhaseBadge.tsx`、`styles/status.css` | U1 |
-| 共用 → 訊息（成功／錯誤／提醒／處理中） | `frontend/src/components/ui/FeedbackMessage.tsx`、`styles/status.css` | U1 |
+| 共用 → 階段標示 | `frontend/src/components/ui/PhaseBadge.tsx` | U1 |
+| 共用 → 訊息（成功／錯誤／提醒／處理中） | `frontend/src/components/ui/FeedbackMessage.tsx` | U1 |
 | 共用 → 載入中與空狀態 | `frontend/src/components/ui/EmptyState.tsx`、`SessionStatus.tsx`（載入中） | U1 |
-| 共用 → 按鈕、輸入欄、下拉選單、表格、區塊 | `frontend/src/styles/base.css`、`styles/layout.css` | U1 |
-| 共用 → 字體、字級、色彩、間距 | `frontend/src/styles/tokens.css` | U1 |
+| 共用 → 按鈕、輸入欄、下拉選單、表格、區塊 | `frontend/src/styles/app.css`（`@layer base`／`@layer components`） | U1 |
+| 共用 → 字體、字級、色彩、間距 | `frontend/src/styles/tokens.css`（`--ui-*`）→ `app.css` 的 `@theme inline` | U1 |
 
 ### `diagrams/ui-class.puml`
 
 | 圖表元素 | 程式位置 |
 | --- | --- |
-| `StatusIndicator`（呈現規則：文字必有、顏色輔助、對比、螢幕閱讀器） | `styles/status.css` 的共用規則；對比由 `tests/design-tokens.test.ts` 檢查 |
+| `StatusIndicator`（呈現規則：文字必有、顏色輔助、對比、螢幕閱讀器） | `app.css` 的 `@layer components` 共用標籤樣式；對比由 `tests/design-tokens.test.ts` 檢查 |
 | `Phase` 列舉 | 001 既有型別 `frontend/src/api/types.ts` 的 `Phase`（不變） |
 | `PhaseBadge` | `components/ui/PhaseBadge.tsx`（`data-phase`） |
 | `FeedbackKind`／`FeedbackMessage` | `components/ui/FeedbackMessage.tsx`（`data-kind`；error→`alert`，其餘→`status`） |
@@ -93,7 +93,7 @@
 
 | 圖表步驟 | 程式位置 |
 | --- | --- |
-| 首頁老師區與學生區明顯分開、「建立活動」為主要按鈕 | `Home.tsx`＋`layout.css`（`home-grid`、主要按鈕樣式） |
+| 首頁老師區與學生區明顯分開、「建立活動」為主要按鈕 | `Home.tsx`（`home-grid` 與主要按鈕樣式） |
 | 錯誤樣式、顯示在表單旁 | `FeedbackMessage`（取代各處 `<p role="alert">`，位置不變） |
 | 尚未匯入：匯入區塊為最顯眼的下一步；「開啟搶答」停用並說明 | `currentStep` → `data-step="current"`；停用說明沿用 `PhaseControl` 既有文字 |
 | 匯入中「處理中」、成功顯示題數與題號清單 | `QuestionImport.tsx` 的既有狀態＋`FeedbackMessage kind="busy"／"success"` |
@@ -129,13 +129,13 @@ diagrams/
 ```text
 frontend/
 ├── index.html                    # 加 color-scheme 與兩個 theme-color meta（U-D3）
+├── vite.config.ts                # 加入 @tailwindcss/vite 外掛（U-D1）
+├── package.json                  # devDependencies：tailwindcss、@tailwindcss/vite、axe-core
 ├── src/
-│   ├── main.tsx                  # 匯入 styles/*.css
+│   ├── main.tsx                  # 匯入 styles/app.css
 │   ├── styles/
-│   │   ├── tokens.css            # 設計 token；深色覆寫（U-D1、U-D3、U-D5）
-│   │   ├── base.css              # 元素基礎樣式、焦點、觸控尺寸、長文字（U-D8）
-│   │   ├── layout.css            # 頁面版面、card、session-info、home-grid、data-step 強弱（U-D6）
-│   │   └── status.css            # 階段、訊息、已收到、空狀態（U-D5）
+│   │   ├── tokens.css            # --ui-* 原始值；深色覆寫（U-D1、U-D3、U-D5）
+│   │   └── app.css               # @import "tailwindcss"、@theme inline、@layer base／components（U-D1、U-D8）
 │   ├── components/
 │   │   ├── ui/
 │   │   │   ├── PhaseBadge.tsx
@@ -155,14 +155,14 @@ frontend/
 backend/                          # 不變
 ```
 
-**Structure Decision**: 沿用 001 的 web-application 結構，只修改 `frontend/`。樣式集中在 `frontend/src/styles/`，
+**Structure Decision**: 沿用 001 的 web-application 結構，只修改 `frontend/`。token 與 Tailwind 設定集中在 `frontend/src/styles/`，版面與狀態樣式以 utility 寫在元件上；
 狀態標示的展示元件集中在 `frontend/src/components/ui/`，與 `ui-class` 圖一一對應。
 
 ## 子功能對應
 
 | 子功能 | User Story | 主要需求 | 主要檔案 | 驗證 |
 | --- | --- | --- | --- | --- |
-| U1 共用視覺基礎與狀態標示 | US1–US5 的前提 | FR-001～FR-006、FR-013～FR-016、FR-019 | `styles/*`、`components/ui/*`、`index.html` | design-tokens、a11y 測試；Q6、Q7 |
+| U1 共用視覺基礎與狀態標示 | US1–US5 的前提 | FR-001～FR-006、FR-013～FR-016、FR-019 | Tailwind 設定、`styles/*`、`components/ui/*`、`index.html` | design-tokens、a11y 測試；Q6、Q7 |
 | U2 首頁 | US1 | FR-007、FR-021 | `pages/Home.tsx` | a11y 測試；Q1、Q4 |
 | U3 老師端 | US1、US2、US4 | FR-008～FR-010、FR-020、FR-021 | `pages/TeacherConsole.tsx`、`current-step.ts`、`SubmissionMonitor.tsx`、`QuestionImport.tsx`、`PhaseControl.tsx`、`ResultsExport.tsx` | current-step、teacher-monitor 測試；Q1–Q3、Q8 |
 | U4 學生端 | US3、US5 | FR-011、FR-012、FR-018 | `pages/StudentBoard.tsx`、`BuzzInForm.tsx`、`StudentResults.tsx` | a11y 測試；Q4、Q5 |
@@ -173,7 +173,7 @@ backend/                          # 不變
 
 | 順序 | 分支 | 內容 | 依賴 |
 | --- | --- | --- | --- |
-| 1 | `feat/ui-foundation` | U1：`styles/*`、`components/ui/*`、`index.html`、`design-tokens` 與 `a11y` 測試骨架、`axe-core` | — |
+| 1 | `feat/ui-foundation` | U1：安裝 Tailwind 與 `axe-core`、`vite.config.ts`、`styles/*`、`components/ui/*`、`index.html`、`design-tokens` 與 `a11y` 測試 | — |
 | 2 | `feat/monitor-collapse` | FR-020：`SubmissionMonitor` 收起／展開、`teacher-monitor` 測試、001 quickstart V9 註記 | 可與 1 平行（不依賴樣式） |
 | 3 | `feat/ui-home` | U2：首頁版面 | 1 |
 | 3 | `feat/ui-teacher-console` | U3：區塊順序、`currentStep`、`session-info`、各區樣式 | 1、2 |
@@ -188,7 +188,8 @@ FR-020 優先：它修正投影時洩漏他組狀態的問題（PR #53 審查的
 - **投影實測**：SC-002 的字高依經驗值估算，須以 Q2 實測；不足時只調整 `--text-display`。
 - **深色投影**：老師電腦為深色設定時投影可能偏暗（Edge Cases）；Q2 須在兩種配色下各測一次。
 - **OpenSpec 知會**：FR-020 是畫面上的新操作，雖不屬功能一致性範圍，仍須於 issue #8 告知 OpenSpec 組。
-- **AGENTS.md**：目前寫「只有 001」，須另開 docs PR 補上 002。
+- **AGENTS.md**：目前寫「只有 001」，且技術棧未列 Tailwind，須另開 docs PR 補上 002。
+- **Preflight**：Tailwind 會清除瀏覽器預設樣式，未加樣式的元素（例如清單符號、標題字級）會變平；U1 須在 `@layer base` 先補齊，避免後續子功能合併前畫面退化。
 
 ## Complexity Tracking
 

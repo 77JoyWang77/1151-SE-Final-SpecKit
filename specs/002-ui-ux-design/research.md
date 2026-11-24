@@ -3,31 +3,37 @@
 本文件記錄 `/speckit-plan` Phase 0 的技術決定。Technical Context 沒有留下 NEEDS CLARIFICATION；
 以下每一項都依「Decision／Rationale／Alternatives considered」記錄。編號 U-D1 起，避免與 001 research 的 D1–D14 混淆。
 
-## U-D1 樣式技術：純 CSS＋設計 token，不引入元件庫或 CSS 框架
+## U-D1 樣式技術：Tailwind CSS v4＋設計 token，不引入元件庫
 
-- **Decision**: 以原生 CSS 撰寫；所有顏色、字級、間距、圓角與陰影定義為 `:root` 上的 CSS 自訂屬性（design token），
-  元件只引用 token。樣式檔放在 `frontend/src/styles/`，由 `main.tsx` 匯入一次（Vite 原生支援 CSS 匯入，不需新套件）。
-- **Rationale**: constitution VII（本機優先、簡單）與 spec Assumptions 要求不引入大型元件庫；本系統只有 3 個畫面、
-  約 10 個元件，純 CSS 足夠。token 讓淺色／深色只需替換一組值（U-D3），也讓對比可自動檢查（U-D9）。
+- **Decision**: 採用 Tailwind CSS v4（`tailwindcss`＋`@tailwindcss/vite`，皆為 devDependency；4.3.x 的 peer 依賴已涵蓋 Vite 8）。
+  顏色、字型與間距先以原始 CSS 變數 `--ui-*` 定義在 `frontend/src/styles/tokens.css`（淺色為預設、深色在 media query 內覆寫），
+  再於 `frontend/src/styles/app.css` 以 `@theme inline` 對應為 Tailwind 的主題值（`--ui-surface` → `bg-surface`、`text-surface` 等）。
+  元件只使用這些主題 utility，不寫任意色碼（`bg-[#...]`）。`app.css` 由 `main.tsx` 匯入一次。
+- **Rationale**: 依使用者決定採用 Tailwind：樣式寫在元件旁、一致的間距與字級尺度、建置時只輸出用到的 class，產物小。
+  Tailwind 是建置期工具而非元件庫，不改變 DOM 結構、文字與可存取名稱，與 FR-017、spec Assumptions「不引入大型介面元件庫」相容；
+  執行期不新增依賴，符合 constitution VII（理由記錄於 plan Constitution Check）。
+  token 仍集中在一個檔案，淺色／深色只換一組值（U-D3），對比也能自動檢查（U-D9）。
 - **Alternatives considered**:
-  - shadcn/ui、MUI 等元件庫：會改寫既有元件的 DOM 與可存取名稱，違反 FR-017，並增加依賴。
-  - Tailwind CSS：需新增建置設定與大量 className，標記變更範圍大，效益不及成本。
-  - CSS Modules／CSS-in-JS：本功能的樣式幾乎都是全站共用，不需要元件層級的隔離。
+  - 原生 CSS＋token（原方案）：依賴最少，但需自行維護一套間距、字級與響應式工具類別；使用者選擇 Tailwind。
+  - shadcn/ui、MUI 等元件庫：會改寫既有元件的 DOM 與可存取名稱，違反 FR-017。
+  - Tailwind v3＋`tailwind.config.js`：v4 以 CSS 內的 `@theme` 設定，少一個設定檔且與 Vite 外掛整合較簡單。
 
-## U-D2 標記調整原則：盡量用語意元素與 data 屬性，className 為輔
+## U-D2 標記調整原則：只加 className 與 data 屬性，不改文字與結構
 
-- **Decision**: 先以元素選擇器（`main`、`section`、`h1`–`h3`、`label`、`input`、`select`、`button`、`table`、`dl`）
-  建立基礎樣式；狀態以 data 屬性表示（例如 `data-phase="IN_PROGRESS"`、`data-step="current"`、
-  `data-received="true"`），版面用途才加少量 className（例如 `card`、`table-scroll`）。
-  不改動既有文字、`role`、`aria-*`、`data-testid` 與標籤結構（FR-017）。
-- **Rationale**: 001 的測試以角色、標籤、可存取名稱與 testid 定位元素；只加屬性、不改文字與結構，
-  可確保 SC-006。data 屬性同時是狀態的唯一來源，CSS 與測試都看同一個值。
-- **Alternatives considered**: 全面改用 BEM className：需修改所有元件標記，diff 大且容易誤改可存取名稱。
+- **Decision**: 樣式以 Tailwind utility 寫在既有元素的 `className` 上；狀態以 data 屬性表示
+  （例如 `data-phase="IN_PROGRESS"`、`data-step="current"`、`data-received="true"`），
+  並以 Tailwind 的 data 變體套用樣式（例如 `data-[step=upcoming]:opacity-70`）。
+  重複出現的組合（卡片、按鈕、輸入欄、狀態標示）收斂在 `components/ui/` 的展示元件或 `app.css` 的 `@layer components` 中，避免各處抄寫。
+  不改動既有文字、`role`、`aria-*`、`data-testid`、標籤結構與元素順序以外的 DOM（FR-017；老師端區塊順序調整見 U-D6）。
+- **Rationale**: 001 的測試以角色、標籤、可存取名稱與 testid 定位元素；只加屬性、不改文字與結構，可確保 SC-006。
+  data 屬性是狀態的唯一來源，樣式與測試都看同一個值。
+- **Alternatives considered**: 以條件拼接 className 表示狀態（例如 `phase === 'ENDED' ? 'bg-…' : …`）：狀態散在字串裡，測試無法直接斷言。
 
 ## U-D3 淺色／深色：`prefers-color-scheme` 自動切換
 
-- **Decision**: `:root` 設 `color-scheme: light dark`，淺色 token 為預設值，
-  `@media (prefers-color-scheme: dark)` 內覆寫同名 token。`index.html` 加兩個 `<meta name="theme-color">`（分別帶 media 條件）。
+- **Decision**: `:root` 設 `color-scheme: light dark`，`tokens.css` 的淺色 `--ui-*` 為預設值，
+  `@media (prefers-color-scheme: dark)` 內覆寫同名變數。因為 Tailwind 主題值引用這些變數，`bg-surface` 等 utility 會自動跟著切換，
+  元件不需要另寫 `dark:` 變體（Tailwind v4 的 `dark:` 預設也是依 `prefers-color-scheme`，只在個別例外時使用）。`index.html` 加兩個 `<meta name="theme-color">`（分別帶 media 條件）。
   不提供手動切換（FR-016）。
 - **Rationale**: 符合 clarify 的決定（依系統設定自動切換）；`color-scheme` 讓捲軸、表單控制項的原生外觀也跟著切換。
   `<select>` 的背景與文字顏色明確指定，避免 Windows 深色模式下原生下拉選單出現白底白字。
@@ -86,12 +92,13 @@
 
 ## U-D8 版面細節的通用規則（Web Interface Guidelines）
 
-- **Decision**: 下列規則寫進基礎樣式，於 `/speckit-implement` 後以 web-design-guidelines 審查一次：
+- **Decision**: 下列規則寫進 `app.css` 的 `@layer base`／`@layer components`，於 `/speckit-implement` 後以 web-design-guidelines 審查一次。
+  Tailwind 的 Preflight 會清除瀏覽器預設樣式（標題字級、清單符號、表格框線等），因此標題層次、清單與表格須在 `@layer base` 重新定義：
   - `:focus-visible` 一律有 3px 主色外框與 2px 間距；不使用沒有替代樣式的 `outline: none`（FR-013）。
   - 按鈕、輸入欄、下拉選單最小高度 44px，`touch-action: manipulation`（FR-011、FR-021）。
   - flex／grid 子元素加 `min-width: 0`；長文字（答案、連結、錯誤訊息）`overflow-wrap: anywhere`（Edge Cases）。
   - 表格外包 `.table-scroll`（`overflow-x: auto`），清單過長時在區塊內捲動（FR-010）。
-  - 只對 `color`、`background-color`、`border-color` 做短轉場；`prefers-reduced-motion: reduce` 時全部取消；不使用 `transition: all`。
+  - 只用 `transition-colors` 做短轉場，並加 `motion-reduce:transition-none`；不使用 `transition-all`。
   - viewport 不加 `user-scalable=no`，確保瀏覽器 200% 縮放可用（Edge Cases）。
 - **Rationale**: 這些是 FR-010～FR-015 與 Edge Cases 的直接做法，集中在基礎樣式即可全站套用。
 - **Alternatives considered**: 逐元件個別處理：容易漏掉，也違反 FR-001 的一致性。
@@ -100,7 +107,7 @@
 
 - **Decision**:
   1. **001 回歸**：前端、後端全部既有測試照常執行（SC-006）。
-  2. **對比自動檢查**：新增單元測試 `frontend/tests/design-tokens.test.ts`，讀取 `src/styles/tokens.css` 的淺色與深色 token，
+  2. **對比自動檢查**：新增單元測試 `frontend/tests/design-tokens.test.ts`，讀取 `src/styles/tokens.css` 的淺色與深色 `--ui-*` 值，
      依 WCAG 2.x 相對亮度公式計算各「文字／背景」與「圖形／背景」組合，斷言 ≥ 4.5:1 或 ≥ 3:1（FR-014、FR-016、SC-005）。
   3. **結構性無障礙檢查**：新增 devDependency `axe-core`，在 jsdom 中對首頁、老師端、學生端各狀態執行 axe，
      斷言沒有 `serious`／`critical` 等級問題（SC-005）。jsdom 無法計算實際顏色，color-contrast 規則改由第 2 點負責。
@@ -116,7 +123,7 @@
 - **Decision**: `ui-class.puml` 的四種狀態標示各對應一個小型展示元件，放在 `frontend/src/components/ui/`：
   `PhaseBadge`、`FeedbackMessage`、`ReceivedBadge`、`EmptyState`。它們只負責輸出既有的元素與屬性
   （例如 `FeedbackMessage kind="error"` 輸出 `<p role="alert" data-kind="error">`），文字由呼叫端照舊傳入。
-  樣式檔：`tokens.css`（token 與深色覆寫）、`base.css`（元素基礎樣式）、`layout.css`（頁面版面、卡片、步驟強弱）、
-  `status.css`（四種狀態標示）。
+  樣式檔只有兩個：`tokens.css`（`--ui-*` 原始值與深色覆寫）與 `app.css`（`@import "tailwindcss"`、`@theme inline` 對應、
+  `@layer base` 元素基礎樣式、`@layer components` 的少量共用組合）。版面與狀態樣式以 utility 寫在元件上。
 - **Rationale**: 讓 Diagram First 的對應一目了然（plan「元件對應表」），也讓訊息與狀態樣式只有一個實作（FR-001、FR-003）。
 - **Alternatives considered**: 不抽元件、直接在每個 `<p role="alert">` 加 className：重複且容易不一致。
