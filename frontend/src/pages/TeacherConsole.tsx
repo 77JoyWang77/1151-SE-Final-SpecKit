@@ -8,6 +8,7 @@ import { PHASE_LABEL, SessionPending } from '../components/SessionStatus';
 import { QuestionImport } from '../components/QuestionImport';
 import { ResultsExport } from '../components/ResultsExport';
 import { SubmissionMonitor } from '../components/SubmissionMonitor';
+import { currentStep } from './current-step';
 
 // 老師端（T018 空殼＋T019 恢復＋T038 匯入＋T046 階段控制＋T058 監看＋T069／T083 匯出）。
 
@@ -43,6 +44,8 @@ function LiveConsole({
 
   const questions =
     imported && state.version <= imported.atVersion ? imported.questions : state.questions;
+  // 002 FR-009：依流程排列，並以 data-step 標出目前該做的步驟（只影響外觀，不停用任何控制項）。
+  const step = currentStep(state.phase, questions.length);
 
   return (
     <main>
@@ -57,29 +60,37 @@ function LiveConsole({
         <dt>題數</dt>
         <dd data-testid="question-count">{questions.length}</dd>
       </dl>
-      <PhaseControl
-        api={api}
-        identity={identity}
-        phase={state.phase}
-        questionCount={questions.length}
-        onChanged={adopt}
-      />
-      <QuestionImport
-        api={api}
-        identity={identity}
-        phase={state.phase}
-        questions={questions}
-        onImported={(list) => setImported({ questions: list, atVersion: state.version })}
-      />
+      <div data-step={step.import}>
+        <QuestionImport
+          api={api}
+          identity={identity}
+          phase={state.phase}
+          questions={questions}
+          onImported={(list) => setImported({ questions: list, atVersion: state.version })}
+        />
+      </div>
+      <div data-step={step.phase}>
+        <PhaseControl
+          api={api}
+          identity={identity}
+          phase={state.phase}
+          questionCount={questions.length}
+          onChanged={adopt}
+        />
+      </div>
       {/* 提交狀況來自同步狀態（快照＋submission 事件），不呼叫 GET /submissions（T058）。 */}
-      <SubmissionMonitor
-        api={api}
-        identity={identity}
-        phase={state.phase}
-        questions={questions}
-        submissions={state.submissions ?? []}
-      />
-      <ResultsExport api={api} identity={identity} phase={state.phase} />
+      <div data-step={step.monitor}>
+        <SubmissionMonitor
+          api={api}
+          identity={identity}
+          phase={state.phase}
+          questions={questions}
+          submissions={state.submissions ?? []}
+        />
+      </div>
+      <div data-step={step.export}>
+        <ResultsExport api={api} identity={identity} phase={state.phase} />
+      </div>
     </main>
   );
 }
