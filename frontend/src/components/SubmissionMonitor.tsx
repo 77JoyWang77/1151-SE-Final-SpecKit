@@ -116,7 +116,7 @@ export function SubmissionMonitor({
           )}
           {shown?.kind === 'done' && (
             <>
-              <WinsByGroup results={shown.data.results} />
+              <WinsByGroup results={shown.data.results} groupCount={groupCount} />
               <ResultPicker
                 results={shown.data.results}
                 picked={picked ?? shown.data.results[0]?.question ?? null}
@@ -271,34 +271,48 @@ export function SubmissionMonitor({
 }
 
 /**
- * 各組搶答成功題數（結束後）：橫條圖，依題數由多到少；只列出至少成功一題的組別。
- * 單一資料系列用主色，數值寫在條末，文字用一般文字色（不用資料色）。
+ * 各組搶答成功題數（結束後）：與「各題作答組數」相同的直條圖，每組一根（0 題的組也列出）。
+ * 單一資料系列用主色；精確數字在滑鼠提示，文字（「第 N 組：M 題」）只留給螢幕閱讀器。
  */
-function WinsByGroup({ results }: { results: ResultsResponse['results'] }) {
+function WinsByGroup({
+  results,
+  groupCount,
+}: {
+  results: ResultsResponse['results'];
+  groupCount?: number;
+}) {
   const wins = new Map<number, number>();
   for (const r of results) {
     if (r.winner) wins.set(r.winner.groupNumber, (wins.get(r.winner.groupNumber) ?? 0) + 1);
   }
-  const rows = [...wins.entries()].sort((a, b) => b[1] - a[1] || a[0] - b[0]);
+  const groups = Math.max(groupCount ?? 0, ...wins.keys(), 0);
+  if (groups === 0) return null;
   const unanswered = results.filter((r) => !r.winner).length;
-  if (rows.length === 0) return null;
-  const max = rows[0]![1];
+  const max = Math.max(...wins.values(), 1);
+  const numbers = Array.from({ length: groups }, (_, i) => i + 1);
   return (
     <div className="my-3">
-      <div className="mb-2 flex items-baseline justify-between text-sm text-ink-muted">
+      <div className="flex items-baseline justify-between text-sm text-ink-muted">
         <span>各組搶答成功題數</span>
         <span className="tabular-nums">無人作答 {unanswered} 題</span>
       </div>
-      <ul aria-label="各組搶答成功題數" className="win-bars">
-        {rows.map(([group, count]) => (
-          <li key={group} style={{ '--bar': `${(count / max) * 100}%` } as CSSProperties}>
-            <span className="win-bars-label">第 {group} 組</span>
-            <span className="win-bars-track" aria-hidden="true">
-              <span className="win-bars-bar" />
-            </span>
-            <span className="win-bars-value tabular-nums">{count} 題</span>
-          </li>
-        ))}
+      <ul aria-label="各組搶答成功題數" className="answer-chart">
+        {numbers.map((group, i) => {
+          const count = wins.get(group) ?? 0;
+          const label = i === 0 || group % 5 === 0 || i === numbers.length - 1;
+          return (
+            <li
+              key={group}
+              data-tip={`第 ${group} 組：${count} 題`}
+              data-axis={label ? String(group) : undefined}
+              style={{ '--bar': `${(count / max) * 100}%` } as CSSProperties}
+            >
+              <span className="sr-only">
+                第 {group} 組：{count} 題
+              </span>
+            </li>
+          );
+        })}
       </ul>
     </div>
   );

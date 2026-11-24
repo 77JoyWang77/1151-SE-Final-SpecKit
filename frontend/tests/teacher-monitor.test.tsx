@@ -183,6 +183,26 @@ describe('SubmissionMonitor：結束後的結果（FR-020）', () => {
     expect(kinds).toEqual(['winner', 'winner', 'none']);
   });
 
+  it('各組搶答成功題數：每組一根（含 0 題的組），文字只留給螢幕閱讀器', async () => {
+    render(
+      <SubmissionMonitor
+        api={fakeApi()}
+        identity={identity}
+        phase="ENDED"
+        questions={QUESTIONS}
+        groupCount={3}
+        submissions={SUBS}
+      />,
+    );
+    const list = await screen.findByRole('list', { name: '各組搶答成功題數' });
+    expect(
+      within(list)
+        .getAllByRole('listitem')
+        .map((li) => li.textContent),
+    ).toEqual(['第 1 組：1 題', '第 2 組：1 題', '第 3 組：0 題']);
+    expect(list.classList.contains('answer-chart')).toBe(true);
+  });
+
   it('以下拉選單選題查看結果：預設第一題，選項寫出搶到的組別（使用者要求）', async () => {
     renderMonitor({ phase: 'ENDED' });
     const select = (await screen.findByLabelText('選擇題目查看結果')) as HTMLSelectElement;
