@@ -150,3 +150,20 @@
   `@layer base` 元素基礎樣式、`@layer components` 的少量共用組合）。版面與狀態樣式以 utility 寫在元件上。
 - **Rationale**: 讓 Diagram First 的對應一目了然（plan「元件對應表」），也讓訊息與狀態樣式只有一個實作（FR-001、FR-003）。
 - **Alternatives considered**: 不抽元件、直接在每個 `<p role="alert">` 加 className：重複且容易不一致。
+
+## U-D11 互動動畫與 TypeUI 準則的取捨（FR-023，使用者後續要求）
+
+- **來源**：使用者提供的一組元件／動畫提示詞與 TypeUI UI Foundations 準則。準則本身要求「先診斷、只修確認的問題、沿用既有 token」，與 FR-017 一致；動畫提示詞與原本的「不做動畫」衝突，經使用者決定只開放四種（spec Clarifications、FR-023）。
+- **Decision（動畫）**：全部以 CSS 實作，不新增動畫函式庫：
+  1. 作答狀況展開：內容外層以 `grid-template-rows: 0fr → 1fr` 的 200ms keyframe 由上而下展開，切換按鈕的箭頭旋轉 180°。收起**不做動畫**、立即移除內容，維持 FR-020／SC-007「收起後不在 DOM」。
+  2. 焦點框：`:focus-visible` 當下就是完整的 3px 外框（不淡入），只有 `outline-offset` 由 5px 收斂到 2px（200ms）。
+  3. 配色圖示：太陽與月亮疊在同一位置，以 `opacity`（150ms）交替；按鈕尺寸不變。
+  4. 按下：`:active` 有靜態的按下樣式（次要按鈕淡主色底、主要按鈕內陰影），並 `scale(0.98)`（100ms）；只動 `transform`，版面不跳動。
+  - 全站 `@media (prefers-reduced-motion: reduce)` 關閉所有 `animation` 與 `transition`。
+  - 由測試讀取 `app.css` 與元件的 className，確保所有時間 ≤ 200ms、沒有 `transition: all`、減少動態效果的區塊存在。
+- **Decision（準則，診斷後確認的問題）**：
+  - Action feedback：按鈕原本沒有按下回饋 → 加入上述靜態按下樣式。
+  - Base surface：上一版每張卡片都有陰影，層次變平 → 一般卡片只留細框，陰影只保留給「目前步驟」與固定在頂端的活動資訊。
+  - Status signals：「目前步驟」原本只靠框線顏色與粗細 → 加上文字標籤「下一步」（FR-009）。
+  - 已符合、不改：Tabular numbers、Focus visibility（3px、3:1 以上）、Button targets（44px）、Accent borders、Headings（`text-wrap: balance`）。
+- **Rejected**：數字滾動（作答組數跳動會分散注意力、投影不宜）、卡片懸停陰影（卡片不可點，會誤導）、彈跳與 spring 效果（FR-019）、Tables 範本的搜尋／分頁／刪除與「儲存格不換行」（新功能，且與長答案須換行的 Edge Case 衝突）、Copy confirm（新增複製功能，超出 FR-017）。

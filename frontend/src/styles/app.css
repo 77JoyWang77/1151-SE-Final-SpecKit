@@ -166,7 +166,13 @@
       color 0.15s,
       background-color 0.15s,
       border-color 0.15s,
-      box-shadow 0.15s;
+      box-shadow 0.15s,
+      transform 0.1s;
+  }
+  /* 按下回饋（FR-023④、TypeUI Action feedback）：靜態的按下底色＋微縮，只動 transform，版面不跳動。 */
+  button:active:not(:disabled) {
+    transform: scale(0.98);
+    background-color: color-mix(in srgb, var(--ui-primary) 10%, var(--ui-surface));
   }
   /* 次要按鈕：滑過時外框與文字改為主色（primary 對 surface 至少 4.5:1）。 */
   button:hover:not(:disabled) {
@@ -188,9 +194,11 @@
   }
 
   /* 全站焦點框；不使用沒有替代樣式的 outline: none（FR-013）。 */
+  /* 焦點框（FR-013、FR-023②）：出現的當下就是完整樣式，只有位置由稍寬處收斂，不淡入。 */
   :focus-visible {
     outline: 3px solid var(--ui-focus);
     outline-offset: 2px;
+    animation: focus-bloom 0.2s ease-out;
   }
 
   p,
@@ -199,11 +207,36 @@
   dd {
     overflow-wrap: anywhere;
   }
+}
 
-  @media (prefers-reduced-motion: reduce) {
-    button {
-      transition: none;
-    }
+/* 使用者偏好減少動態效果時，關閉所有動畫與轉場，狀態立即呈現（FR-023、ui-contract §2.5）。 */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
+@keyframes focus-bloom {
+  from {
+    outline-offset: 5px;
+  }
+  to {
+    outline-offset: 2px;
+  }
+}
+
+/* 作答狀況展開（FR-023①）：由上而下長出；收起時內容直接移除，不做動畫。 */
+@keyframes reveal-down {
+  from {
+    grid-template-rows: 0fr;
+    opacity: 0;
+  }
+  to {
+    grid-template-rows: 1fr;
+    opacity: 1;
   }
 }
 
@@ -213,9 +246,22 @@
     background-color: var(--ui-surface);
     border: 1px solid var(--ui-line-subtle);
     border-radius: var(--ui-radius-lg);
-    box-shadow: var(--ui-shadow-card);
+    /* 一般卡片只用細框區分（TypeUI Base surface）；陰影留給目前步驟與固定的活動資訊。 */
     padding: 1.25rem;
     margin-block: 1rem;
+  }
+
+  .reveal {
+    display: grid;
+    grid-template-rows: 1fr;
+    animation: reveal-down 0.2s ease-out;
+  }
+  /* 展開時裁切溢出；留出內距讓焦點框（3px＋偏移）不被裁掉。 */
+  .reveal > * {
+    min-height: 0;
+    overflow: hidden;
+    padding: 0.375rem;
+    margin: -0.375rem;
   }
 
   .table-scroll {
@@ -260,6 +306,9 @@
     color: var(--ui-on-primary);
     border-color: transparent;
     box-shadow: 0 6px 20px color-mix(in srgb, var(--ui-primary) 35%, transparent);
+  }
+  .btn-primary:active:not(:disabled) {
+    box-shadow: inset 0 2px 6px rgb(0 0 0 / 0.25);
   }
   .btn-primary:disabled {
     background-image: none;

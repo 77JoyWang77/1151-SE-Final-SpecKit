@@ -77,6 +77,19 @@
 需要區分強弱時，改用外框、陰影與 token 底色。原因：token 對比測試（T004）只檢查原始色值，無法檢查透明度合成後的實際對比。
 停用中的控制項（`:disabled`）不在此限。
 
+### 2.5 動畫（FR-023）
+
+- 只允許 FR-023 列出的四種動畫；每個 `transition`／`animation` 的時間 MUST ≤ 200ms，不得使用 `transition: all`。
+- `@media (prefers-reduced-motion: reduce)` MUST 關閉全部 `animation` 與 `transition`。
+- 資料內容（數字、名次、清單項目）的變化不得加動畫；收起作答狀況不得以動畫延後移除內容。
+- 動畫只是呈現：測試與 001 的行為不依賴任何動畫完成。
+
+### 2.6 目前步驟的文字標籤（FR-009）
+
+| 元素 | 內容 | 出現條件 |
+| --- | --- | --- |
+| 「下一步」標籤 | 純文字「下一步」，在該步驟區塊的右上角；不放進 `<h2>`，區塊標題的可存取名稱不變 | 只在 `data-step="current"` 的區塊出現一次 |
+
 ## 3. 設計 token（`frontend/src/styles/tokens.css`）
 
 原始值以 `--ui-` 為前綴：淺色值定義於 `:root`，深色值在 `@media (prefers-color-scheme: dark)` 內覆寫**同名**變數。

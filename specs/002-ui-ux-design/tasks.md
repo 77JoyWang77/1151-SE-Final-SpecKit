@@ -33,6 +33,7 @@
 | US1 的老師端、US2 的活動資訊、US4 | U3 老師端 | `feat/ui-teacher-console` | T015–T018、T020–T022、T027–T029、T036–T040 | U1、`feat/monitor-collapse` |
 | US3、US5 | U4 學生端 | `feat/ui-student-board` | T030–T035、T041–T044 | U1 |
 | Phase 9（FR-022） | U1 配色切換 | `feat/theme-toggle` | T052–T057 | `feat/ui-palette` |
+| Phase 10（FR-023） | U1、U3 動畫與準則 | `feat/ui-motion` | T058–T064 | `feat/theme-toggle` |
 
 每個 PR 描述對應 spec 的 user story 與 FR，審查依 constitution v1.1.0，檢查表含「程式模組與 plan 元件對應表一致」。
 
@@ -312,6 +313,29 @@
 - [ ] T057 在 `frontend/tests/a11y.test.tsx` 加入含配色切換的首頁案例；執行全部前端測試、lint、build；在瀏覽器確認三種選擇、重新整理不閃現、隱私視窗中切換仍有效
 
 **Checkpoint**: 配色切換完成；同步更新 `diagrams/ui-component.puml`、`ui-class.puml` 並重新產生 PNG（constitution I），並於 issue #8 告知 OpenSpec 組新增的配色切換（T050 已告知 FR-020，FR-022 須另行補充）。
+
+---
+
+## Phase 10: 追加——互動動畫與 TypeUI 準則（FR-023、FR-009，U1、U3）
+
+**Goal**: 四種低調的互動回饋，以及診斷後確認的三項準則修正（research U-D11）
+
+**Independent Test**: 作答狀況展開時由上而下長出、收起立即消失；Tab 移動時焦點框立即出現並收斂；切換配色時圖示淡入淡出；按下按鈕有回饋且版面不動；系統開啟「減少動態效果」時以上全部改為立即呈現；老師端目前步驟顯示「下一步」
+
+分支 `feat/ui-motion`（接在 `feat/theme-toggle` 之後）。
+
+### Tests（先寫、確認失敗）
+
+- [X] T058 [P] 撰寫 `frontend/tests/motion-budget.test.ts`：讀取 `frontend/src/styles/app.css` 與 `frontend/src/**/*.tsx`，斷言所有 `ms`／`s` 時間值與 `duration-*` 都 ≤ 200ms、沒有 `transition: all` 或 `transition-all`、有 `prefers-reduced-motion: reduce` 區塊且其中關閉 `animation` 與 `transition`（ui-contract §2.5）
+- [X] T059 [P] 在 `frontend/tests/teacher-flow.test.tsx` 新增：每種階段下「下一步」恰好出現一次且位於 `data-step="current"` 的區塊內，區塊標題的可存取名稱不變（FR-009、ui-contract §2.6）；在 `frontend/tests/teacher-monitor.test.tsx` 新增：切換按鈕內的箭頭圖示 `aria-hidden`、按鈕名稱仍為「顯示作答狀況」，收起後內容立即不在 DOM（FR-023 第 1 點）
+
+### Implementation
+
+- [X] T060 修改 `frontend/src/styles/app.css`：焦點框 bloom（只動 `outline-offset`）、按鈕 `:active` 靜態按下樣式＋`scale(0.98)`、一般 `.card` 移除陰影（陰影只留給目前步驟與 `session-info`）、展開用 keyframe 與 `.reveal` 類別、全站 `prefers-reduced-motion` 關閉動畫與轉場（FR-023、research U-D11）
+- [X] T061 修改 `frontend/src/components/SubmissionMonitor.tsx`：展開時內容外層加 `.reveal`，切換按鈕加旋轉箭頭（`aria-hidden`）；收起邏輯不變
+- [X] T062 修改 `frontend/src/components/ui/ThemeToggle.tsx`：太陽與月亮疊放、以 `opacity` 交替（150ms）
+- [X] T063 修改 `frontend/src/pages/TeacherConsole.tsx`：`current` 區塊右上角加「下一步」標籤；`STEP_CLASS` 改為只作用於區塊本身（`[&>section]`），標籤不受框線樣式影響
+- [ ] T064 執行全部前端測試、lint、build；在瀏覽器以一般與「減少動態效果」兩種設定檢查四種動畫，並同步更新 `diagrams/ui-component.puml`（重新產生 PNG）
 
 ---
 

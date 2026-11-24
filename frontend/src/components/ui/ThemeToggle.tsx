@@ -44,7 +44,19 @@ export function ThemeToggle() {
       onClick={toggle}
       className="inline-flex size-11 items-center justify-center rounded-full border-line-subtle p-0 text-ink-muted shadow-sm"
     >
-      {dark ? <MoonIcon /> : <SunIcon />}
+      {/* 太陽與月亮疊在同一位置淡入淡出（FR-023③），按鈕尺寸不變。 */}
+      <span className="relative block size-[22px]">
+        <span
+          className={`absolute inset-0 transition-opacity duration-150 ${dark ? 'opacity-0' : 'opacity-100'}`}
+        >
+          <SunIcon />
+        </span>
+        <span
+          className={`absolute inset-0 transition-opacity duration-150 ${dark ? 'opacity-100' : 'opacity-0'}`}
+        >
+          <MoonIcon />
+        </span>
+      </span>
     </button>
   );
 }

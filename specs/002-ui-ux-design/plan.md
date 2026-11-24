@@ -77,6 +77,7 @@
 | 共用 → 載入中與空狀態 | `frontend/src/components/ui/EmptyState.tsx`、`SessionStatus.tsx`（載入中） | U1 |
 | 共用 → 按鈕、輸入欄、下拉選單、表格、區塊 | `frontend/src/styles/app.css`（`@layer base`／`@layer components`） | U1 |
 | 共用 → 字體、字級、色彩、間距 | `frontend/src/styles/tokens.css`（`--ui-*`）→ `app.css` 的 `@theme inline` | U1 |
+| 共用 → 互動動畫（FR-023） | `frontend/src/styles/app.css`（焦點框、按下、減少動態效果）、`SubmissionMonitor.tsx`（展開）、`ThemeToggle.tsx`（圖示淡入淡出） | U1、U3 |
 | 共用 → 配色切換（淺色／深色圖示按鈕） | `frontend/src/components/ui/ThemeToggle.tsx`、`frontend/src/theme.ts`、`frontend/index.html` 內嵌腳本、`App.tsx` | U1 |
 
 ### `diagrams/ui-class.puml`
