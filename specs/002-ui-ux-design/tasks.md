@@ -286,7 +286,7 @@
 - [ ] T048 執行 `npm --prefix backend test`、`npm --prefix frontend test`、`npm --prefix frontend run lint`、`npm --prefix frontend run build`，全部通過（SC-006）
 - [ ] T049 依 `specs/002-ui-ux-design/quickstart.md` 完成手動情境 Q1–Q9（Q1 與 001 T073 共用同一份紀錄、Q2 需 3 位觀察者、Q6 兩種配色各跑一次 Lighthouse 或 axe DevTools），結果記錄於最後一個 PR 的「驗證」段落。對應：Q1→SC-001、Q2→SC-002、Q3→SC-007／FR-020、Q4→SC-003／FR-011／FR-021、Q5→SC-004、Q6→SC-005／FR-014／FR-016、Q7→SC-005／FR-013、Q8→FR-010 與 Edge Cases、Q9→SC-006
 - [ ] T050 [P] 於 issue #8 告知 OpenSpec 組：002 為外觀調整，不屬功能一致性範圍；唯一新增操作為 FR-020「作答狀況預設收起」（投影時不揭露他組狀態），供對方參考
-- [ ] T051 [P] 另開 docs PR 更新根目錄 `AGENTS.md`：Project Context 補上 `specs/002-ui-ux-design/`，技術棧加入 Tailwind CSS v4；更新 `README.md` 的技術棧說明（若有列出）
+- [X] T051 [P] 另開 docs PR 更新根目錄 `AGENTS.md`：Project Context 補上 `specs/002-ui-ux-design/`，技術棧加入 Tailwind CSS v4；更新 `README.md` 的技術棧說明（若有列出）
 
 ---
 

@@ -11,14 +11,14 @@
 - 所有視窗透過 SSE 即時同步；伺服器重啟後資料與階段都會恢復（SQLite）。
 
 本專案以 [Spec Kit](https://github.com/github/spec-kit) 與 Diagram First Development 開發，
-規格、計畫與任務在 [`specs/001-classroom-buzz-in/`](specs/001-classroom-buzz-in/)。
+規格、計畫與任務在 [`specs/001-classroom-buzz-in/`](specs/001-classroom-buzz-in/)（系統功能）與 [`specs/002-ui-ux-design/`](specs/002-ui-ux-design/)（介面與使用體驗）。
 
 ## 技術棧
 
 | 部分 | 使用 |
 | --- | --- |
 | 後端 | Node.js 24、TypeScript、Fastify、SQLite（better-sqlite3）、SSE |
-| 前端 | React、Vite、TypeScript |
+| 前端 | React、Vite、TypeScript；樣式為 Tailwind CSS v4（002，實作中） |
 | Google Sheets | googleapis（service account，`spreadsheets.get` 讀取、`values.batchUpdate` 以 `RAW` 寫入） |
 | 測試 | Vitest、Testing Library |
 
