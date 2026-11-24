@@ -84,7 +84,7 @@ describe('GET /export.csv：成功', () => {
     expect(res.raw).toBe(
       BOM +
         [
-          'question,group,blank_index,answer,rank',
+          '題號,組別,填空序號,答案,搶答順位',
           "1,1,1,'=1+1,1",
           '1,2,1,二組改答,2',
           '2,3,1,子一,1',
@@ -109,7 +109,7 @@ describe('GET /export.csv：成功', () => {
     await call('POST', `/api/sessions/${code}/end`, teacher);
     const res = await downloadCsv();
     expect(res.statusCode).toBe(200);
-    expect(res.raw).toBe(`${BOM}question,group,blank_index,answer,rank\r\n`);
+    expect(res.raw).toBe(`${BOM}題號,組別,填空序號,答案,搶答順位\r\n`);
   });
 });
 
