@@ -39,6 +39,8 @@ function fakeApi(overrides: Partial<ApiClient> = {}): ApiClient {
     createSession: vi.fn(async () => ({ code: 'ABC123', teacherToken: 'tok-created' })),
     teacherLogin: vi.fn(async () => ({ teacherToken: 'tok-relogin' })),
     join: vi.fn(async (_c: string, g: number) => ({ studentToken: 'tok-joined', groupNumber: g })),
+    // 已結束時學生端與老師端會查詢結果；沒有這個方法會在測試中拋出未處理的錯誤。
+    getResults: vi.fn(async () => ({ results: [], myResults: [] })),
     ...overrides,
   } as unknown as ApiClient;
 }

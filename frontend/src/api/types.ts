@@ -44,6 +44,12 @@ export interface SessionState {
   submissions?: SubmissionView[];
   /** 僅學生，只含自己組別。 */
   mySubmissions?: MySubmission[];
+  /**
+   * 僅學生、只存在於本分頁（不是 API 欄位）：每題最後一次從伺服器（快照或 ack）得知答案時的學生游標。
+   * 送出的成功回應較晚抵達時，用來判斷這題是否已被較新的提交取代；只比答案內容無法分辨
+   * 「隊友改回原本答案」的情況。
+   */
+  myAnswerVersions?: Record<number, number>;
 }
 
 export interface QuestionResult {

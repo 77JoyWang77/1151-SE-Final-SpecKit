@@ -34,23 +34,30 @@ function LiveBoard({
   initial: SessionState;
 }) {
   // 階段與題號清單由同步事件即時更新，不需重新整理（V5、V16）。
-  const { state, adopt } = useLiveState(api, identity, initial);
+  const { state, update } = useLiveState(api, identity, initial);
 
-  // 送出成功後立即顯示已收到：以目前版本補上自己組別的答案。
-  // 版本不新於目前狀態才會被採用，之後的 ack 或快照（版本更大）會照常取代它。
+  // 送出成功後立即顯示已收到：以「目前最新的狀態」補上自己組別的答案。送出期間版本號可能已因
+  // 其他事件（例如隊友的 ack）往前，若用送出當下的狀態會被防倒退機制丟棄。之後的 ack 或快照照常取代。
   // 進行中只顯示自己組別的狀態（FR-021、FR-029）：已送出幾題，不含任何他組資訊。
   const questionNumbers = new Set(state.questions.map((q) => q.number));
   const submittedCount = (state.mySubmissions ?? []).filter((s) =>
     questionNumbers.has(s.question),
   ).length;
 
-  function handleAccepted(question: number, answers: string[]) {
-    adopt({
-      ...state,
-      mySubmissions: [
-        ...(state.mySubmissions ?? []).filter((s) => s.question !== question),
-        { question, answers },
-      ].sort((a, b) => a.question - b.question),
+  function handleAccepted(question: number, answers: string[], sentAt: number) {
+    update((current) => {
+      const mine = current.mySubmissions ?? [];
+      // 送出後這題又從伺服器得到更新（隊友較新的 ack、自己的 ack 或新快照）：以目前狀態為準，
+      // 否則較晚抵達的 REST 回應會把畫面改回舊答案，與伺服器只保留的最新提交不一致。
+      // 以版本判斷而非答案內容：隊友恰好改回原答案時內容相同，但仍是較新的提交。
+      // 若該更新其實早於本次提交，本次提交的 ack 隨後仍會抵達並更正畫面。
+      if ((current.myAnswerVersions?.[question] ?? -Infinity) > sentAt) return current;
+      return {
+        ...current,
+        mySubmissions: [...mine.filter((s) => s.question !== question), { question, answers }].sort(
+          (a, b) => a.question - b.question,
+        ),
+      };
     });
   }
 
@@ -73,6 +80,7 @@ function LiveBoard({
         phase={state.phase}
         questions={state.questions}
         mySubmissions={state.mySubmissions ?? []}
+        syncVersion={state.version}
         onAccepted={handleAccepted}
       />
       {state.phase === 'IN_PROGRESS' && (
