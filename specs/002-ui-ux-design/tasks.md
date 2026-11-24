@@ -124,12 +124,12 @@
 
 ### Tests（先寫、確認失敗）
 
-- [ ] T015 [P] [US1] 撰寫 `frontend/tests/current-step.test.ts`：依 [data-model §2](data-model.md#2-流程步驟強弱老師端) 的表格逐列斷言 `currentStep(phase, questionCount)` 的回傳（`questionCount = 0`→匯入、`> 0` 且 `NOT_STARTED`→階段控制、`IN_PROGRESS`→階段控制、`ENDED`→匯出），並斷言各步驟的 `current`／`upcoming`／`done` 對應；特別斷言 `IN_PROGRESS` 時作答狀況為 `done`（一般強度，不變淡）
+- [X] T015 [P] [US1] 撰寫 `frontend/tests/current-step.test.ts`：依 [data-model §2](data-model.md#2-流程步驟強弱老師端) 的表格逐列斷言 `currentStep(phase, questionCount)` 的回傳（`questionCount = 0`→匯入、`> 0` 且 `NOT_STARTED`→階段控制、`IN_PROGRESS`→階段控制、`ENDED`→匯出），並斷言各步驟的 `current`／`upcoming`／`done` 對應；特別斷言 `IN_PROGRESS` 時作答狀況為 `done`（一般強度，不變淡）
 - [ ] T016 [P] [US1] 在 `frontend/tests/a11y.test.tsx` 加入老師端案例（`TeacherConsole`，`NOT_STARTED`、尚無題目），並撰寫 `frontend/tests/teacher-flow.test.tsx`：以既有的老師端測試方式渲染（參考 `tests/teacher-import.test.tsx` 的假 API），斷言「匯入題目」標題在 DOM 中位於「階段控制」標題之前（FR-009），且無題目時匯入區塊的外層 `data-step="current"`、有題目且未開始時階段控制區塊為 `current`
 
 ### Implementation
 
-- [ ] T017 [US1] 建立 `frontend/src/pages/current-step.ts`：匯出型別 `Step = 'import' | 'phase' | 'monitor' | 'export'` 與純函式 `currentStep(phase: Phase, questionCount: number)`，回傳每個步驟的 `'current' | 'upcoming' | 'done'`，規則依 data-model §2（`upcoming` 只改變區塊外觀，不停用任何控制項）；不呼叫 API、不讀寫任何儲存（research U-D6）
+- [X] T017 [US1] 建立 `frontend/src/pages/current-step.ts`：匯出型別 `Step = 'import' | 'phase' | 'monitor' | 'export'` 與純函式 `currentStep(phase: Phase, questionCount: number)`，回傳每個步驟的 `'current' | 'upcoming' | 'done'`，規則依 data-model §2（`upcoming` 只改變區塊外觀，不停用任何控制項）；不呼叫 API、不讀寫任何儲存（research U-D6）
 - [ ] T018 [US1] 修改 `frontend/src/pages/TeacherConsole.tsx` 的 `LiveConsole`：把 `<QuestionImport>` 移到 `<PhaseControl>` 之前（FR-009）；四個流程元件各包一層 `<div data-step={…}>`，值由 `currentStep(state.phase, questions.length)` 推導；三種狀態的區塊樣式為：`current`＝主色粗左框線＋陰影、`done`＝一般實線外框、`upcoming`＝虛線外框、無陰影、底色用 `bg-canvas`（其餘為 `bg-surface`）；以區塊外框、陰影與底色區分，**不得**用 `opacity`、`filter` 或改變文字顏色降低強度（透明度會連文字、錯誤訊息與焦點外框一起淡化，使實際對比低於 FR-014，而 T004 只檢查原始 token）；元件的 props 與內容不變
 - [ ] T019 [US1] 修改 `frontend/src/pages/Home.tsx`（分支 `feat/ui-home`）：
   - 「老師：建立活動」與「老師：重新登入」包在一個老師區容器，「學生：加入活動」放在學生區容器，兩者以 `home-grid` 排列（FR-007）。
