@@ -92,7 +92,19 @@ function LiveBoard({
       {state.phase === 'ENDED' && (
         <FeedbackMessage kind="notice">搶答已結束，僅提供結果檢視。</FeedbackMessage>
       )}
-      <QuestionList questions={state.questions} />
+      {/* 等待時列出題號與格數（001 V16）；開始後下拉選單已列出題號，只在畫面上隱藏以免重複，
+          清單仍在 DOM，螢幕閱讀器與 001 的重連檢查不受影響（research U-D12）。 */}
+      <div data-question-list className={state.phase === 'NOT_STARTED' ? undefined : 'sr-only'}>
+        <QuestionList questions={state.questions} />
+      </div>
+      {state.phase === 'IN_PROGRESS' && (
+        <p
+          data-testid="own-status"
+          className="my-3 text-sm font-semibold text-ink-muted tabular-nums"
+        >
+          本組已送出 {submittedCount} / {state.questions.length} 題
+        </p>
+      )}
       <BuzzInForm
         api={api}
         identity={identity}
@@ -102,11 +114,6 @@ function LiveBoard({
         syncVersion={state.version}
         onAccepted={handleAccepted}
       />
-      {state.phase === 'IN_PROGRESS' && (
-        <p data-testid="own-status" className="tabular-nums">
-          本組已送出 {submittedCount} / {state.questions.length} 題
-        </p>
-      )}
       {state.phase === 'ENDED' && <StudentResults api={api} identity={identity} />}
     </>
   );

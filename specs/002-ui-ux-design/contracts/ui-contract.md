@@ -72,6 +72,7 @@
 | `btn-primary` | 每個區塊的主要按鈕（FR-004）；其餘按鈕為次要樣式 |
 | `phase-badge` | 階段標示；顏色依 `data-phase` 由 `app.css` 決定（不用 Tailwind 的 `data-[…]`，見 research U-D5） |
 | `chip-list` | 題號清單、各題作答組數等大量小標籤的網格 |
+| `sr-only`（學生端題號清單外層，`data-question-list`） | 進行中與已結束時只在畫面上隱藏題號清單，清單仍在 DOM（research U-D12） |
 
 ### 2.4 對比不得被樣式削弱
 

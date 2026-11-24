@@ -349,6 +349,7 @@
 - [X] T065 [P] 新增 `frontend/tests/tailwind-classes.test.ts`：Tailwind `data-[…=值]` 的值不得含未跳脫的底線，且 `app.css` 為三種階段都定義 `.phase-badge` 顏色（回歸：「進行中」「尚未開始」原本沒有顏色）
 - [X] T066 改寫 `frontend/src/styles/tokens.css` 為單一色系並移除 `primary-2`；`app.css` 移除漸層與背景光暈、停用按鈕改實線淡底、新增 `.phase-badge` 與 `.chip-list`；`design-tokens.test.ts` 移除 `primary-2` 對比
 - [X] T067 `PhaseBadge` 改用 `.phase-badge`；`QuestionImport`、`QuestionList`、`SubmissionMonitor` 的標籤改用 `.chip-list`；監看表格的題號、組別、名次不換行；勝者列改主色淡底；學生端活動資訊改為與老師端相同的版面
+- [X] T069 `frontend/src/pages/StudentBoard.tsx`：題號清單只在「尚未開始」時顯示於畫面，之後外層加 `sr-only`（仍在 DOM）；「本組已送出 X / Y 題」移到搶答表單之前；`frontend/tests/student-phase.test.tsx` 新增對應測試（research U-D12）
 - [ ] T068 以無頭 Chrome 或瀏覽器重新截圖檢查淺色、深色與 390px 寬度，並更新 `diagrams/ui-class.puml`（若圖上的狀態說明需配合調整）
 
 ---

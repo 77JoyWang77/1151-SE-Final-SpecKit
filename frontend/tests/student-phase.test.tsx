@@ -162,3 +162,34 @@ describe('學生端資料隔離', () => {
     expect(source.closed).toBe(true);
   });
 });
+
+// 002（使用者要求，research U-D12）：開始後下拉選單已列出題號，畫面上不再重複列出 50 個標籤；
+// 清單仍留在 DOM（只在畫面上隱藏），001 的 V16 與螢幕閱讀器不受影響。
+describe('學生端題號清單只在等待時顯示於畫面', () => {
+  const listBox = () =>
+    screen.getByRole('list', { name: '題號清單' }).closest('[data-question-list]');
+  const QS = [
+    { number: 1, blankCount: 1 },
+    { number: 2, blankCount: 3 },
+  ];
+
+  it('尚未開始：清單顯示在畫面上', async () => {
+    await renderBoard(state({ questions: QS }));
+    expect(listBox()?.classList.contains('sr-only')).toBe(false);
+  });
+
+  it('進行中與已結束：清單只在畫面上隱藏，內容不變', async () => {
+    await renderBoard(state({ phase: 'IN_PROGRESS', questions: QS }));
+    expect(listBox()?.classList.contains('sr-only')).toBe(true);
+    expect(questionItems()).toEqual(['第 1 題：1 格', '第 2 題：3 格']);
+    await emit('phase', { version: 4, phase: 'ENDED' });
+    expect(listBox()?.classList.contains('sr-only')).toBe(true);
+  });
+
+  it('進行中：本組進度（含總題數）在搶答表單之前', async () => {
+    await renderBoard(state({ phase: 'IN_PROGRESS', questions: QS }));
+    const status = screen.getByTestId('own-status');
+    const form = screen.getByRole('heading', { name: '搶答' });
+    expect(status.compareDocumentPosition(form) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+});
