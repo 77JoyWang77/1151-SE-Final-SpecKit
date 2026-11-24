@@ -14,7 +14,7 @@
 | `phase` | 老師端、學生端活動資訊 | 只有「尚未開始／進行中／已結束」；色點以 `::before` 繪製，不得加入文字 |
 | `question-count` | 老師端活動資訊 | 只有題數數字 |
 | `group-number` | 學生端活動資訊 | 「第 N 組」 |
-| `received-status` | 學生端作答區 | 「已收到」或「尚未送出」 |
+| `received-status` | 學生端作答區 | 只在該題已被接受時存在，文字為「已收到」；尚未送出時**不得**存在（001 測試以 `queryByTestId` 斷言為 null） |
 | `own-status` | 學生端（進行中） | 「本組已送出 X / Y 題」 |
 
 ### 1.2 可存取名稱（role＋name）
@@ -25,7 +25,7 @@
 | list | 題號清單、各題作答組數、搶答結果、每題搶答成功、本組各題答案與順位 |
 | table | 提交狀況 |
 | heading | 各 `<h1>`–`<h3>` 現有文字（例如「老師端」「匯入題目」「階段控制」「作答狀況」「匯出結果」「搶答」「搶答結果」） |
-| alert／status | 各既有訊息的角色與文字（錯誤為 `alert`，成功與提示為 `status`） |
+| alert／status | 各既有訊息的角色與文字維持原樣；原本沒有 role 的提示文字不得新增 role |
 
 表單控制項的 `<label>` 文字（例如「題號」「排序」「組別」「活動代碼」「老師密碼」「第 N 格」等）不變。
 
@@ -38,7 +38,9 @@
 | `data-phase` | 階段標示（`PhaseBadge`） | `NOT_STARTED`／`IN_PROGRESS`／`ENDED` | FR-002 |
 | `data-step` | 老師端各流程區塊 `<section>` | `current`／`upcoming`／`done` | FR-009；推導規則見 data-model §2 |
 | `data-kind` | 訊息（`FeedbackMessage`） | `success`／`error`／`notice`／`busy` | FR-003 |
-| `data-received` | 學生端作答狀態（`ReceivedBadge`） | `true`／`false` | FR-012 |
+| `data-received` | 學生端作答狀態（`ReceivedBadge`） | `true`（即 `received-status` 元素）／`false`（另一個不帶 testid 的元素，文字「尚未送出」） | FR-012 |
+| `data-result` | 老師端與學生端「搶答結果」清單的每一列 | `winner`／`none`（無人作答） | US4 情境 3 |
+| `data-own` | 學生端「每題搶答成功」中勝者為本組的列 | `true` | US5 情境 1 |
 
 ### 2.2 新增的可見文字與控制項（FR-020）
 
@@ -46,6 +48,7 @@
 | --- | --- | --- |
 | 切換按鈕 | button「顯示作答狀況」（`aria-expanded="false"`）／「隱藏作答狀況」（`aria-expanded="true"`），`aria-controls` 指向內容區 | 僅 `IN_PROGRESS` |
 | 說明文字 | 「搶答進行中，作答狀況已隱藏。」 | `IN_PROGRESS` 且未展開 |
+| 作答狀態文字 | 「尚未送出」（`data-received="false"`，不帶 testid、不帶 role） | 學生端進行中、目前選取的題目尚未送出 |
 
 收起時，作答組數清單、題號篩選、排序與「提交狀況」表格**不存在於 DOM**。
 
@@ -60,6 +63,7 @@
 | `table-scroll` | 表格外層，表格過寬時在區塊內水平捲動（FR-010） |
 | `session-info` | 活動資訊區（大字代碼＋階段；寬螢幕時 sticky） |
 | `home-grid` | 首頁老師區／學生區的分組版面（FR-007） |
+| `btn-primary` | 每個區塊的主要按鈕（FR-004）；其餘按鈕為次要樣式 |
 
 ## 3. 設計 token（`frontend/src/styles/tokens.css`）
 

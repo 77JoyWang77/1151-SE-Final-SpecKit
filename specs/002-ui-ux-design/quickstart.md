@@ -25,6 +25,8 @@ npm --prefix frontend run build  # 型別檢查＋建置
 | --- | --- |
 | `frontend/tests/design-tokens.test.ts` | 淺色與深色 token 的所有文字／圖形組合符合 [UI contract §3](contracts/ui-contract.md#3-設計-tokenfrontendsrcstylestokenscss) 的對比（FR-014、FR-016、SC-005） |
 | `frontend/tests/a11y.test.tsx` | 首頁、老師端各階段、學生端各階段經 axe 檢查沒有 serious／critical 問題（SC-005） |
+| `frontend/tests/ui-status.test.tsx` | 四個狀態元件的文字、角色與 data 屬性符合 [UI contract §2.1](contracts/ui-contract.md#21-狀態屬性css-與測試共同依賴)，`received-status` 只在已收到時存在 |
+| `frontend/tests/teacher-flow.test.tsx` | 老師端區塊依流程排序、目前步驟的 `data-step` 正確（FR-009） |
 | `frontend/tests/current-step.test.ts` | 老師端目前步驟的推導符合 [data-model §2](data-model.md#2-流程步驟強弱老師端)（FR-009） |
 | `frontend/tests/teacher-monitor.test.tsx`（新增案例） | 進行中預設收起、展開／收起、結束後自動展開；收起時畫面不含任何組別、答案或名次（FR-020、SC-007） |
 | 001 既有前端測試 | 文字、角色、可存取名稱與 testid 不變（FR-017、SC-006）；`teacher-monitor` 進行中的案例只多一步「顯示作答狀況」 |

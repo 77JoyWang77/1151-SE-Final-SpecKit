@@ -46,11 +46,21 @@ API 回應與 SSE 事件也不變。
 | 欄位 | 來源 | 說明 |
 | --- | --- | --- |
 | `received` | 001 `mySubmissions` 中是否有目前選取的題號 | `true`＝已收到、`false`＝尚未送出；只含自己組別（001 FR-021、FR-029） |
-| `data-received` | 同上 | CSS 依此套用樣式；`textContent` 不變 |
+| `data-received` | 同上 | CSS 依此套用樣式 |
+
+`true` 時沿用既有的 `<p role="status" data-testid="received-status">已收到</p>`；`false` 時另外顯示不帶 testid 與 role 的「尚未送出」（只在可作答時），
+既有的「未送出時 `received-status` 不存在」行為不變。
 
 ## 5. 訊息（FeedbackMessage）
 
 | 欄位 | 值 | 對應的既有標記 |
 | --- | --- | --- |
-| `kind` | `success`／`error`／`notice`／`busy` | `error` → `role="alert"`；其餘 → `role="status"`（沿用 001 既有角色） |
+| `kind` | `success`／`error`／`notice`／`busy` | 只決定樣式（`data-kind`）。角色沿用該處既有標記：原本是 `role="alert"` 或 `role="status"` 的維持原角色，原本沒有 role 的提示（例如「載入中…」「請先匯入題目才能開啟搶答。」）維持沒有 role，以免改變 001 測試與螢幕閱讀器的行為 |
 | 文字 | 呼叫端傳入 | 沿用 001 既有訊息，不改寫 |
+
+## 6. 搶答結果列（ResultRow）
+
+| 欄位 | 來源 | 說明 |
+| --- | --- | --- |
+| `data-result` | 001 `GET /results` 的 `winner` 是否存在 | `winner`／`none`；老師端 `SubmissionMonitor` 與學生端 `StudentResults` 共用 |
+| `data-own` | 學生端：`winner.groupNumber === identity.groupNumber` | 只在 `true` 時加上；資料本來就在回應中，不新增任何資訊 |
