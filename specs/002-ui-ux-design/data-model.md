@@ -66,3 +66,14 @@ API 回應與 SSE 事件也不變。
 | --- | --- | --- |
 | `data-result` | 001 `GET /results` 的 `winner` 是否存在 | `winner`／`none`；老師端 `SubmissionMonitor` 與學生端 `StudentResults` 共用 |
 | `data-own` | 學生端：`winner.groupNumber === identity.groupNumber` | 只在 `true` 時加上；資料本來就在回應中，不新增任何資訊 |
+
+## 7. 配色偏好（ThemeChoice，FR-022）
+
+| 欄位 | 型別 | 預設 | 說明 |
+| --- | --- | --- | --- |
+| `theme` | `'light' \| 'dark'`，或尚未選擇 | 尚未選擇（依 `prefers-color-scheme`） | 保存在 `localStorage` 的 `buzz-in.theme`；只在該瀏覽器，不送到伺服器 |
+
+- 切換按鈕只在淺色與深色之間切換，沒有「跟隨系統」選項；按過一次後即固定為使用者的選擇。
+- 套用方式：已選擇時在 `<html>` 設 `data-theme`；尚未選擇時沒有該屬性，由 `prefers-color-scheme` 決定，按鈕圖示也跟著系統設定變化。
+- `index.html` 的內嵌腳本在樣式載入前讀取並套用，避免先閃現另一種配色。
+- 讀取到不合法的值（包含早期版本保存的 `system`）、或 `localStorage` 無法存取（停用網站資料、隱私模式）時視為尚未選擇；寫入失敗時本次頁面仍套用，不顯示錯誤。

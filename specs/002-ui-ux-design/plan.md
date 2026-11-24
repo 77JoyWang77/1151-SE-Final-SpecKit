@@ -77,6 +77,7 @@
 | 共用 → 載入中與空狀態 | `frontend/src/components/ui/EmptyState.tsx`、`SessionStatus.tsx`（載入中） | U1 |
 | 共用 → 按鈕、輸入欄、下拉選單、表格、區塊 | `frontend/src/styles/app.css`（`@layer base`／`@layer components`） | U1 |
 | 共用 → 字體、字級、色彩、間距 | `frontend/src/styles/tokens.css`（`--ui-*`）→ `app.css` 的 `@theme inline` | U1 |
+| 共用 → 配色切換（淺色／深色圖示按鈕） | `frontend/src/components/ui/ThemeToggle.tsx`、`frontend/src/theme.ts`、`frontend/index.html` 內嵌腳本、`App.tsx` | U1 |
 
 ### `diagrams/ui-class.puml`
 
@@ -88,6 +89,7 @@
 | `FeedbackKind`／`FeedbackMessage` | `components/ui/FeedbackMessage.tsx`（`data-kind`；error→`alert`，其餘→`status`） |
 | `ReceivedState`／`ReceivedBadge` | `components/ui/ReceivedBadge.tsx`（`data-received`） |
 | `EmptyState` | `components/ui/EmptyState.tsx` |
+| `ThemeChoice`／`ThemeToggle` | `frontend/src/theme.ts`（偏好讀寫與套用）、`components/ui/ThemeToggle.tsx` |
 | `ResultKind`／`ResultRow` | `SubmissionMonitor.tsx` 與 `StudentResults.tsx` 結果清單 `<li>` 的 `data-result`（`winner`／`none`）與學生端的 `data-own` |
 
 ### `diagrams/ui-sequence-first-use.puml`

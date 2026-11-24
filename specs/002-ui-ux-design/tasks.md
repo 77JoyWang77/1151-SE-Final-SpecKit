@@ -32,6 +32,7 @@
 | US1 的首頁 | U2 首頁 | `feat/ui-home` | T019 | U1 |
 | US1 的老師端、US2 的活動資訊、US4 | U3 老師端 | `feat/ui-teacher-console` | T015–T018、T020–T022、T027–T029、T036–T040 | U1、`feat/monitor-collapse` |
 | US3、US5 | U4 學生端 | `feat/ui-student-board` | T030–T035、T041–T044 | U1 |
+| Phase 9（FR-022） | U1 配色切換 | `feat/theme-toggle` | T052–T057 | `feat/ui-palette` |
 
 每個 PR 描述對應 spec 的 user story 與 FR，審查依 constitution v1.1.0，檢查表含「程式模組與 plan 元件對應表一致」。
 
@@ -287,6 +288,30 @@
 - [ ] T049 依 `specs/002-ui-ux-design/quickstart.md` 完成手動情境 Q1–Q9（Q1 與 001 T073 共用同一份紀錄、Q2 需 3 位觀察者、Q6 兩種配色各跑一次 Lighthouse 或 axe DevTools），結果記錄於最後一個 PR 的「驗證」段落。對應：Q1→SC-001、Q2→SC-002、Q3→SC-007／FR-020、Q4→SC-003／FR-011／FR-021、Q5→SC-004、Q6→SC-005／FR-014／FR-016、Q7→SC-005／FR-013、Q8→FR-010 與 Edge Cases、Q9→SC-006
 - [X] T050 [P] 於 issue #8 告知 OpenSpec 組：002 為外觀調整，不屬功能一致性範圍；唯一新增操作為 FR-020「作答狀況預設收起」（投影時不揭露他組狀態），供對方參考
 - [X] T051 [P] 另開 docs PR 更新根目錄 `AGENTS.md`：Project Context 補上 `specs/002-ui-ux-design/`，技術棧加入 Tailwind CSS v4；更新 `README.md` 的技術棧說明（若有列出）
+
+---
+
+## Phase 9: 追加——配色切換（FR-022，U1）
+
+**Goal**: 使用者可在畫面右上角以太陽／月亮圖示按鈕切換淺色與深色（使用者後續要求，見 spec Clarifications）
+
+**Independent Test**: 按「深色」後整頁改為深色、重新整理仍為深色且沒有閃現；尚未切換過時依系統設定；停用網站資料時切換仍有效
+
+分支 `feat/theme-toggle`（接在 `feat/ui-palette` 之後，兩者都改 `tokens.css`）。
+
+### Tests（先寫、確認失敗）
+
+- [X] T052 [P] 撰寫 `frontend/tests/theme-toggle.test.tsx`：只有一個 button「深色模式」（`aria-pressed` 表示是否為深色，圖示 `aria-hidden`）；尚未切換過時依 `prefers-color-scheme` 決定初始狀態且 `<html>` 沒有 `data-theme`；按一下 → `data-theme` 切到另一種並保存於 `localStorage` 的 `buzz-in.theme`；再按一下切回；重新掛載時依保存值還原；保存值不合法（包含舊的 `system`）或 `localStorage` 拋出例外時視為尚未選擇且不出錯；切換不發出網路請求（data-model §7、ui-contract §2.2）
+- [X] T053 [P] 擴充 `frontend/tests/design-tokens.test.ts`：深色 media 區塊的選擇器為 `:root:not([data-theme='light'])`，且 `:root[data-theme='dark']` 區塊的 `--ui-*` 與深色 media 區塊**完全相同**；並以 jsdom 執行 `frontend/index.html` 的內嵌腳本，斷言保存 `dark` 時在樣式載入前即設定 `data-theme`、保存不合法值時不設定（research U-D3）
+
+### Implementation
+
+- [X] T054 建立 `frontend/src/theme.ts`：型別 `ThemeChoice = 'system' | 'light' | 'dark'`、`readTheme()`（try/catch，不合法或失敗回傳 `system`）、`applyTheme(choice)`（設定或移除 `<html>` 的 `data-theme`）、`saveTheme(choice)`（try/catch，失敗回傳 false）
+- [X] T055 修改 `frontend/src/styles/tokens.css`：深色 media 區塊改為 `:root:not([data-theme='light'])`，新增內容相同的 `:root[data-theme='dark']`（含 `color-scheme: dark`），並加 `:root[data-theme='light'] { color-scheme: light; }`；在 `frontend/index.html` `<head>` 最前面加內嵌腳本（只讀 `buzz-in.theme`，`light`／`dark` 才設定屬性，全部包在 try/catch）
+- [X] T056 建立 `frontend/src/components/ui/ThemeToggle.tsx`：單一圓形圖示按鈕（淺色顯示太陽、深色顯示月亮，SVG 以 `currentColor` 繪製並 `aria-hidden`），`aria-label="深色模式"`＋`aria-pressed`，`title` 提示「切換為深色／淺色」；尚未切換過時跟著系統設定變化；並在 `frontend/src/App.tsx` 於各頁內容之上加一列靠右的工具列放置它（不放進各頁的 `<main>`，不改變各頁既有結構）（FR-022、FR-013）
+- [ ] T057 在 `frontend/tests/a11y.test.tsx` 加入含配色切換的首頁案例；執行全部前端測試、lint、build；在瀏覽器確認三種選擇、重新整理不閃現、隱私視窗中切換仍有效
+
+**Checkpoint**: 配色切換完成；同步更新 `diagrams/ui-component.puml`、`ui-class.puml` 並重新產生 PNG（constitution I），並於 issue #8 告知 OpenSpec 組新增的配色切換（T050 已告知 FR-020，FR-022 須另行補充）。
 
 ---
 

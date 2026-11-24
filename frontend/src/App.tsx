@@ -2,6 +2,7 @@ import { useState } from 'react';
 import type { ApiClient } from './api/client';
 import { saveIdentity } from './api/session-store';
 import type { Identity } from './api/types';
+import { ThemeToggle } from './components/ui/ThemeToggle';
 import { Home } from './pages/Home';
 import { StudentBoard } from './pages/StudentBoard';
 import { TeacherConsole } from './pages/TeacherConsole';
@@ -27,7 +28,22 @@ export function App({ api }: AppProps) {
     navigate(identity.role === 'TEACHER' ? '/teacher' : '/student');
   }
 
-  if (route === 'teacher') return <TeacherConsole api={api} />;
-  if (route === 'student') return <StudentBoard api={api} />;
-  return <Home api={api} onEntered={handleEntered} notice={notice} />;
+  const page =
+    route === 'teacher' ? (
+      <TeacherConsole api={api} />
+    ) : route === 'student' ? (
+      <StudentBoard api={api} />
+    ) : (
+      <Home api={api} onEntered={handleEntered} notice={notice} />
+    );
+
+  // 002 FR-022：配色切換放在各頁內容之上的工具列，不進入各頁的 <main>，各頁結構不變。
+  return (
+    <>
+      <div className="mx-auto flex max-w-[72rem] justify-end px-4 pt-3">
+        <ThemeToggle />
+      </div>
+      {page}
+    </>
+  );
 }

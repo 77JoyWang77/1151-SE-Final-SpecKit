@@ -32,7 +32,11 @@ function uiVariables(block: string): Map<string, string> {
   return vars;
 }
 
-const DARK_OPENER = /@media\s*\(prefers-color-scheme:\s*dark\)\s*\{\s*:root\s*\{/;
+// 深色 media 區塊：使用者手動選擇淺色時（data-theme="light"）不套用（002 FR-022）。
+const DARK_OPENER =
+  /@media\s*\(prefers-color-scheme:\s*dark\)\s*\{\s*:root:not\(\[data-theme='light'\]\)\s*\{/;
+/** 手動選擇深色時的區塊，內容須與深色 media 區塊完全相同。 */
+const FORCED_DARK_OPENER = /(?:^|\})\s*:root\[data-theme='dark'\]\s*\{/m;
 
 function load() {
   const css = readFileSync(TOKENS_PATH, 'utf8');
@@ -106,6 +110,19 @@ describe('tokens.css', () => {
     expect(light.get('tap-min')).toBe('2.75rem');
   });
 
+  it('手動深色（data-theme="dark"）與系統深色使用完全相同的值，並宣告 color-scheme: dark（FR-022）', () => {
+    // 多行值（字型清單）的縮排會因巢狀層級不同而不同，比較前把空白正規化。
+    const normalize = (vars: Map<string, string>) =>
+      [...vars.entries()].map(([k, v]) => [k, v.replace(/\s+/g, ' ')]).sort();
+    const forced = uiVariables(blockAfter(css, FORCED_DARK_OPENER));
+    expect(normalize(forced)).toEqual(normalize(dark));
+    expect(blockAfter(css, FORCED_DARK_OPENER)).toMatch(/color-scheme:\s*dark/);
+  });
+
+  it('手動淺色（data-theme="light"）宣告 color-scheme: light', () => {
+    expect(blockAfter(css, /:root\[data-theme='light'\]\s*\{/)).toMatch(/color-scheme:\s*light/);
+  });
+
   it('宣告 color-scheme: light dark', () => {
     expect(css).toMatch(/color-scheme:\s*light dark/);
   });
@@ -122,4 +139,47 @@ describe('tokens.css', () => {
       });
     }
   }
+});
+
+// 002 FR-022：index.html 的內嵌腳本在樣式載入前套用保存的配色，避免閃現另一種配色。
+describe('index.html 的配色內嵌腳本', () => {
+  const html = readFileSync(join(process.cwd(), 'index.html'), 'utf8');
+  const head = html.slice(0, html.indexOf('</head>'));
+  const inline = /<script>([\s\S]*?)<\/script>/.exec(head)?.[1];
+
+  function run(stored: string | null, throwing = false) {
+    document.documentElement.removeAttribute('data-theme');
+    const storage = {
+      getItem: (key: string) => {
+        if (throwing) throw new Error('blocked');
+        return key === 'buzz-in.theme' ? stored : null;
+      },
+    };
+    new Function('localStorage', 'document', inline!)(storage, document);
+    return document.documentElement.getAttribute('data-theme');
+  }
+
+  it('位於 <head>、在任何樣式與模組腳本之前', () => {
+    expect(inline, '缺少內嵌腳本').toBeTruthy();
+    const at = head.indexOf('<script>');
+    for (const later of ['<link', '<script type="module"', '<style']) {
+      const i = html.indexOf(later);
+      if (i >= 0) expect(at).toBeLessThan(i);
+    }
+  });
+
+  it('保存 light／dark 時設定 data-theme', () => {
+    expect(run('dark')).toBe('dark');
+    expect(run('light')).toBe('light');
+  });
+
+  it('尚未選擇、或值不合法（包含早期的 system）時不設定', () => {
+    expect(run('system')).toBeNull();
+    expect(run(null)).toBeNull();
+    expect(run('purple')).toBeNull();
+  });
+
+  it('無法讀取 localStorage 時不出錯、不設定', () => {
+    expect(run(null, true)).toBeNull();
+  });
 });

@@ -29,15 +29,22 @@
   data 屬性是狀態的唯一來源，樣式與測試都看同一個值。
 - **Alternatives considered**: 以條件拼接 className 表示狀態（例如 `phase === 'ENDED' ? 'bg-…' : …`）：狀態散在字串裡，測試無法直接斷言。
 
-## U-D3 淺色／深色：`prefers-color-scheme` 自動切換
+## U-D3 淺色／深色：預設跟隨 `prefers-color-scheme`，可手動切換
 
 - **Decision**: `:root` 設 `color-scheme: light dark`，`tokens.css` 的淺色 `--ui-*` 為預設值，
   `@media (prefers-color-scheme: dark)` 內覆寫同名變數。因為 Tailwind 主題值引用這些變數，`bg-surface` 等 utility 會自動跟著切換，
   元件不需要另寫 `dark:` 變體（Tailwind v4 的 `dark:` 預設也是依 `prefers-color-scheme`，只在個別例外時使用）。`index.html` 加兩個 `<meta name="theme-color">`（分別帶 media 條件）。
-  不提供手動切換（FR-016）。
-- **Rationale**: 符合 clarify 的決定（依系統設定自動切換）；`color-scheme` 讓捲軸、表單控制項的原生外觀也跟著切換。
+  手動切換（FR-022，使用者後續要求）：`<html data-theme="light|dark">` 覆寫系統設定；使用者尚未切換過時沒有此屬性，由系統設定決定。切換按鈕只在淺色與深色之間切換，不提供「跟隨系統」選項（使用者要求，參考單一太陽／月亮圖示按鈕的設計）。
+  `tokens.css` 的深色區塊選擇器為 `@media (prefers-color-scheme: dark) { :root:not([data-theme='light']) {…} }`，
+  另有內容完全相同的 `:root[data-theme='dark'] {…}`；兩個深色區塊必須一致，由 `design-tokens.test.ts` 檢查。
+  選擇存在 `localStorage`（`buzz-in.theme`），`index.html` 以內嵌腳本在樣式載入前套用，避免閃現。
+- **Rationale**: 預設仍依系統設定；`color-scheme` 讓捲軸、表單控制項的原生外觀也跟著切換。
   `<select>` 的背景與文字顏色明確指定，避免 Windows 深色模式下原生下拉選單出現白底白字。
-- **Alternatives considered**: 以 class 切換主題並存在 localStorage：需要新增操作，違反 FR-016／FR-017。
+  手動切換的實際需求：老師電腦為深色設定時，投影可能偏暗，需要能改用淺色（US2 情境 4）。
+- **Alternatives considered**:
+  - 只依系統設定（原方案）：使用者要求能在畫面上切換。
+  - CSS `light-dark()` 函式：可避免重複深色區塊，但只適用顏色值（陰影等仍需另外處理），且會改變對比測試的解析方式；以「重複＋測試保證一致」取代。
+  - 存到伺服器：配色是個人瀏覽偏好，不是活動資料，存到伺服器會改變 API（違反 FR-017）。
 
 ## U-D4 字型：打包進前端的英文字型＋思源黑體，不從網路載入
 

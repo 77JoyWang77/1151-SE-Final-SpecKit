@@ -2,6 +2,13 @@
 <html lang="zh-Hant">
   <head>
     <meta charset="UTF-8" />
+    <!-- 002 FR-022：在樣式載入前套用保存的配色，避免先閃現另一種配色；只讀本機設定，不連網。 -->
+    <script>
+      try {
+        var t = localStorage.getItem('buzz-in.theme');
+        if (t === 'light' || t === 'dark') document.documentElement.setAttribute('data-theme', t);
+      } catch (e) {}
+    </script>
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="color-scheme" content="light dark" />
     <meta name="theme-color" media="(prefers-color-scheme: light)" content="#f5f5f7" />
