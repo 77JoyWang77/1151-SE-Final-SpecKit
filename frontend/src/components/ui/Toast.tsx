@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import type { FeedbackKind } from './FeedbackMessage';
 
 // 浮動訊息（002 FR-024）：「匯入中」「已匯入 N 題」這類操作進度與完成訊息，
@@ -50,5 +50,7 @@ export function Toast({
  */
 export function useDismissible<T extends object>(value: T | null): [boolean, () => void] {
   const [closed, setClosed] = useState<T | null>(null);
-  return [value !== null && value !== closed, () => setClosed(value)];
+  // 關閉函式只在 value 改變時更新，autoHide 的計時不會因為其他重新渲染而重來。
+  const close = useCallback(() => setClosed(value), [value]);
+  return [value !== null && value !== closed, close];
 }

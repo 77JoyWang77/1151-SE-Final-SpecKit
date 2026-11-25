@@ -4,7 +4,7 @@ import { clearIdentity } from '../api/session-store';
 import type { ExportResponse, Identity, Phase } from '../api/types';
 import { navigate } from '../router';
 import { FeedbackMessage } from './ui/FeedbackMessage';
-import { Toast } from './ui/Toast';
+import { Toast, useDismissible } from './ui/Toast';
 
 // 老師端匯出結果（T069：匯出至 Guided Notes；T083：下載 CSV）。FR-005～FR-007、FR-026。
 // 兩者都只在 ENDED 可用；按鈕停用只是即時提示，階段與權限一律由伺服器判定。
@@ -34,8 +34,9 @@ export function ResultsExport({ api, identity, phase }: Props) {
   const [csvBusy, setCsvBusy] = useState(false);
   const [csvError, setCsvError] = useState<string | null>(null);
   // 浮動訊息被關閉（按 × 或自動消失）後，到下一次匯出前不再顯示。
-  const [toastHidden, setToastHidden] = useState(false);
-  const hideToast = useCallback(() => setToastHidden(true), []);
+  // 進度與結果的關閉狀態分開（PR #70 審查）：關掉「匯出中…」不影響之後的完成或錯誤訊息。
+  const [busyHidden, setBusyHidden] = useState(false);
+  const hideBusy = useCallback(() => setBusyHidden(true), []);
 
   // 卸載後回來的回應一律忽略。
   const mounted = useRef(true);
@@ -46,6 +47,10 @@ export function ResultsExport({ api, identity, phase }: Props) {
     };
   }, []);
 
+  // 每次匯出的結果（完成或錯誤）是新的物件：關閉這一次的訊息，不影響下一次。
+  const [resultShown, closeResult] = useDismissible(
+    exportState.kind === 'done' || exportState.kind === 'error' ? exportState : null,
+  );
   const ended = phase === 'ENDED';
   const exporting = exportState.kind === 'busy';
 
@@ -56,7 +61,7 @@ export function ResultsExport({ api, identity, phase }: Props) {
 
   async function runExport(): Promise<void> {
     if (!ended || exporting) return;
-    setToastHidden(false);
+    setBusyHidden(false);
     setExportState({ kind: 'busy' });
     try {
       const result = await api.exportToSheet(identity.code, identity.token);
@@ -119,15 +124,15 @@ export function ResultsExport({ api, identity, phase }: Props) {
       </div>
 
       {/* 進行中與完成訊息以浮動訊息呈現，可按 × 關閉（002 FR-024）；未寫入的題目仍留在原處說明。 */}
-      {exporting && !toastHidden && (
-        <Toast kind="busy" onClose={hideToast}>
+      {exporting && !busyHidden && (
+        <Toast kind="busy" onClose={hideBusy}>
           匯出中…
         </Toast>
       )}
       {result && (
         <div>
-          {!toastHidden && (
-            <Toast kind="success" role="status" autoHide onClose={hideToast}>
+          {resultShown && (
+            <Toast kind="success" role="status" autoHide onClose={closeResult}>
               已寫入 {result.written.length} 題。
             </Toast>
           )}
@@ -146,8 +151,8 @@ export function ResultsExport({ api, identity, phase }: Props) {
       )}
       {exportState.kind === 'error' && (
         <div>
-          {!toastHidden && (
-            <Toast kind="error" role="alert" onClose={hideToast}>
+          {resultShown && (
+            <Toast kind="error" role="alert" onClose={closeResult}>
               {exportState.message}
             </Toast>
           )}

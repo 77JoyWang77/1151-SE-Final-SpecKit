@@ -164,6 +164,24 @@ describe('ResultsExport：匯出至 Guided Notes（T069）', () => {
     expect(screen.queryByRole('button', { name: '重試' })).toBeNull();
   });
 
+  it('關閉「匯出中…」後匯出失敗，錯誤仍會顯示（002 FR-024，PR #70 審查）', async () => {
+    let reject!: (e: unknown) => void;
+    const exportToSheet = vi.fn(() => new Promise<ExportResponse>((_, rej) => (reject = rej)));
+    renderPanel({ api: fakeApi({ exportToSheet }) });
+    fireEvent.click(exportButton());
+    expect(screen.getByText('匯出中…')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: '關閉訊息' }));
+    expect(screen.queryByText('匯出中…')).toBeNull();
+    await act(async () => reject(new ApiError(502, 'GOOGLE_ERROR', '無法寫入試算表。')));
+    expect(screen.getByRole('alert').textContent).toBe('無法寫入試算表。');
+    // 關閉這次的錯誤後重試再失敗，新的錯誤仍會出現。
+    fireEvent.click(screen.getByRole('button', { name: '關閉訊息' }));
+    expect(screen.queryByRole('alert')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: '重試' }));
+    await act(async () => reject(new ApiError(502, 'GOOGLE_ERROR', '無法寫入試算表。')));
+    expect(screen.getByRole('alert')).toBeTruthy();
+  });
+
   it('網路錯誤：顯示訊息與「重試」', async () => {
     renderPanel({
       api: fakeApi({
