@@ -39,26 +39,40 @@
   `<select>` 的背景與文字顏色明確指定，避免 Windows 深色模式下原生下拉選單出現白底白字。
 - **Alternatives considered**: 以 class 切換主題並存在 localStorage：需要新增操作，違反 FR-016／FR-017。
 
-## U-D4 字型：系統內建的繁體中文字型，不從網路載入
+## U-D4 字型：打包進前端的英文字型＋思源黑體，不從網路載入
 
-- **Decision**: `font-family: "Noto Sans TC", "Microsoft JhengHei", "PingFang TC", "Heiti TC", system-ui, sans-serif`；
-  活動代碼另用等寬字型堆疊（`ui-monospace, "Cascadia Mono", Consolas, monospace`），數字欄位加 `font-variant-numeric: tabular-nums`。
-- **Rationale**: 系統須在單機、可能離線的教室環境運作（constitution VII）；Windows、macOS 都內建上列字型之一，
-  不會缺字（FR-006）。活動代碼的字元集已排除 `I`、`O`、`0`、`1`（`backend/src/domain/access.ts` 的 `CODE_ALPHABET`），
-  再配合等寬字型與字距，可滿足 US2 情境 1「不會看錯」。
-- **Alternatives considered**: Google Fonts 載入 Noto Sans TC：離線時失效，且中文字型檔大、首次載入慢。
+- **Decision**: 以 `@fontsource-variable/*`（devDependency，OFL 授權）把字型檔打包進前端，由 `main.tsx` 匯入：
+  - 內文：`DM Sans Variable`（英文與數字）＋`Noto Sans TC Variable`（思源黑體，中文）。
+  - 標題（`h1`–`h3`）：`Space Grotesk Variable`＋思源黑體（`--ui-font-heading`）。
+  - 後備：`Noto Sans TC`、`Microsoft JhengHei`、`PingFang TC`、`system-ui`。
+  - 活動代碼仍用等寬字型堆疊（`ui-monospace, "Cascadia Mono", Consolas, monospace`），數字欄位 `tabular-nums`。
+- **Rationale**:
+  - 原方案只寫字型名稱、不載入；Windows 沒有思源黑體，實際顯示為微軟正黑體，只有兩種字重，和英文字型搭配顯得鬆散。依使用者要求「有氣質一點」，改為打包。
+  - 字型檔隨前端一起由本機伺服器提供，離線可用，仍符合「不從網路載入」與 constitution VII。
+  - 思源黑體被切成約 100 個 `unicode-range` 片段，瀏覽器只下載畫面上用到的字。
+  - 英文字型排在前面，英數字由 DM Sans／Space Grotesk 顯示，中文交給思源黑體；兩者都是低筆畫對比的無襯線字，字重範圍完整。
+  - 活動代碼的字元集已排除 `I`、`O`、`0`、`1`（`backend/src/domain/access.ts` 的 `CODE_ALPHABET`），配合等寬字型與字距，可滿足 US2 情境 1「不會看錯」。
+- **Alternatives considered**:
+  - 只用系統字型（原方案）：沒有依賴，但各平台外觀不一致，Windows 上缺乏字重。
+  - Google Fonts 線上載入：離線時失效。
+  - 思源宋體作為標題：較典雅，但與幾何無襯線英文的風格對比強；使用者選擇全黑體。
 
 ## U-D5 色彩與狀態標示
 
-- **Decision**: 中性色（背景、文字、邊框）＋一個主色（主要按鈕與焦點框）＋狀態色。
-  - 階段：尚未開始＝灰（slate）、進行中＝綠、已結束＝靛藍；標籤一律「色點＋文字」，色點以 CSS `::before` 繪製。
-  - 訊息：成功＝綠、錯誤＝紅、提醒＝琥珀、處理中＝主色；均為「淡色底＋深色字＋左側色條」。
+- **Decision**: 中性色（背景、文字、邊框）＋主色與漸層終點＋狀態色；淺色參考柔和的淺灰底與靛紫主色，深色參考深藍黑底與青→紫漸層。
+  - 中性色：`canvas`（頁面底）、`surface`（卡片與輸入欄）、`ink`／`ink-muted`（文字）、`line`（輸入欄外框，3:1）、`line-subtle`（卡片與表格的裝飾線，不承擔對比要求）、`shadow-card`。
+  - 主色：`primary`→`primary-2` 的漸層只用於主要按鈕底色與頁面背景的極淡光暈；`on-primary` 對兩端都至少 4.5:1。**漸層不用在文字上**（對比測試無法檢查漸層）。
+  - 階段：尚未開始＝灰、進行中＝綠、已結束＝靛；標籤一律「色點＋文字」，色點以 CSS `::before` 繪製。
+  - 訊息：成功＝綠、錯誤＝紅、提醒＝琥珀、處理中＝主色系；均為「淡色底＋深色字＋左側色條」（深色模式為深色底＋淺色字）。
   - 已收到＝綠色實心標籤，尚未送出＝灰色外框標籤。
-  深色模式使用同色相、提高亮度的版本。所有文字／背景組合須通過 U-D9 的對比檢查。
+  - 卡片：圓角 `radius-lg`（1.25rem）、淡陰影；按鈕與輸入欄圓角 `radius`（0.75rem）；次要按鈕滑過時外框與文字改為主色（`primary` 對 `surface` 至少 4.5:1）。
+  所有文字／背景組合須通過 U-D9 的對比檢查。
 - **Rationale**: FR-002 要求文字與顏色並用、三種階段明顯可分；選擇色相差距大的三色，色覺差異者仍可靠文字辨識。
-  色點用 `::before` 產生，`textContent` 與可存取名稱不變（`data-testid="phase"` 的 `textContent` 仍是「進行中」），
-  符合 FR-017 與 001 既有測試。
-- **Alternatives considered**: 以圖示字型或 SVG 圖示表示狀態：需新增資源或依賴，且可能改變可存取名稱。
+  色點用 `::before` 產生，`textContent` 與可存取名稱不變（`data-testid="phase"` 的 `textContent` 仍是「進行中」），符合 FR-017 與 001 既有測試。
+  原方案直接採用 Tailwind 內建的 slate／blue 色值，畫面像預設樣板；改版後以低飽和底色、細線、圓角與淡陰影營造層次，仍屬 FR-019「乾淨的教室工具」（淡色底、清楚區塊、狀態標籤），沒有動畫。
+- **Alternatives considered**:
+  - 毛玻璃卡片（`backdrop-filter`）：在純色背景上幾乎沒有效果，且半透明底會讓對比難以檢查，未採用。
+  - 漸層文字（例如活動代碼）：視覺強但無法驗證對比（FR-014），未採用。
 
 ## U-D6 老師端版面與流程引導
 

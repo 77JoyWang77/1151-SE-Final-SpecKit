@@ -11,7 +11,7 @@
 「已收到」一眼可辨。所有畫面依系統設定自動切換淺色／深色，兩種配色都符合對比要求。
 
 技術做法（詳見 [research.md](research.md)）：Tailwind CSS v4＋設計 token（U-D1），在既有元素上加 utility className、以 data 屬性表示狀態（U-D2），
-`prefers-color-scheme` 自動切換（U-D3），系統內建繁中字型（U-D4）。`ui-class` 圖的四種狀態標示各為一個小型展示元件（U-D10）。
+`prefers-color-scheme` 自動切換（U-D3），打包進前端的英文字型與思源黑體、由本機伺服器提供（U-D4）。`ui-class` 圖的四種狀態標示各為一個小型展示元件（U-D10）。
 唯一的行為新增是作答狀況的本機顯示切換（U-D7）。對比以 token 單元測試、結構性無障礙以 `axe-core` 自動檢查（U-D9）。
 不改任何 API、資料、文字或可存取名稱。
 
@@ -19,7 +19,7 @@
 
 **Language/Version**: TypeScript 5.x（沿用 001），CSS（原生，含自訂屬性與 media query）
 
-**Primary Dependencies**: React 19、Vite（沿用 001）；新增 devDependency `tailwindcss`、`@tailwindcss/vite`（4.3.x，建置期，U-D1）與 `axe-core`（僅測試用，U-D9）。不新增執行期依賴
+**Primary Dependencies**: React 19、Vite（沿用 001）；新增 devDependency `tailwindcss`、`@tailwindcss/vite`（4.3.x，建置期，U-D1）、`@fontsource-variable/dm-sans`、`space-grotesk`、`noto-sans-tc`（字型檔打包進前端，U-D4）與 `axe-core`（僅測試用，U-D9）。不新增執行期依賴
 
 **Storage**: N/A（不新增或改變資料；作答狀況的顯示切換只存在於元件記憶體，見 [data-model.md](data-model.md) §3）
 
@@ -29,7 +29,7 @@
 
 **Project Type**: web-application（只改 `frontend/`；`backend/` 不變）
 
-**Performance Goals**: 不新增網路請求；不載入外部字型或圖片資源；狀態變化不依賴動畫（Edge Cases）
+**Performance Goals**: 不向外部服務發出請求；不從外部字型服務或圖片來源載入資源（打包的字型檔由本機伺服器提供，離線可用）；狀態變化不依賴動畫（Edge Cases）
 
 **Constraints**: 不改 001 的行為、API、資料、文字與可存取名稱（FR-017）；學生端不多顯示任何資料（FR-018）；不引入元件庫，Tailwind 僅作建置期樣式工具（constitution VII）；對比 4.5:1／3:1（FR-014）；可點按元件約 44×44px（FR-011、FR-021）
 
@@ -47,7 +47,7 @@
 | IV. 動態匯入匯出 | 不涉及；匯入匯出邏輯與後端不變 | 不適用 | 不適用：只改畫面樣式，`backend/` 無變更 |
 | V. 公平且安全的搶答語意 | 學生端不多顯示資料；老師端投影不揭露他組狀態 | 通過 | 通過：FR-018 由既有伺服器端隔離保證，畫面只呈現既有資料；FR-020 收起時內容不在 DOM（U-D7），SC-007 有自動化測試 |
 | VI. 機敏資料 | 不新增設定或憑證 | 通過 | 通過：無新設定檔；不載入外部資源 |
-| VII. 本機優先、簡單 | 不引入元件庫或外部字型；新增依賴須說明理由 | 通過 | 通過：Tailwind 為建置期 devDependency、不是元件庫，產物只含用到的 class，執行期零依賴且離線可用（U-D1）；系統字型（U-D4）；`axe-core` 僅測試用（U-D9） |
+| VII. 本機優先、簡單 | 不引入元件庫或外部字型服務；新增依賴須說明理由 | 通過 | 通過：Tailwind 為建置期 devDependency、不是元件庫，產物只含用到的 class，執行期零依賴且離線可用（U-D1）；字型以 `@fontsource-variable` devDependency 打包、由本機伺服器提供，不依賴外部字型服務（U-D4）；`axe-core` 僅測試用（U-D9） |
 | VIII. 已驗證的 AI 輔助開發 | Spec Kit 流程；自動化測試＋人工驗證 | 通過 | 通過：U-D9；[quickstart.md](quickstart.md) Q1–Q9 |
 
 **結論**：無違規，Complexity Tracking 不需填寫。
