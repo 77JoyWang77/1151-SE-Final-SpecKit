@@ -566,8 +566,8 @@
     white-space: nowrap;
   }
   /*
-   * 提示不超出圖表（PR #70 審查）：外層展開容器會裁切超出的部分，所以左半邊的柱子提示由柱子
-   * 左緣往右延伸、右半邊的由右緣往左延伸，不以柱子中心向兩側展開。
+   * 提示一律置中在柱子上方（使用者要求統一）；只有靠近圖表邊緣、置中會被外層展開容器裁切的柱子
+   * （PR #70 審查）才由 tipSide() 標上 data-side，改為貼齊該側。
    */
   .answer-chart > li[data-side='start']:hover::before,
   .answer-chart > li[data-side='start']:focus-visible::before {

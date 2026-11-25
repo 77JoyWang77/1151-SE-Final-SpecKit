@@ -236,9 +236,6 @@ describe('SubmissionMonitor：結束後的結果（FR-020）', () => {
     expect(document.activeElement).toBe(bars[bars.length - 1]);
     fireEvent.keyDown(bars[bars.length - 1]!, { key: 'Home' });
     expect(document.activeElement).toBe(bars[0]);
-    // 提示朝圖表內側展開，最左、最右的柱子提示不會被裁切（PR #70 審查）。
-    expect(bars[0]!.getAttribute('data-side')).toBe('start');
-    expect(bars[bars.length - 1]!.getAttribute('data-side')).toBe('end');
   });
 
   it('答案欄：進行中老師展開後即顯示（001 FR-019），結束後也顯示', async () => {

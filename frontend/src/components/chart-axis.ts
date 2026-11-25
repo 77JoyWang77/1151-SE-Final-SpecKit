@@ -44,7 +44,23 @@ export function useAxisStep(count: number, maxNumber = count) {
     observer.observe(el);
     return () => observer.disconnect();
   }, [el]);
-  return [setEl, axisStep(width, count, maxNumber)] as const;
+  return [setEl, axisStep(width, count, maxNumber), width] as const;
+}
+
+/** 提示框預估的半寬（px）：「第 50 題：30 組」約 100px 寬。 */
+const TIP_HALF = 56;
+
+/**
+ * 提示位置（使用者要求統一）：一律置中在柱子正上方；只有柱子中心離圖表邊緣不到半個提示寬、
+ * 置中會被外層裁切時，才改為貼齊該側（start：由柱子左緣往右；end：由右緣往左）。
+ * 量不到寬度時一律置中。
+ */
+export function tipSide(i: number, count: number, chartWidth: number): 'start' | 'end' | undefined {
+  if (chartWidth <= 0 || count <= 0) return undefined;
+  const perBar = chartWidth / count;
+  if ((i + 0.5) * perBar < TIP_HALF) return 'start';
+  if ((count - i - 0.5) * perBar < TIP_HALF) return 'end';
+  return undefined;
 }
 
 /**
