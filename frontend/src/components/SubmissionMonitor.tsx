@@ -203,6 +203,7 @@ export function SubmissionMonitor({
                       data-axis={label ? String(q.number) : undefined}
                       style={{ '--bar': `${(count / chartMax) * 100}%` } as CSSProperties}
                     >
+                      <span className="bar" aria-hidden="true" />
                       <span className="sr-only">
                         第 {q.number} 題：{count} 組
                       </span>
@@ -341,6 +342,7 @@ function WinsByGroup({
               data-axis={label ? String(group) : undefined}
               style={{ '--bar': `${(count / max) * 100}%` } as CSSProperties}
             >
+              <span className="bar" aria-hidden="true" />
               <span className="sr-only">
                 第 {group} 組：{count} 題
               </span>

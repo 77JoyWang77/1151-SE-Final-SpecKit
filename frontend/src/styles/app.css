@@ -462,16 +462,16 @@
     justify-content: center;
     min-width: 0;
   }
-  .answer-chart > li::before {
-    content: '';
+  /* 柱子是空的 .bar 元素（aria-hidden）；::before 給滑鼠／焦點提示、::after 給軸標籤，兩者同時顯示。 */
+  .answer-chart > li > .bar {
     width: 100%;
     max-width: 24px;
     height: var(--bar);
     background-color: var(--ui-primary);
     border-radius: 4px 4px 0 0;
   }
-  .answer-chart > li:hover::before,
-  .answer-chart > li:focus-visible::before {
+  .answer-chart > li:hover > .bar,
+  .answer-chart > li:focus-visible > .bar {
     background-color: color-mix(in srgb, var(--ui-primary) 80%, var(--ui-ink));
   }
   /* 軸標籤：依圖表寬度決定間隔（chart-axis.ts），放得下就每根都標，放不下才隔幾根標一次。 */
@@ -487,8 +487,8 @@
     font-variant-numeric: tabular-nums;
   }
   /* 滑鼠提示：顯示該題作答組數；以鍵盤移到該根時同樣顯示（SC-005）。 */
-  .answer-chart > li:hover::after,
-  .answer-chart > li:focus-visible::after {
+  .answer-chart > li:hover::before,
+  .answer-chart > li:focus-visible::before {
     content: attr(data-tip);
     position: absolute;
     bottom: calc(var(--bar) + 0.375rem);
