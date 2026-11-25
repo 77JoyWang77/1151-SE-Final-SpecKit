@@ -1,6 +1,6 @@
 /*
  * 設計 token（002 ui-contract §3；FR-006、FR-014、FR-016、FR-019）。
- * 淺色為預設，深色在 prefers-color-scheme 內覆寫「同名」變數；不提供手動切換。
+ * 淺色為預設；深色在 prefers-color-scheme 或手動選擇（<html data-theme>）時覆寫「同名」變數（002 FR-022）。
  * 每組「前景／背景」的對比由 frontend/tests/design-tokens.test.ts 檢查。
  * index.html 的 theme-color 須與 --ui-canvas 的兩個值一致。
  *

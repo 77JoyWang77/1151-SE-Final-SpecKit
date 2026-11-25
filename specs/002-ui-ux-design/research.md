@@ -90,8 +90,8 @@
   - 以純函式 `currentStep(phase, questionCount)` 算出目前該做的步驟（無題目→匯入；有題目且未開始→開始；
     進行中→結束；已結束→匯出），結果以 `data-step="current|upcoming|done"` 標在各區塊上，CSS 依此調整區塊外觀：`current` 主色粗左框線＋陰影、`done` 一般外框、`upcoming` 虛線外框、無陰影、`canvas` 底色。以區塊外框、陰影與底色區分，不得用 `opacity`、`filter` 或改變文字顏色降低強度（透明度會連文字、錯誤訊息與焦點外框一起淡化，使實際對比低於 FR-014，而 T004 只檢查原始 token）（PR #58 審查）。
     函式不呼叫 API、不改資料，只是由既有狀態推導（FR-017）。
-  - 活動資訊區以大字顯示活動代碼與階段：`font-size: clamp(2.5rem, 6vw, 5rem)`，在 1920×1080 下約 115px 高，
-    依「8 公尺外可讀」約需 7cm 以上字高的經驗值保有餘裕（SC-002；以 quickstart Q2 實測驗證）。
+  - 活動資訊區以大字顯示活動代碼與階段：`font-size: clamp(2.5rem, 6vw, 5rem)`，在 1920×1080 下為上限 80px，
+    對照「8 公尺外可讀」約需 7cm 以上字高的經驗值，是否足夠取決於投影尺寸（SC-002；以 quickstart Q2 實測驗證）。
   - 版面行動優先：單欄、`max-width: 72rem` 置中；寬螢幕（≥ 64rem）時活動資訊區固定在頂端（`position: sticky`），
     投影時捲動也看得到代碼與階段。
 - **Rationale**: 引導與排序只靠既有狀態與 CSS，不新增操作；sticky 資訊區直接服務投影情境。

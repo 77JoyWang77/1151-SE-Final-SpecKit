@@ -19,7 +19,7 @@
 
 **Language/Version**: TypeScript 5.x（沿用 001），CSS（原生，含自訂屬性與 media query）
 
-**Primary Dependencies**: React 19、Vite（沿用 001）；新增 devDependency `tailwindcss`、`@tailwindcss/vite`（4.3.x，建置期，U-D1）、`@fontsource-variable/dm-sans`、`space-grotesk`、`noto-sans-tc`（字型檔打包進前端，U-D4）與 `axe-core`（僅測試用，U-D9）。不新增執行期依賴
+**Primary Dependencies**: React 19、Vite（沿用 001）；新增 devDependency `tailwindcss`、`@tailwindcss/vite`（4.3.x，建置期，U-D1）、`@fontsource-variable/dm-sans`、`space-grotesk`、`noto-sans-tc`、`inter`（字型檔打包進前端，U-D4；Inter 供等寬數字，見 research「等寬數字」）與 `axe-core`（僅測試用，U-D9）。不新增執行期依賴
 
 **Storage**: N/A（不新增或改變資料；作答狀況的顯示切換只存在於元件記憶體，見 [data-model.md](data-model.md) §3）
 
@@ -66,6 +66,7 @@
 | 老師端 → 匯入題目與題號清單 | `frontend/src/components/QuestionImport.tsx` | U3 |
 | 老師端 → 開始／結束搶答 | `frontend/src/components/PhaseControl.tsx` | U3 |
 | 老師端 → 作答狀況（進行中預設收起） | `frontend/src/components/SubmissionMonitor.tsx`（`revealed` 切換，U-D7） | U3 |
+| 老師端 → 各組成績（已結束） | `SubmissionMonitor.tsx` 的 `WinsByGroup`、`components/chart-axis.ts` | U3 |
 | 老師端 → 結果與匯出 | `SubmissionMonitor.tsx` 的搶答結果區、`frontend/src/components/ResultsExport.tsx` | U3 |
 | 老師端依階段顯示的區塊 | `TeacherConsole.tsx`＋`frontend/src/pages/current-step.ts`（`visibleSteps`） | U3 |
 | 學生端 → 組別與階段 | `frontend/src/pages/StudentBoard.tsx` 的 `session-info` 區、`PhaseBadge` | U4 |
@@ -73,7 +74,10 @@
 | 學生端 → 已收到／尚未送出 | `BuzzInForm.tsx` 內的 `ReceivedBadge` | U4 |
 | 學生端 → 結果 | `frontend/src/components/StudentResults.tsx` | U4 |
 | 共用 → 階段標示 | `frontend/src/components/ui/PhaseBadge.tsx` | U1 |
-| 共用 → 訊息（成功／錯誤／提醒／處理中） | `frontend/src/components/ui/FeedbackMessage.tsx` | U1 |
+| 共用 → 浮動訊息（錯誤、匯入／匯出進行中與完成） | `frontend/src/components/ui/Toast.tsx` | U1、U3 |
+| 共用 → 一行小字（狀態說明、載入中） | `frontend/src/components/ui/FeedbackMessage.tsx` | U1 |
+| 共用 → 答案呈現 | `frontend/src/components/ui/AnswerBlanks.tsx` | U3、U4 |
+| 共用 → 返回首頁（老師端、學生端） | `frontend/src/App.tsx` 的 `back-button` | U1 |
 | 共用 → 載入中與空狀態 | `frontend/src/components/ui/EmptyState.tsx`、`SessionStatus.tsx`（載入中） | U1 |
 | 共用 → 按鈕、輸入欄、下拉選單、表格、區塊 | `frontend/src/styles/app.css`（`@layer base`／`@layer components`） | U1 |
 | 共用 → 字體、字級、色彩、間距 | `frontend/src/styles/tokens.css`（`--ui-*`）→ `app.css` 的 `@theme inline` | U1 |
@@ -90,6 +94,7 @@
 | `FeedbackKind`／`FeedbackMessage` | `components/ui/FeedbackMessage.tsx`（`data-kind`；error→`alert`，其餘→`status`） |
 | `ReceivedState`／`ReceivedBadge` | `components/ui/ReceivedBadge.tsx`（`data-received`） |
 | `EmptyState` | `components/ui/EmptyState.tsx` |
+| `Toast` | `components/ui/Toast.tsx`（`data-kind`；錯誤→`alert`，完成→`status`；`useDismissible`） |
 | `ThemeChoice`／`ThemeToggle` | `frontend/src/theme.ts`（偏好讀寫與套用）、`components/ui/ThemeToggle.tsx` |
 | `ResultKind`／`ResultRow` | `SubmissionMonitor.tsx` 與 `StudentResults.tsx` 結果清單 `<li>` 的 `data-result`（`winner`／`none`）與學生端的 `data-own` |
 
@@ -97,10 +102,10 @@
 
 | 圖表步驟 | 程式位置 |
 | --- | --- |
-| 首頁以身分分頁區分老師與學生、「建立活動」為主要按鈕 | `Home.tsx`（`Tabs` 與主要按鈕樣式） |
-| 錯誤樣式、顯示在表單旁 | `FeedbackMessage`（取代各處 `<p role="alert">`，位置不變） |
+| 首頁以身分分頁區分老師與學生 | `Home.tsx`（`components/ui/Tabs.tsx`） |
+| 浮動錯誤訊息 | `components/ui/Toast.tsx`（`kind="error"`、`role="alert"`） |
 | 尚未匯入：只顯示活動資訊與匯入區塊；「開啟搶答」停用 | `visibleSteps('NOT_STARTED')`；停用原因只給螢幕閱讀器（`PhaseControl`） |
-| 匯入中「處理中」、成功顯示題數與題號清單 | `QuestionImport.tsx` 的既有狀態＋`FeedbackMessage kind="busy"／"success"` |
+| 浮動訊息「匯入中…」、成功顯示題數與題號清單 | `QuestionImport.tsx` 的既有狀態＋`Toast kind="busy"／"success"` |
 | 匯入後「開啟搶答」可按 | `PhaseControl`（活動資訊卡片內，`variant="inline"`） |
 | 階段標示文字與顏色同時改變 | `PhaseBadge`（`data-phase`） |
 | 作答狀況預設收起 | `SubmissionMonitor` 的 `revealed`（U-D7） |
