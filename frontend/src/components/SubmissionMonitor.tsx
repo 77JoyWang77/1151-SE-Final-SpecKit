@@ -276,12 +276,12 @@ export function SubmissionMonitor({
                     <tbody>
                       {visible.map((s) => (
                         <tr key={`${s.question}-${s.groupNumber}`}>
-                          <td className="whitespace-nowrap">{s.question}</td>
-                          <td className="whitespace-nowrap">第 {s.groupNumber} 組</td>
+                          <td className="whitespace-nowrap tabular-nums">{s.question}</td>
+                          <td className="whitespace-nowrap tabular-nums">第 {s.groupNumber} 組</td>
                           <td>
                             <AnswerBlanks answers={s.answers} text={formatAnswers(s.answers)} />
                           </td>
-                          <td className="whitespace-nowrap">{rankOf.get(s)}</td>
+                          <td className="whitespace-nowrap tabular-nums">{rankOf.get(s)}</td>
                         </tr>
                       ))}
                     </tbody>

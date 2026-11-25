@@ -375,6 +375,19 @@
     color: var(--ui-ink);
   }
 
+  /*
+   * 等寬數字：內附的 DM Sans 沒有 tabular 字形（tabular-nums 無效，「1」比「2」窄），
+   * 需要對齊的數字改用 Space Grotesk 的等寬數字（標題字型，已內附；中文仍由 Noto Sans TC 顯示）。
+   */
+  .tabular-nums,
+  .answer-blanks[data-multi] > .answer-blank::before,
+  .answer-chart > li::after,
+  .answer-chart > li::before,
+  .chip-list > li {
+    font-family: var(--ui-font-heading);
+    font-variant-numeric: tabular-nums;
+  }
+
   /* 放在活動資訊卡片內的開始／結束按鈕。 */
   .phase-inline {
     min-width: 0;
