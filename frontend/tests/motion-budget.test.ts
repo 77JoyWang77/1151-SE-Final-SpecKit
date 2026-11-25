@@ -52,3 +52,14 @@ describe('FR-023 動畫限制', () => {
     expect(block).toMatch(/transition:\s*none/);
   });
 });
+
+describe('展開動畫不削弱文字對比（002 FR-014；ui-contract §2.4）', () => {
+  it('reveal-down 只做高度展開，keyframes 內沒有 opacity、filter 或混合模式', () => {
+    // .reveal 的內容含組數、答案與名次，容器淡入會降低文字的實際對比。
+    const start = css.indexOf('@keyframes reveal-down');
+    expect(start, '缺少 reveal-down keyframes').toBeGreaterThanOrEqual(0);
+    const block = css.slice(start, css.indexOf('@layer components', start));
+    expect(block).toMatch(/grid-template-rows/);
+    expect(block).not.toMatch(/\b(opacity|filter|mix-blend-mode)\s*:/);
+  });
+});

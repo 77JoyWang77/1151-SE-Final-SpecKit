@@ -220,11 +220,9 @@
 @keyframes reveal-down {
   from {
     grid-template-rows: 0fr;
-    opacity: 0;
   }
   to {
     grid-template-rows: 1fr;
-    opacity: 1;
   }
 }
 
