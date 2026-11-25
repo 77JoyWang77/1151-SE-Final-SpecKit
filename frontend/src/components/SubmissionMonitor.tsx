@@ -199,6 +199,7 @@ export function SubmissionMonitor({
                     <li
                       key={q.number}
                       tabIndex={questionKeys.tabIndexOf(i)}
+                      data-side={i < questions.length / 2 ? 'start' : 'end'}
                       data-tip={`第 ${q.number} 題：${count} 組`}
                       data-axis={label ? String(q.number) : undefined}
                       style={{ '--bar': `${(count / chartMax) * 100}%` } as CSSProperties}
@@ -338,6 +339,7 @@ function WinsByGroup({
             <li
               key={group}
               tabIndex={groupKeys.tabIndexOf(i)}
+              data-side={i < numbers.length / 2 ? 'start' : 'end'}
               data-tip={`第 ${group} 組：${count} 題`}
               data-axis={label ? String(group) : undefined}
               style={{ '--bar': `${(count / max) * 100}%` } as CSSProperties}

@@ -101,7 +101,7 @@
 | 浮動訊息（FR-024） | `.toast[data-kind=success\|busy\|error]`；文字在 `<p data-kind>`（完成訊息 `role="status"`、錯誤 `role="alert"`）；button「關閉訊息」 | `components/ui/Toast.tsx`；完成訊息 5 秒後自動關閉；錯誤不自動關閉（`useDismissible`：關閉後下一次失敗仍會出現） |
 | 答案（FR-027） | 原文字放在 `sr-only`；畫面上的 `.answer-blanks`（`aria-hidden`）每格一個 `.answer-blank[data-answer]`，題組加 `data-multi`，每格一行並以 CSS counter 標「(n)」小題號 | `components/ui/AnswerBlanks.tsx`；老師端結束後表格答案欄、選題查看、學生端本組答案表共用 |
 | 送出按鈕提示（FR-025） | `role="tooltip"` 內的 `#resubmit-hint`、`#stale-hint`，由「送出／重新送出」按鈕的 `aria-describedby` 引用 | `.hint-wrap` 內的 `.hover-tip`，滑鼠移入或焦點在按鈕時 `visibility: visible` |
-| 直條圖鍵盤操作（SC-005） | 每根 `li` 的 `tabIndex`：目前那根為 0、其餘 -1（roving tabindex）；`ul` 處理 ←→↑↓、Home、End | `useChartFocus`（`components/chart-axis.ts`）；柱子為空的 `.bar`（`aria-hidden`），`li:hover`／`li:focus-visible` 的 `::before` 顯示 `data-tip`，`::after` 的軸標籤同時保留 |
+| 直條圖鍵盤操作（SC-005） | 每根 `li` 的 `tabIndex`：目前那根為 0、其餘 -1（roving tabindex）；`ul` 處理 ←→↑↓、Home、End | `useChartFocus`（`components/chart-axis.ts`）；柱子為空的 `.bar`（`aria-hidden`），`li:hover`／`li:focus-visible` 的 `::before` 顯示 `data-tip`，`::after` 的軸標籤同時保留；`li[data-side=start|end]` 讓提示朝圖表內側展開，邊緣柱子的提示不被裁切 |
 | 返回首頁（FR-028） | button「返回首頁」，只在老師端與學生端 | `App.tsx` 工具列左側 `.back-button`；`navigate('/')`，不清除身分 |
 | 直條圖軸標籤（FR-026） | `li[data-axis]`（只是呈現，螢幕閱讀器讀每項的 sr-only 文字） | 間隔由 `components/chart-axis.ts` 依 `<ul>` 寬度計算 |
 | 下拉選單箭頭 | `select` 外觀改為 `appearance: none`，箭頭為 token `--ui-select-chevron`（淺色、深色各一，顏色同 `ink-muted`），距右緣 1rem | 高對比模式（`forced-colors`）改回原生箭頭；選單的角色與名稱不變 |
