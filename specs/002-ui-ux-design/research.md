@@ -192,4 +192,5 @@
 ## 等寬數字（使用者回報小題號寬度不一）
 
 - **發現**：內附的 DM Sans 沒有 tabular 字形，`tabular-nums` 無效（實測 40px 時「(1)」42.3px、「(2)」52.9px）；Space Grotesk 支援（三者皆 55.0px）。
-- **決定**：需要對齊的數字（小題號、圖表軸標籤與提示、題號清單、表格的題號／組別／順位、`.tabular-nums`）改用標題字型 Space Grotesk 的等寬數字；答案等一般文字仍用 DM Sans，中文由 Noto Sans TC 顯示。
+- **決定**：需要對齊的數字（小題號、圖表軸標籤與提示、題號清單、表格的題號／組別／排名、`.tabular-nums`）改用 Inter 的等寬數字（token `--ui-font-num`，`@fontsource-variable/inter` 打包、離線可用）；答案等一般文字仍用 DM Sans，中文由 Noto Sans TC 顯示。
+- **替代方案**：先試 Space Grotesk（標題字型，有等寬數字），使用者認為字形不好看；比較 Inter、Manrope、IBM Plex Sans、Roboto 後使用者選 Inter。DM Sans 的 Google 新版同樣沒有等寬數字。

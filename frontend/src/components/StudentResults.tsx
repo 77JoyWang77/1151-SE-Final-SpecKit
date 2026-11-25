@@ -63,7 +63,7 @@ export function StudentResults({ api, identity }: { api: ApiClient; identity: Id
   const [errorShown, closeError] = useDismissible(loaded.status === 'error' ? loaded : null);
   return (
     <>
-      {/* 本組的答案與順位：學生最關心的資訊，獨立成一個區塊放在最上面（使用者要求）。 */}
+      {/* 本組的答案與排名（畫面用語，使用者要求；001 的「順位」）：學生最關心的資訊，獨立成一個區塊放在最上面（使用者要求）。 */}
       {ready && ready.results.length > 0 && <OwnResults data={ready} />}
       <section aria-labelledby="results-heading" className="card">
         <h2 id="results-heading">搶答結果</h2>
@@ -90,7 +90,7 @@ function OwnResults({ data }: { data: ResultsResponse }) {
   const mine = data.myResults ?? [];
   return (
     <section aria-labelledby="own-results-heading" className="card">
-      <h2 id="own-results-heading">本組的答案與順位</h2>
+      <h2 id="own-results-heading">本組的答案與排名</h2>
       {mine.length === 0 ? (
         <EmptyState>本組沒有作答任何題目。</EmptyState>
       ) : (
@@ -99,7 +99,7 @@ function OwnResults({ data }: { data: ResultsResponse }) {
           <div className="own-table-head" aria-hidden="true">
             <span>題號</span>
             <span>答案</span>
-            <span>順位</span>
+            <span>排名</span>
           </div>
           <ul aria-label="本組各題答案與順位" className="own-table">
             {mine.map((m) => (
@@ -111,7 +111,10 @@ function OwnResults({ data }: { data: ResultsResponse }) {
                 </span>
                 <span className="sr-only">{GAP}</span>
                 <span className="tabular-nums">
-                  <span className="sr-only">順位：</span>第 {m.rank} 名
+                  {/* 畫面上只顯示數字（使用者要求）；「順位：第 … 名」留給螢幕閱讀器，文字內容不變。 */}
+                  <span className="sr-only">順位：第 </span>
+                  {m.rank}
+                  <span className="sr-only"> 名</span>
                 </span>
               </li>
             ))}

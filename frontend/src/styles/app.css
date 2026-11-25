@@ -377,14 +377,14 @@
 
   /*
    * 等寬數字：內附的 DM Sans 沒有 tabular 字形（tabular-nums 無效，「1」比「2」窄），
-   * 需要對齊的數字改用 Space Grotesk 的等寬數字（標題字型，已內附；中文仍由 Noto Sans TC 顯示）。
+   * 需要對齊的數字改用 Inter 的等寬數字（使用者選定，已內附；中文仍由 Noto Sans TC 顯示）。
    */
   .tabular-nums,
   .answer-blanks[data-multi] > .answer-blank::before,
   .answer-chart > li::after,
   .answer-chart > li::before,
   .chip-list > li {
-    font-family: var(--ui-font-heading);
+    font-family: var(--ui-font-num);
     font-variant-numeric: tabular-nums;
   }
 

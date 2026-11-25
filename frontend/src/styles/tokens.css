@@ -56,6 +56,10 @@
     'Space Grotesk Variable', 'Noto Sans TC Variable', 'Noto Sans TC', 'Microsoft JhengHei',
     'PingFang TC', system-ui, sans-serif;
   --ui-font-mono: ui-monospace, 'Cascadia Mono', Consolas, monospace;
+
+  /* 需要對齊的數字（使用者選定 Inter）：DM Sans 沒有等寬數字字形。 */
+
+  --ui-font-num: 'Inter Variable', 'Noto Sans TC Variable', 'Noto Sans TC', system-ui, sans-serif;
   --ui-text-display: clamp(2.5rem, 6vw, 5rem);
   --ui-radius: 0.75rem;
   --ui-radius-lg: 1.25rem;
@@ -106,6 +110,10 @@
       'Space Grotesk Variable', 'Noto Sans TC Variable', 'Noto Sans TC', 'Microsoft JhengHei',
       'PingFang TC', system-ui, sans-serif;
     --ui-font-mono: ui-monospace, 'Cascadia Mono', Consolas, monospace;
+
+    /* 需要對齊的數字（使用者選定 Inter）：DM Sans 沒有等寬數字字形。 */
+
+    --ui-font-num: 'Inter Variable', 'Noto Sans TC Variable', 'Noto Sans TC', system-ui, sans-serif;
     --ui-text-display: clamp(2.5rem, 6vw, 5rem);
     --ui-radius: 0.75rem;
     --ui-radius-lg: 1.25rem;
@@ -164,6 +172,10 @@
     'Space Grotesk Variable', 'Noto Sans TC Variable', 'Noto Sans TC', 'Microsoft JhengHei',
     'PingFang TC', system-ui, sans-serif;
   --ui-font-mono: ui-monospace, 'Cascadia Mono', Consolas, monospace;
+
+  /* 需要對齊的數字（使用者選定 Inter）：DM Sans 沒有等寬數字字形。 */
+
+  --ui-font-num: 'Inter Variable', 'Noto Sans TC Variable', 'Noto Sans TC', system-ui, sans-serif;
   --ui-text-display: clamp(2.5rem, 6vw, 5rem);
   --ui-radius: 0.75rem;
   --ui-radius-lg: 1.25rem;

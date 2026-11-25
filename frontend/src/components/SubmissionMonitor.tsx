@@ -270,7 +270,7 @@ export function SubmissionMonitor({
                         {/* 答案欄：表格只在老師展開或結束後渲染，展開即可看各組答案（001 FR-019）。 */}
                         <th className="w-0 whitespace-nowrap">組別</th>
                         <th>答案</th>
-                        <th className="w-0 whitespace-nowrap">順位</th>
+                        <th className="w-0 whitespace-nowrap">排名</th>
                       </tr>
                     </thead>
                     <tbody>
