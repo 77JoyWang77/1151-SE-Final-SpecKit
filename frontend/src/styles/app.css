@@ -262,6 +262,119 @@
     padding: 1.25rem;
     margin-block: 1rem;
   }
+  /* 欄位與按鈕同一列（匯入題目）：標籤不留下邊距，按鈕與輸入框底邊對齊。 */
+  .inline-form {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+  }
+  .inline-form > label {
+    flex: 1;
+    min-width: 0;
+    margin-bottom: 0;
+  }
+  @media (min-width: 40rem) {
+    .inline-form {
+      flex-direction: row;
+      align-items: flex-end;
+    }
+  }
+
+  /*
+   * 浮動訊息（FR-024）：右下角浮現，可按 × 關閉；只用 transform 浮入，不淡入（不動 opacity，維持對比）。
+   * 手機寬度時左右各留 1rem，不超出畫面。
+   */
+  .toast {
+    position: fixed;
+    right: 1rem;
+    bottom: 1rem;
+    z-index: 50;
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    /* 不論內容長短都同一寬度（使用者要求）；手機寬度時左右各留 1rem。 */
+    width: min(20rem, calc(100vw - 2rem));
+    padding: 0.5rem 0.5rem 0.5rem 1rem;
+    background-color: var(--ui-surface);
+    color: var(--ui-ink);
+    border: 1px solid var(--ui-line);
+    border-radius: var(--ui-radius);
+    box-shadow: var(--ui-shadow-card);
+    animation: toast-in 0.18s ease-out;
+  }
+  /* 不加色條與底色（使用者要求）；只有錯誤用紅字，其餘為一般文字色。 */
+  .toast[data-kind='error'] {
+    color: var(--ui-msg-error-fg);
+  }
+  .toast > p {
+    flex: 1;
+    margin: 0;
+  }
+  .toast-close {
+    display: grid;
+    place-items: center;
+    min-height: 2rem;
+    min-width: 2rem;
+    padding: 0;
+    background-color: transparent;
+    border-color: transparent;
+    color: inherit;
+  }
+  .toast-close:hover:not(:disabled) {
+    background-color: color-mix(in srgb, currentColor 12%, transparent);
+    border-color: transparent;
+    color: inherit;
+  }
+
+  /*
+   * 按鈕的浮動提示（使用者要求）：滑鼠移到按鈕上或按鈕取得焦點時才出現。
+   * 平常以 visibility 隱藏（仍留在頁面中，作為按鈕的 aria-describedby 說明）。
+   */
+  .hint-wrap {
+    position: relative;
+    display: block;
+  }
+  @media (min-width: 40rem) {
+    .hint-wrap {
+      display: inline-block;
+    }
+  }
+  .hover-tip {
+    position: absolute;
+    bottom: calc(100% + 0.5rem);
+    left: 0;
+    z-index: 20;
+    width: max-content;
+    max-width: min(18rem, calc(100vw - 2rem));
+    padding: 0.25rem 0.625rem;
+    background-color: var(--ui-ink);
+    color: var(--ui-surface);
+    border-radius: calc(var(--ui-radius) - 0.25rem);
+    font-size: 0.8125rem;
+    font-weight: 500;
+    visibility: hidden;
+  }
+  .hint-wrap:hover > .hover-tip,
+  .hint-wrap:focus-within > .hover-tip {
+    visibility: visible;
+  }
+
+  /* 返回首頁（FR-028）：低調的文字按鈕，不加框線，和右側的配色切換同一列。 */
+  .back-button {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+    padding-inline: 0.5rem 0.75rem;
+    background-color: transparent;
+    border-color: transparent;
+    color: var(--ui-ink-muted);
+    font-weight: 500;
+  }
+  .back-button:hover:not(:disabled) {
+    border-color: transparent;
+    color: var(--ui-ink);
+  }
+
   /* 放在活動資訊卡片內的開始／結束按鈕。 */
   .phase-inline {
     min-width: 0;
@@ -357,10 +470,11 @@
     background-color: var(--ui-primary);
     border-radius: 4px 4px 0 0;
   }
-  .answer-chart > li:hover::before {
+  .answer-chart > li:hover::before,
+  .answer-chart > li:focus-visible::before {
     background-color: color-mix(in srgb, var(--ui-primary) 80%, var(--ui-ink));
   }
-  /* 軸標籤：只標第 1、每 5 題與最後一題，避免擠在一起。 */
+  /* 軸標籤：依圖表寬度決定間隔（chart-axis.ts），放得下就每根都標，放不下才隔幾根標一次。 */
   .answer-chart > li[data-axis]::after {
     content: attr(data-axis);
     position: absolute;
@@ -372,8 +486,9 @@
     font-size: 0.6875rem;
     font-variant-numeric: tabular-nums;
   }
-  /* 滑鼠提示：顯示該題作答組數。 */
-  .answer-chart > li:hover::after {
+  /* 滑鼠提示：顯示該題作答組數；以鍵盤移到該根時同樣顯示（SC-005）。 */
+  .answer-chart > li:hover::after,
+  .answer-chart > li:focus-visible::after {
     content: attr(data-tip);
     position: absolute;
     bottom: calc(var(--bar) + 0.375rem);
@@ -407,9 +522,6 @@
     border-radius: var(--ui-radius);
     min-width: 0;
     padding: 0.5rem 0.75rem;
-  }
-  .result-grid > li[data-result='winner'] {
-    border-left: 3px solid var(--ui-primary);
   }
   .result-grid > li[data-result='none'] {
     border-style: dashed;
@@ -467,6 +579,45 @@
     margin-top: 0.25rem;
     overflow-wrap: anywhere;
     white-space: pre-wrap;
+  }
+
+  /*
+   * 答案（FR-027）：老師端與學生端共用。單格題直接顯示；題組每個小題一行，前面是小題號。
+   * 答案文字來自 data-answer（元件內另有給螢幕閱讀器與複製用的原文字）。
+   */
+  .answer-blanks {
+    display: inline-flex;
+    flex-wrap: wrap;
+    gap: 0.375rem;
+    max-width: 100%;
+    vertical-align: middle;
+  }
+  .answer-blank {
+    min-width: 0;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+  .answer-blank::after {
+    content: attr(data-answer);
+  }
+  /* 題組：每個小題一行，前面是淡色小字的「(1)」「(2)」小題號（與學習單一致）。 */
+  .answer-blanks[data-multi] {
+    display: grid;
+    gap: 0.125rem;
+    counter-reset: blank;
+  }
+  .answer-blanks[data-multi] > .answer-blank {
+    counter-increment: blank;
+    display: flex;
+    align-items: baseline;
+    gap: 0.5rem;
+  }
+  .answer-blanks[data-multi] > .answer-blank::before {
+    content: '(' counter(blank) ')';
+    flex: none;
+    color: var(--ui-ink-muted);
+    font-size: 0.8125rem;
+    font-variant-numeric: tabular-nums;
   }
 
   /* 本組的答案與順位：表格式排列（題號｜答案｜順位）。 */
@@ -610,5 +761,14 @@
     padding: 0.25rem 0.5rem;
     text-align: center;
     white-space: nowrap;
+  }
+}
+
+@keyframes toast-in {
+  from {
+    transform: translateY(0.75rem);
+  }
+  to {
+    transform: translateY(0);
   }
 }

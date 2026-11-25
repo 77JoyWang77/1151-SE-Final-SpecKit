@@ -4,6 +4,7 @@ import { clearIdentity } from '../api/session-store';
 import type { Identity, MySubmission, Phase, QuestionInfo } from '../api/types';
 import { navigate } from '../router';
 import { FeedbackMessage } from './ui/FeedbackMessage';
+import { Toast } from './ui/Toast';
 import { ReceivedBadge } from './ui/ReceivedBadge';
 
 // 學生端搶答表單（T054；US3、FR-013～FR-018、FR-024、FR-029）。
@@ -202,26 +203,35 @@ export function BuzzInForm({
             )}
             {/* 「送出」停用的原因：依使用者要求不在畫面上顯示，只留給螢幕閱讀器（FR-004）。 */}
             {!allFilled && <p className="sr-only">每一格都要填寫才能送出。</p>}
-            {submitted && (
-              <FeedbackMessage kind="notice">
-                重新送出後，搶答順序以最後一次送出為準。
-              </FeedbackMessage>
-            )}
             {staleBase && (
               <FeedbackMessage kind="notice">
                 同組成員剛更新了這題的答案；送出後會覆蓋他們的版本。
               </FeedbackMessage>
             )}
-            <button type="submit" className="btn-primary w-full sm:w-auto" disabled={!canSubmit}>
-              {submitted ? '重新送出' : '送出'}
-            </button>
+            {/* 「重新送出」的提醒改為滑鼠移到按鈕上（或按鈕取得焦點）才浮現（使用者要求）；
+                文字仍在頁面中，並以 aria-describedby 作為按鈕的說明，螢幕閱讀器照樣讀得到。 */}
+            <span className="hint-wrap">
+              <button
+                type="submit"
+                className="btn-primary w-full sm:w-auto"
+                disabled={!canSubmit}
+                aria-describedby={submitted ? 'resubmit-hint' : undefined}
+              >
+                {submitted ? '重新送出' : '送出'}
+              </button>
+              {submitted && (
+                <span id="resubmit-hint" role="tooltip" className="hover-tip">
+                  重新送出後，搶答順序以最後一次送出為準。
+                </span>
+              )}
+            </span>
           </>
         )}
       </form>
       {error && (
-        <FeedbackMessage kind="error" role="alert">
+        <Toast kind="error" role="alert" onClose={() => setError(null)}>
           {error}
-        </FeedbackMessage>
+        </Toast>
       )}
     </section>
   );

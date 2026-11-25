@@ -19,7 +19,7 @@ function fakeApi(overrides: Partial<ApiClient> = {}): ApiClient {
 }
 
 function fillCreate(password: string, groupCount = '5') {
-  fireEvent.change(screen.getByLabelText('老師密碼'), { target: { value: password } });
+  fireEvent.change(screen.getByLabelText('活動密碼'), { target: { value: password } });
   fireEvent.change(screen.getByLabelText('組別數量'), { target: { value: groupCount } });
   fireEvent.click(screen.getByRole('button', { name: '建立活動' }));
 }
@@ -33,7 +33,7 @@ function fillJoin(code: string, group: string) {
 describe('Home：建立活動', () => {
   it('密碼欄位以遮蔽方式呈現', () => {
     render(<Home api={fakeApi()} onEntered={() => {}} />);
-    expect((screen.getByLabelText('老師密碼') as HTMLInputElement).type).toBe('password');
+    expect((screen.getByLabelText('活動密碼') as HTMLInputElement).type).toBe('password');
   });
 
   it('成功後以老師身分進入，且清空密碼欄位', async () => {
@@ -52,7 +52,7 @@ describe('Home：建立活動', () => {
     });
     // 身分資料不含密碼
     expect(JSON.stringify(onEntered.mock.calls)).not.toContain('secret1');
-    expect((screen.getByLabelText('老師密碼') as HTMLInputElement).value).toBe('');
+    expect((screen.getByLabelText('活動密碼') as HTMLInputElement).value).toBe('');
   });
 
   it.each([

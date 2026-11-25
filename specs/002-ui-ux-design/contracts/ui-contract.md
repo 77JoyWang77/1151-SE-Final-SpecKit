@@ -27,7 +27,9 @@
 | heading | 各 `<h1>`–`<h3>` 現有文字（例如「老師端」「匯入題目」「階段控制」「作答狀況」「匯出結果」「搶答」「搶答結果」） |
 | alert／status | 各既有訊息的角色與文字維持原樣；原本沒有 role 的提示文字不得新增 role |
 
-表單控制項的 `<label>` 文字（例如「題號」「排序」「組別」「活動代碼」「老師密碼」「第 N 格」等）不變。
+表單控制項的 `<label>` 文字（例如「題號」「排序」「組別」「活動代碼」「第 N 格」等）不變。
+
+依使用者要求改名、列於 spec SC-006 例外（4）的標籤，以改名後的名稱為準且同樣不得再變動：建立活動的「組別數量」（原「組數」）與「活動密碼」（原「老師密碼」）；老師重新登入的「活動密碼」，可存取名稱為「重新登入活動密碼」（原「重新登入密碼」）。
 
 ## 2. 本功能新增的標記
 
@@ -80,7 +82,7 @@
 
 ### 2.5 動畫（FR-023）
 
-- 只允許 FR-023 列出的四種動畫；每個 `transition`／`animation` 的時間 MUST ≤ 200ms，不得使用 `transition: all`。
+- 只允許 FR-023 列出的五種動畫（第五種為浮動訊息滑入 `@keyframes toast-in`，只動 `transform`）；每個 `transition`／`animation` 的時間 MUST ≤ 200ms，不得使用 `transition: all`。
 - `@media (prefers-reduced-motion: reduce)` MUST 關閉全部 `animation` 與 `transition`。
 - 資料內容（數字、名次、清單項目）的變化不得加動畫；收起作答狀況不得以動畫延後移除內容。
 - 動畫只是呈現：測試與 001 的行為不依賴任何動畫完成。
@@ -96,6 +98,13 @@
 | 搶答結果選題 | label「選擇題目查看結果」的下拉選單；`.result-detail`（`aria-live="polite"`）顯示所選題目的組別與完整答案 | list「搶答結果」／「每題搶答成功」保留原文字，只留給螢幕閱讀器（`sr-only`） |
 | 老師端區塊 | 活動資訊卡片內含「階段控制」（開啟／結束按鈕，標題只留給螢幕閱讀器）；section「各組成績」（已結束：各組搶答成功題數圖）、「作答狀況」（各題作答組數圖；已結束時下方為選題查看結果）、「搶答結果」（篩選、排序、表格；答案欄只留給螢幕閱讀器） | 「顯示作答狀況」的 `aria-controls` 指向作答狀況與作答明細兩個區塊 |
 | 本組答案表 | list「本組各題答案與順位」＋`aria-hidden` 的欄名列 | `.own-table` |
+| 浮動訊息（FR-024） | `.toast[data-kind=success\|busy\|error]`；文字在 `<p data-kind>`（完成訊息 `role="status"`、錯誤 `role="alert"`）；button「關閉訊息」 | `components/ui/Toast.tsx`；完成訊息 5 秒後自動關閉；錯誤不自動關閉（`useDismissible`：關閉後下一次失敗仍會出現） |
+| 答案（FR-027） | 原文字放在 `sr-only`；畫面上的 `.answer-blanks`（`aria-hidden`）每格一個 `.answer-blank[data-answer]`，題組加 `data-multi`，每格一行並以 CSS counter 標「(n)」小題號 | `components/ui/AnswerBlanks.tsx`；老師端結束後表格答案欄、選題查看、學生端本組答案表共用 |
+| 重新送出提示（FR-025） | `role="tooltip"`、`id="resubmit-hint"`，「重新送出」按鈕的 `aria-describedby` | `.hint-wrap` 內的 `.hover-tip`，滑鼠移入或焦點在按鈕時 `visibility: visible` |
+| 直條圖鍵盤操作（SC-005） | 每根 `li` 的 `tabIndex`：目前那根為 0、其餘 -1（roving tabindex）；`ul` 處理 ←→↑↓、Home、End | `useChartFocus`（`components/chart-axis.ts`）；`li:focus-visible::after` 顯示 `data-tip` |
+| 返回首頁（FR-028） | button「返回首頁」，只在老師端與學生端 | `App.tsx` 工具列左側 `.back-button`；`navigate('/')`，不清除身分 |
+| 直條圖軸標籤（FR-026） | `li[data-axis]`（只是呈現，螢幕閱讀器讀每項的 sr-only 文字） | 間隔由 `components/chart-axis.ts` 依 `<ul>` 寬度計算 |
+| 匯入列 | 「Guided Notes 連結」欄位與「匯入」按鈕同一列 | `.inline-form`：標籤不留下邊距，按鈕與輸入框底邊對齊 |
 
 ## 3. 設計 token（`frontend/src/styles/tokens.css`）
 

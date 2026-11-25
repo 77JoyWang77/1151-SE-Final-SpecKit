@@ -2,6 +2,7 @@ import { useState, type FormEvent } from 'react';
 import { ApiError, type ApiClient } from '../api/client';
 import type { Identity } from '../api/types';
 import { FeedbackMessage } from '../components/ui/FeedbackMessage';
+import { Toast } from '../components/ui/Toast';
 import { Tabs } from '../components/ui/Tabs';
 
 // T017：建立活動（老師）與加入活動（學生）。
@@ -108,7 +109,7 @@ function TeacherLoginForm({ api, onEntered }: FormProps) {
     e.preventDefault();
     const normalized = normalizeCode(code);
     if (!CODE_PATTERN.test(normalized)) return setError('活動代碼為 6 碼英文字母或數字。');
-    if (password.length === 0) return setError('請輸入老師密碼。');
+    if (password.length === 0) return setError('請輸入活動密碼。');
 
     setError(null);
     setBusy(true);
@@ -153,9 +154,9 @@ function TeacherLoginForm({ api, onEntered }: FormProps) {
           老師重新登入
         </button>
         {error && (
-          <FeedbackMessage kind="error" role="alert">
+          <Toast kind="error" role="alert" onClose={() => setError(null)}>
             {error}
-          </FeedbackMessage>
+          </Toast>
         )}
       </form>
     </section>
@@ -197,7 +198,7 @@ function CreateSessionForm({ api, onEntered }: FormProps) {
       <h2>老師：建立活動</h2>
       <form onSubmit={handleSubmit} noValidate>
         <label>
-          老師密碼
+          活動密碼
           <input
             type="password"
             autoComplete="new-password"
@@ -219,9 +220,9 @@ function CreateSessionForm({ api, onEntered }: FormProps) {
           建立活動
         </button>
         {error && (
-          <FeedbackMessage kind="error" role="alert">
+          <Toast kind="error" role="alert" onClose={() => setError(null)}>
             {error}
-          </FeedbackMessage>
+          </Toast>
         )}
       </form>
     </section>
@@ -291,9 +292,9 @@ function JoinSessionForm({ api, onEntered }: FormProps) {
           加入活動
         </button>
         {error && (
-          <FeedbackMessage kind="error" role="alert">
+          <Toast kind="error" role="alert" onClose={() => setError(null)}>
             {error}
-          </FeedbackMessage>
+          </Toast>
         )}
       </form>
     </section>

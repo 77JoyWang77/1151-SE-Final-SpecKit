@@ -367,6 +367,9 @@
 - [X] T073 首頁：`components/ui/Tabs.tsx`（WAI-ARIA tabs）＋「我是學生／我是老師」與「建立新活動／重新登入」；`home-layout.test.tsx` 改寫並新增分頁、方向鍵、保留輸入的測試
 - [X] T075 搶答結果改為下拉選單選題查看（老師端與學生端）；老師端拆成搶答結果、作答狀況、作答明細三個區塊；學生端「本組」只以顏色區分、移除「每題搶答成功」小標；頁面標題只留給螢幕閱讀器；老師端階段間距；`teacher-monitor.test.tsx` 改寫選題測試
 - [X] T074 重新截圖檢查（淺色、深色、390px）並更新 `diagrams/ui-component.puml`（首頁分頁、老師端依階段顯示），重新產生 PNG
+- [X] T076 浮動訊息與提示（FR-024～FR-026）：`components/ui/Toast.tsx`（匯入／匯出的進行中與完成訊息，× 關閉、完成 5 秒自動消失）；「請先匯入題目才能開啟搶答。」只留給螢幕閱讀器；「重新送出」提示改為 hover／焦點浮現；`components/chart-axis.ts` 依寬度決定軸標籤間隔；匯入欄位與按鈕對齊（`.inline-form`）；新增 `toast.test.tsx`、`chart-axis.test.ts`；更新 `diagrams/ui-class.puml`
+- [X] T077 訊息與答案（FR-003、FR-024、FR-027）：所有錯誤改為浮動訊息（不自動消失、`useDismissible`）；`FeedbackMessage` 改為一行小字；`components/ui/AnswerBlanks.tsx` 統一老師端與學生端答案（題組每個小題一行、前面標「(n)」）；建立活動的「老師密碼」改名「活動密碼」；老師端結束後搶答結果表格顯示答案欄；新增 `answer-blanks.test.tsx` 與 `teacher-monitor.test.tsx` 答案欄測試
+- [X] T078 PR #70 審查與返回鍵：進行中展開後搶答結果表格顯示答案欄（001 FR-019）；改名的標籤列入 FR-017 例外與 `ui-contract.md` §1.2（AGENTS.md 同步）；直條圖 roving tabindex＋焦點提示（SC-005）；老師端、學生端「返回首頁」（FR-028，`back-button.test.tsx`）
 
 ---
 

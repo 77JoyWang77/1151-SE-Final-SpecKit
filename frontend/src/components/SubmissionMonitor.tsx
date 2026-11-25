@@ -3,8 +3,11 @@ import { ApiError, type ApiClient } from '../api/client';
 import { clearIdentity } from '../api/session-store';
 import type { Identity, Phase, QuestionInfo, ResultsResponse, SubmissionView } from '../api/types';
 import { navigate } from '../router';
+import { showAxisLabel, useAxisStep, useChartFocus } from './chart-axis';
+import { AnswerBlanks } from './ui/AnswerBlanks';
 import { EmptyState } from './ui/EmptyState';
 import { FeedbackMessage } from './ui/FeedbackMessage';
+import { Toast, useDismissible } from './ui/Toast';
 
 // 老師端監看（T058；FR-019、FR-020；quickstart V9）。
 // 提交狀況來自頁面的同步狀態（GET /state 快照＋SSE submission 事件），不呼叫 GET /submissions；
@@ -92,8 +95,16 @@ export function SubmissionMonitor({
     .filter((s) => question === 'all' || s.question === question)
     .sort((a, b) => (order === 'asc' ? a.seq - b.seq : b.seq - a.seq));
   const countOf = (n: number) => submissions.filter((s) => s.question === n).length;
+  // 取得結果失敗的訊息以浮動訊息呈現，按 × 關閉（002 FR-024）。
+  const [errorShown, closeError] = useDismissible(shown?.kind === 'error' ? shown : null);
   // 作答組數圖的上限：組數；未提供時用最多的作答組數（至少 1，避免除以 0）。
   const chartMax = Math.max(groupCount ?? 0, ...questions.map((q) => countOf(q.number)), 1);
+  // 軸標籤間隔依圖表寬度與題數決定，放得下就每題都標（使用者要求）。
+  const questionKeys = useChartFocus(questions.length);
+  const [questionAxisRef, questionStep] = useAxisStep(
+    questions.length,
+    Math.max(0, ...questions.map((q) => q.number)),
+  );
 
   // 老師點開時由上而下展開（FR-023①）；已結束自動顯示時不加動畫。
   const reveal = phase === 'IN_PROGRESS' ? 'reveal' : undefined;
@@ -106,9 +117,11 @@ export function SubmissionMonitor({
           {!shown && <FeedbackMessage kind="busy">載入結果中…</FeedbackMessage>}
           {shown?.kind === 'error' && (
             <div>
-              <FeedbackMessage kind="error" role="alert">
-                {shown.message}
-              </FeedbackMessage>
+              {errorShown && (
+                <Toast kind="error" role="alert" onClose={closeError}>
+                  {shown.message}
+                </Toast>
+              )}
               <button type="button" onClick={retry}>
                 重試
               </button>
@@ -173,13 +186,19 @@ export function SubmissionMonitor({
                 <span>各題作答組數</span>
                 <span className="tabular-nums">最多 {chartMax} 組</span>
               </div>
-              <ul aria-label="各題作答組數" className="answer-chart">
+              <ul
+                ref={questionAxisRef}
+                aria-label="各題作答組數"
+                className="answer-chart"
+                onKeyDown={questionKeys.onKeyDown}
+              >
                 {questions.map((q, i) => {
                   const count = countOf(q.number);
-                  const label = i === 0 || q.number % 5 === 0 || i === questions.length - 1;
+                  const label = showAxisLabel(i + 1, questions.length, questionStep);
                   return (
                     <li
                       key={q.number}
+                      tabIndex={questionKeys.tabIndexOf(i)}
                       data-tip={`第 ${q.number} 題：${count} 組`}
                       data-axis={label ? String(q.number) : undefined}
                       style={{ '--bar': `${(count / chartMax) * 100}%` } as CSSProperties}
@@ -247,9 +266,9 @@ export function SubmissionMonitor({
                       <tr>
                         {/* 題號、組別、名次不換行並縮到內容寬，答案欄佔其餘空間（長答案在此換行）。 */}
                         <th className="w-0 whitespace-nowrap">題號</th>
-                        {/* 答案欄只在畫面上隱藏，組別欄佔其餘寬度，避免中間留空。 */}
-                        <th className="whitespace-nowrap">組別</th>
-                        <th className="sr-only">答案</th>
+                        {/* 答案欄：表格只在老師展開或結束後渲染，展開即可看各組答案（001 FR-019）。 */}
+                        <th className="w-0 whitespace-nowrap">組別</th>
+                        <th>答案</th>
                         <th className="w-0 whitespace-nowrap">名次</th>
                       </tr>
                     </thead>
@@ -258,7 +277,9 @@ export function SubmissionMonitor({
                         <tr key={`${s.question}-${s.groupNumber}`}>
                           <td className="whitespace-nowrap">{s.question}</td>
                           <td className="whitespace-nowrap">第 {s.groupNumber} 組</td>
-                          <td className="sr-only">{formatAnswers(s.answers)}</td>
+                          <td>
+                            <AnswerBlanks answers={s.answers} text={formatAnswers(s.answers)} />
+                          </td>
                           <td className="whitespace-nowrap">{rankOf.get(s)}</td>
                         </tr>
                       ))}
@@ -290,6 +311,9 @@ function WinsByGroup({
     if (r.winner) wins.set(r.winner.groupNumber, (wins.get(r.winner.groupNumber) ?? 0) + 1);
   }
   const groups = Math.max(groupCount ?? 0, ...wins.keys(), 0);
+  // 軸標籤間隔依圖表寬度與組數決定，放得下就每組都標（使用者要求）。
+  const [groupAxisRef, groupStep] = useAxisStep(groups);
+  const groupKeys = useChartFocus(groups);
   if (groups === 0) return null;
   const unanswered = results.filter((r) => !r.winner).length;
   const max = Math.max(...wins.values(), 1);
@@ -300,13 +324,19 @@ function WinsByGroup({
         <span>各組搶答成功題數</span>
         <span className="tabular-nums">無人作答 {unanswered} 題</span>
       </div>
-      <ul aria-label="各組搶答成功題數" className="answer-chart">
+      <ul
+        ref={groupAxisRef}
+        aria-label="各組搶答成功題數"
+        className="answer-chart"
+        onKeyDown={groupKeys.onKeyDown}
+      >
         {numbers.map((group, i) => {
           const count = wins.get(group) ?? 0;
-          const label = i === 0 || group % 5 === 0 || i === numbers.length - 1;
+          const label = showAxisLabel(i + 1, numbers.length, groupStep);
           return (
             <li
               key={group}
+              tabIndex={groupKeys.tabIndexOf(i)}
               data-tip={`第 ${group} 組：${count} 題`}
               data-axis={label ? String(group) : undefined}
               style={{ '--bar': `${(count / max) * 100}%` } as CSSProperties}
@@ -355,7 +385,12 @@ function ResultPicker({
             {result.winner ? `第 ${result.winner.groupNumber} 組搶答成功` : '無人作答'}
           </span>
           {result.winner && (
-            <span className="result-detail-answer">{formatAnswers(result.winner.answers)}</span>
+            <span className="result-detail-answer">
+              <AnswerBlanks
+                answers={result.winner.answers}
+                text={formatAnswers(result.winner.answers)}
+              />
+            </span>
           )}
         </div>
       )}

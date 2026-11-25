@@ -4,6 +4,7 @@ import { clearIdentity } from '../api/session-store';
 import type { Identity, Phase, SessionState } from '../api/types';
 import { navigate } from '../router';
 import { FeedbackMessage } from './ui/FeedbackMessage';
+import { Toast } from './ui/Toast';
 
 // 老師端階段控制（T046；US2、FR-009、FR-012、FR-011）。
 // 只能依序 尚未開始 → 進行中 → 已結束，結束後沒有任何按鈕（不可重新開啟）。
@@ -83,9 +84,8 @@ export function PhaseControl({
           >
             開啟搶答
           </button>
-          {noQuestions && (
-            <FeedbackMessage kind="notice">請先匯入題目才能開啟搶答。</FeedbackMessage>
-          )}
+          {/* 「開啟搶答」停用的原因：依使用者要求不在畫面上顯示，只留給螢幕閱讀器（FR-004）。 */}
+          {noQuestions && <p className="sr-only">請先匯入題目才能開啟搶答。</p>}
         </>
       )}
       {phase === 'IN_PROGRESS' && (
@@ -102,9 +102,9 @@ export function PhaseControl({
         <FeedbackMessage kind="notice">搶答已結束，無法重新開啟。</FeedbackMessage>
       )}
       {error && (
-        <FeedbackMessage kind="error" role="alert">
+        <Toast kind="error" role="alert" onClose={() => setError(null)}>
           {error}
-        </FeedbackMessage>
+        </Toast>
       )}
     </section>
   );

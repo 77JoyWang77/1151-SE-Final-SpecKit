@@ -180,7 +180,7 @@ describe('老師密碼從不出現在任何儲存空間', () => {
   it('建立活動後', async () => {
     const api = fakeApi();
     renderAt('/', api);
-    fireEvent.change(screen.getByLabelText('老師密碼'), { target: { value: PASSWORD } });
+    fireEvent.change(screen.getByLabelText('活動密碼'), { target: { value: PASSWORD } });
     fireEvent.change(screen.getByLabelText('組別數量'), { target: { value: '5' } });
     fireEvent.click(screen.getByRole('button', { name: '建立活動' }));
 

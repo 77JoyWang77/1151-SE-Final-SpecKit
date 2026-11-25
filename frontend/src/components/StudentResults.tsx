@@ -3,8 +3,10 @@ import { ApiError, type ApiClient } from '../api/client';
 import { clearIdentity } from '../api/session-store';
 import type { Identity, ResultsResponse } from '../api/types';
 import { navigate } from '../router';
+import { AnswerBlanks } from './ui/AnswerBlanks';
 import { EmptyState } from './ui/EmptyState';
 import { FeedbackMessage } from './ui/FeedbackMessage';
+import { Toast, useDismissible } from './ui/Toast';
 
 // 學生端結果畫面（T063；US5、FR-020～FR-022、FR-028、FR-029）。
 // 只在階段為 ENDED 時掛載；結果由伺服器的 GET /results 提供，內容已依角色過濾：
@@ -57,6 +59,8 @@ export function StudentResults({ api, identity }: { api: ApiClient; identity: Id
   }, [api, identity.code, identity.token, attempt]);
 
   const ready = loaded.status === 'ready' ? loaded.data : null;
+  // 錯誤以浮動訊息呈現，按 × 關閉；重試失敗會產生新的錯誤而再次出現（002 FR-024）。
+  const [errorShown, closeError] = useDismissible(loaded.status === 'error' ? loaded : null);
   return (
     <>
       {/* 本組的答案與順位：學生最關心的資訊，獨立成一個區塊放在最上面（使用者要求）。 */}
@@ -66,9 +70,11 @@ export function StudentResults({ api, identity }: { api: ApiClient; identity: Id
         {loaded.status === 'loading' && <FeedbackMessage kind="busy">載入結果中…</FeedbackMessage>}
         {loaded.status === 'error' && (
           <div>
-            <FeedbackMessage kind="error" role="alert">
-              {loaded.message}
-            </FeedbackMessage>
+            {errorShown && (
+              <Toast kind="error" role="alert" onClose={closeError}>
+                {loaded.message}
+              </Toast>
+            )}
             <button type="button" onClick={retry}>
               重試
             </button>
@@ -100,7 +106,9 @@ function OwnResults({ data }: { data: ResultsResponse }) {
               <li key={m.question}>
                 <span className="tabular-nums">第 {m.question} 題</span>
                 <span className="sr-only">：</span>
-                <span className="break-words">{quoted(m.answers)}</span>
+                <span className="break-words">
+                  <AnswerBlanks answers={m.answers} text={quoted(m.answers)} />
+                </span>
                 <span className="sr-only">{GAP}</span>
                 <span className="tabular-nums">
                   <span className="sr-only">順位：</span>第 {m.rank} 名
@@ -149,7 +157,9 @@ function ResultsBody({ data, identity }: { data: ResultsResponse; identity: Iden
               {current.winner ? `第 ${current.winner.groupNumber} 組搶答成功` : '無人作答'}
             </span>
             {current.winner && (
-              <span className="result-detail-answer">{quoted(current.winner.answers)}</span>
+              <span className="result-detail-answer">
+                <AnswerBlanks answers={current.winner.answers} text={quoted(current.winner.answers)} />
+              </span>
             )}
           </div>
         )}

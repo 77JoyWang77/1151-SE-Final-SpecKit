@@ -93,7 +93,7 @@
 
 ### UI and styling (002)
 
-- Styling must not change existing text, `role`, `aria-*`, `data-testid`, form labels or accessible names (002 FR-017, `ui-contract.md` §1). Only the attributes listed in `ui-contract.md` §2 may be added; flag any 001 test edited for a styling change, except the documented "顯示作答狀況" step (002 SC-006).
+- Styling must not change existing text, `role`, `aria-*`, `data-testid`, form labels or accessible names (002 FR-017, `ui-contract.md` §1). Only the attributes listed in `ui-contract.md` §2 may be added; flag any 001 test edited for a styling change, except the exceptions listed in 002 SC-006 (the "顯示作答狀況" step, assertions changed to "not shown" for phase-based blocks, and the user-requested label renames recorded in `ui-contract.md` §1.2).
 - While the phase is `in_progress`, the teacher monitor's counts, filters, submission list, groups, ranks and answers must not be rendered until the teacher expands it; CSS-only hiding is not enough (002 FR-020, SC-007). Flag any regression as P0, because the teacher console is projected to students.
 - Student screens must not show any data they could not see before (002 FR-018; 001 FR-021, FR-029).
 - Colours must come from the `--ui-*` tokens through Tailwind theme utilities; flag arbitrary colour values (`bg-[#…]`) or the default palette (`bg-green-600`), which bypass dark mode and the contrast test. Flag `opacity`, `filter` or blend modes on text or its ancestors (disabled controls excepted), which lower the real contrast below FR-014.

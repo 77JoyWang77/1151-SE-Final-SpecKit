@@ -1,9 +1,10 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { ApiError, type ApiClient } from '../api/client';
 import { clearIdentity } from '../api/session-store';
 import type { ExportResponse, Identity, Phase } from '../api/types';
 import { navigate } from '../router';
 import { FeedbackMessage } from './ui/FeedbackMessage';
+import { Toast } from './ui/Toast';
 
 // 老師端匯出結果（T069：匯出至 Guided Notes；T083：下載 CSV）。FR-005～FR-007、FR-026。
 // 兩者都只在 ENDED 可用；按鈕停用只是即時提示，階段與權限一律由伺服器判定。
@@ -32,6 +33,9 @@ export function ResultsExport({ api, identity, phase }: Props) {
   const [exportState, setExportState] = useState<ExportState>({ kind: 'idle' });
   const [csvBusy, setCsvBusy] = useState(false);
   const [csvError, setCsvError] = useState<string | null>(null);
+  // 浮動訊息被關閉（按 × 或自動消失）後，到下一次匯出前不再顯示。
+  const [toastHidden, setToastHidden] = useState(false);
+  const hideToast = useCallback(() => setToastHidden(true), []);
 
   // 卸載後回來的回應一律忽略。
   const mounted = useRef(true);
@@ -52,6 +56,7 @@ export function ResultsExport({ api, identity, phase }: Props) {
 
   async function runExport(): Promise<void> {
     if (!ended || exporting) return;
+    setToastHidden(false);
     setExportState({ kind: 'busy' });
     try {
       const result = await api.exportToSheet(identity.code, identity.token);
@@ -113,12 +118,19 @@ export function ResultsExport({ api, identity, phase }: Props) {
         </button>
       </div>
 
-      {exporting && <FeedbackMessage kind="busy">匯出中…</FeedbackMessage>}
+      {/* 進行中與完成訊息以浮動訊息呈現，可按 × 關閉（002 FR-024）；未寫入的題目仍留在原處說明。 */}
+      {exporting && !toastHidden && (
+        <Toast kind="busy" onClose={hideToast}>
+          匯出中…
+        </Toast>
+      )}
       {result && (
         <div>
-          <FeedbackMessage kind="success" role="status">
-            已寫入 {result.written.length} 題。
-          </FeedbackMessage>
+          {!toastHidden && (
+            <Toast kind="success" role="status" autoHide onClose={hideToast}>
+              已寫入 {result.written.length} 題。
+            </Toast>
+          )}
           {notFound.length > 0 && (
             <FeedbackMessage kind="notice">
               第 {questionList(notFound.map((s) => s.question))}{' '}
@@ -134,18 +146,20 @@ export function ResultsExport({ api, identity, phase }: Props) {
       )}
       {exportState.kind === 'error' && (
         <div>
-          <FeedbackMessage kind="error" role="alert">
-            {exportState.message}
-          </FeedbackMessage>
+          {!toastHidden && (
+            <Toast kind="error" role="alert" onClose={hideToast}>
+              {exportState.message}
+            </Toast>
+          )}
           <button type="button" onClick={runExport}>
             重試
           </button>
         </div>
       )}
       {csvError && (
-        <FeedbackMessage kind="error" role="alert">
+        <Toast kind="error" role="alert" onClose={() => setCsvError(null)}>
           {csvError}
-        </FeedbackMessage>
+        </Toast>
       )}
     </section>
   );

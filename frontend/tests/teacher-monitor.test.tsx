@@ -223,6 +223,34 @@ describe('SubmissionMonitor：結束後的結果（FR-020）', () => {
     expect(screen.getByRole('list', { name: '搶答結果' }).classList.contains('sr-only')).toBe(true);
   });
 
+  it('圖表可用鍵盤查看：只佔一個 Tab 停留點，方向鍵移動焦點（SC-005）', () => {
+    renderMonitor();
+    fireEvent.click(screen.getByRole('button', { name: '顯示作答狀況' }));
+    const bars = within(screen.getByRole('list', { name: '各題作答組數' })).getAllByRole('listitem');
+    expect(bars.map((b) => b.tabIndex)).toEqual(bars.map((_, i) => (i === 0 ? 0 : -1)));
+    bars[0]!.focus();
+    fireEvent.keyDown(bars[0]!, { key: 'ArrowRight' });
+    expect(document.activeElement).toBe(bars[1]);
+    expect(bars[1]!.getAttribute('data-tip')).toMatch(/^第 \d+ 題：\d+ 組$/);
+    fireEvent.keyDown(bars[1]!, { key: 'End' });
+    expect(document.activeElement).toBe(bars[bars.length - 1]);
+    fireEvent.keyDown(bars[bars.length - 1]!, { key: 'Home' });
+    expect(document.activeElement).toBe(bars[0]);
+  });
+
+  it('答案欄：進行中老師展開後即顯示（001 FR-019），結束後也顯示', async () => {
+    const { unmount } = renderMonitor();
+    fireEvent.click(screen.getByRole('button', { name: '顯示作答狀況' }));
+    const header = () => within(screen.getByRole('table', { name: '提交狀況' })).getByText('答案');
+    expect(header().classList.contains('sr-only')).toBe(false);
+    unmount();
+    renderMonitor({ phase: 'ENDED' });
+    await screen.findByLabelText('選擇題目查看結果');
+    expect(header().classList.contains('sr-only')).toBe(false);
+    const table = screen.getByRole('table', { name: '提交狀況' });
+    expect(table.querySelectorAll('.answer-blanks').length).toBeGreaterThan(0);
+  });
+
   it('取得結果失敗時顯示訊息與「重試」', async () => {
     const getResults = vi
       .fn()
