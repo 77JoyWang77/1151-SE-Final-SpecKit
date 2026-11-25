@@ -14,6 +14,7 @@ package "共用視覺基礎（U1）" {
   [訊息（成功／錯誤／提醒／處理中）] as Feedback
   [載入中與空狀態] as Empty
   [配色切換（太陽／月亮圖示，切換淺色與深色）] as Theme
+  [互動回饋（展開、焦點框、按下；200ms 內，可關閉）] as Motion
 }
 
 package "首頁（U2）" {
@@ -71,4 +72,5 @@ note right of TInfo
   （作答狀況預設收起，FR-020、SC-007）
 end note
 Theme ..> Tokens : 覆寫系統配色（FR-022）
+Motion ..> Controls : FR-023
 @enduml

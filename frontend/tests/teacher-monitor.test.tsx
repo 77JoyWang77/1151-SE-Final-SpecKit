@@ -304,6 +304,16 @@ describe('進行中預設收起（FR-020、SC-007）', () => {
     expect(screen.queryByRole('button', { name: /作答狀況/ })).toBeNull();
   });
 
+  it('切換按鈕的箭頭圖示不被讀出，名稱維持「顯示作答狀況」；收起後內容立即不在 DOM（FR-023）', () => {
+    renderMonitor();
+    const button = screen.getByRole('button', { name: '顯示作答狀況' });
+    expect(button.querySelector('svg')?.getAttribute('aria-hidden')).toBe('true');
+    fireEvent.click(button);
+    fireEvent.click(screen.getByRole('button', { name: '隱藏作答狀況' }));
+    expect(screen.queryByRole('table', { name: '提交狀況' })).toBeNull();
+    expect(document.getElementById('monitor-body')).toBeNull();
+  });
+
   it('切換只在畫面上，不呼叫任何 API', () => {
     const { api } = renderMonitor();
     expand();
