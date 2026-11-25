@@ -614,7 +614,10 @@
   }
   .answer-blanks[data-multi] > .answer-blank::before {
     content: '(' counter(blank) ')';
+    /* 小題號固定寬度並置中，(1)(2)…(10) 之後的答案都對齊（使用者要求）。 */
     flex: none;
+    width: 1.75rem;
+    text-align: center;
     color: var(--ui-ink-muted);
     font-size: 0.8125rem;
     font-variant-numeric: tabular-nums;
