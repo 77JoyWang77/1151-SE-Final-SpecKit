@@ -3,7 +3,7 @@ import { ApiError, type ApiClient } from '../api/client';
 import { clearIdentity } from '../api/session-store';
 import type { Identity, Phase, QuestionInfo, ResultsResponse, SubmissionView } from '../api/types';
 import { navigate } from '../router';
-import { showAxisLabel, useAxisStep, useChartFocus } from './chart-axis';
+import { showAxisLabel, tipSide, useAxisStep, useChartFocus } from './chart-axis';
 import { AnswerBlanks } from './ui/AnswerBlanks';
 import { EmptyState } from './ui/EmptyState';
 import { FeedbackMessage } from './ui/FeedbackMessage';
@@ -101,7 +101,7 @@ export function SubmissionMonitor({
   const chartMax = Math.max(groupCount ?? 0, ...questions.map((q) => countOf(q.number)), 1);
   // 軸標籤間隔依圖表寬度與題數決定，放得下就每題都標（使用者要求）。
   const questionKeys = useChartFocus(questions.length);
-  const [questionAxisRef, questionStep] = useAxisStep(
+  const [questionAxisRef, questionStep, questionChartWidth] = useAxisStep(
     questions.length,
     Math.max(0, ...questions.map((q) => q.number)),
   );
@@ -199,7 +199,7 @@ export function SubmissionMonitor({
                     <li
                       key={q.number}
                       tabIndex={questionKeys.tabIndexOf(i)}
-                      data-side={i < questions.length / 2 ? 'start' : 'end'}
+                      data-side={tipSide(i, questions.length, questionChartWidth)}
                       data-tip={`第 ${q.number} 題：${count} 組`}
                       data-axis={label ? String(q.number) : undefined}
                       style={{ '--bar': `${(count / chartMax) * 100}%` } as CSSProperties}
@@ -314,7 +314,7 @@ function WinsByGroup({
   }
   const groups = Math.max(groupCount ?? 0, ...wins.keys(), 0);
   // 軸標籤間隔依圖表寬度與組數決定，放得下就每組都標（使用者要求）。
-  const [groupAxisRef, groupStep] = useAxisStep(groups);
+  const [groupAxisRef, groupStep, groupChartWidth] = useAxisStep(groups);
   const groupKeys = useChartFocus(groups);
   if (groups === 0) return null;
   const unanswered = results.filter((r) => !r.winner).length;
@@ -339,7 +339,7 @@ function WinsByGroup({
             <li
               key={group}
               tabIndex={groupKeys.tabIndexOf(i)}
-              data-side={i < numbers.length / 2 ? 'start' : 'end'}
+              data-side={tipSide(i, numbers.length, groupChartWidth)}
               data-tip={`第 ${group} 組：${count} 題`}
               data-axis={label ? String(group) : undefined}
               style={{ '--bar': `${(count / max) * 100}%` } as CSSProperties}
