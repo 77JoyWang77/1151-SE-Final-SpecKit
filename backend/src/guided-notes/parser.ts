@@ -87,16 +87,20 @@ function scanQuestions(
 ): LocatedQuestion[] {
   const { row: headerRow, questionCol, answerCol, answerEnd, textCol } = header;
   /**
-   * 第 r 列的答案格：在「作答」表頭橫跨的欄位中，由左到右第一個從本列開始、且內容不是
-   * 小題號標記（「（1）」）的儲存格。實際學習單常把小題號放在作答欄左格、答案格在右格；
-   * 若整列只有標記格（標記與答案共用同一格），仍寫入作答欄本身（原規則）。
+   * 第 r 列的答案格：實際學習單常把小題號「（1）」放在作答欄左格、答案格在右格（兩格各自獨立）。
+   * 「作答」表頭橫跨的欄位中，本列若有兩個以上獨立儲存格且最左格是小題號，答案格就是右側的下一格；
+   * 否則（標記與答案共用同一格，或沒有標記）仍寫入作答欄本身（原規則）。
    */
   const answerCellOf = (r: number): number => {
+    // 本列在表頭範圍內各自獨立的儲存格（合併範圍只算左上角）。
+    const anchors: number[] = [];
     for (let c = answerCol; c < answerEnd; c++) {
       const m = mergeAt(r, c);
-      if (m && (m.startRow !== r || m.startCol !== c)) continue;
-      if (!isBlankLabel(text(r, c))) return c;
+      if (!m || (m.startRow === r && m.startCol === c)) anchors.push(c);
     }
+    // 只看最左格是否為小題號；確認是分格版面後，答案格就是它右側的下一格，
+    // 不再檢查答案格的內容——答案本身可能就是「(1)」，重複匯出時仍須寫回同一格。
+    if (anchors.length >= 2 && isBlankLabel(text(r, anchors[0]!))) return anchors[1]!;
     return answerCol;
   };
   /** 題目欄在這些列中是否有文字（被合併蓋住的儲存格看合併範圍左上角）。 */

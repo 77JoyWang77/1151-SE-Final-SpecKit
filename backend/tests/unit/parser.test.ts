@@ -198,6 +198,17 @@ describe('小題號放在作答欄左側、答案格在右側（實際學習單�
     expect(anchors(run({ values, merges }))[2]).toEqual(['H7', 'H8', 'H9']);
   });
 
+  it('答案本身是「(1)」「（2）」這類文字時，重複匯出仍寫回右格，不覆蓋小題號（PR #71 審查）', () => {
+    const answers = ['(1)', '（2）', '(3)'];
+    let k = 0;
+    const values = sheet.values.map((row, r) =>
+      isLabel(r) ? row.map((v, c) => (c === 7 ? answers[k++ % answers.length]! : v)) : row,
+    );
+    const located = anchors(run({ values, merges }));
+    expect(located[2]).toEqual(['H7', 'H8', 'H9']);
+    expect(located[4]).toEqual(['H13', 'H14']);
+  });
+
   it('全形或半形括號的小題號都能辨識', () => {
     const values = sheet.values.map((row) =>
       row.map((v) => v.replace('（', '(').replace('）', ')')),
