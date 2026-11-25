@@ -74,7 +74,9 @@
   - 階段：尚未開始＝slate 系、進行中＝green 系、已結束＝indigo 系。
   - 訊息：成功綠、錯誤紅、提醒琥珀、處理中＝主色系。
   - 已收到：`received-*`、`not-sent-fg`。
-  - `--ui-font-sans`：`"Noto Sans TC", "Microsoft JhengHei", "PingFang TC", "Heiti TC", system-ui, sans-serif`。
+  - `--ui-font-sans`：`"DM Sans Variable", "Noto Sans TC Variable", "Noto Sans TC", "Microsoft JhengHei", "PingFang TC", system-ui, sans-serif`。
+  - `--ui-font-heading`：`"Space Grotesk Variable", "Noto Sans TC Variable", "Noto Sans TC", "Microsoft JhengHei", "PingFang TC", system-ui, sans-serif`。
+  - 上述打包字型以 devDependency `@fontsource-variable/dm-sans`、`space-grotesk`、`noto-sans-tc` 安裝並在 `frontend/src/main.tsx` 匯入，由本機伺服器提供；不得連到外部字型服務（research U-D4）。
   - `--ui-font-mono`：`ui-monospace, "Cascadia Mono", Consolas, monospace`。
   - `--ui-text-display`：`clamp(2.5rem, 6vw, 5rem)`。
   - `--ui-radius`。
@@ -83,7 +85,7 @@
   在 `@media (prefers-color-scheme: dark) { :root { … } }` 覆寫同名顏色變數（同色相、提高亮度），並在 `:root` 設 `color-scheme: light dark`。調整色值直到 T004 通過（FR-006、FR-014、FR-016、FR-019；research U-D3、U-D4、U-D5）。
 - [X] T008 完成 `frontend/src/styles/app.css`，依序寫入下列內容（FR-001、FR-013、FR-019；research U-D1、U-D8）：
   1. `@import "tailwindcss";` 與 `@import "./tokens.css";`。
-  2. `@theme inline`：把每個顏色 `--ui-X` 對應為 `--color-X: var(--ui-X)`；`--font-sans`、`--font-mono` 對應字型變數；`--text-display` 對應大字字級；`--radius-ui` 對應圓角。
+  2. `@theme inline`：把每個顏色 `--ui-X` 對應為 `--color-X: var(--ui-X)`；`--font-sans`、`--font-heading`、`--font-mono` 對應字型變數；`--text-display` 對應大字字級；`--radius-ui` 對應圓角。
   3. `@layer base`：
      - `body`：`bg-canvas text-ink font-sans`。
      - `h1`–`h3`：字級與粗細層次（Preflight 已清除）。
