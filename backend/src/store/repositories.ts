@@ -1,3 +1,4 @@
+import type { BlankLayout } from '../guided-notes/parser.js';
 import type { Db } from './db.js';
 
 export type Role = 'TEACHER' | 'STUDENT';
@@ -96,6 +97,16 @@ export class Repositories {
   }
 
   /** 題目所在工作表的 gid（匯入時記錄；同一活動的題目來自同一工作表）。尚未匯入時回 undefined。 */
+  /** 匯入時判斷的作答格版面（依題號）；本欄位加入前匯入的題目不在結果中。 */
+  getBlankLayouts(sessionId: number): Map<number, BlankLayout> {
+    const rows = this.db
+      .prepare(
+        'SELECT number, blank_layout FROM questions WHERE session_id = ? AND blank_layout IS NOT NULL',
+      )
+      .all(sessionId) as Array<{ number: number; blank_layout: BlankLayout }>;
+    return new Map(rows.map((r) => [r.number, r.blank_layout]));
+  }
+
   getQuestionSheetGid(sessionId: number): number | undefined {
     const r = this.db
       .prepare('SELECT sheet_gid FROM questions WHERE session_id = ? LIMIT 1')
@@ -159,15 +170,22 @@ export class Repositories {
     sessionId: number,
     sheetUrl: string,
     sheetGid: number,
-    questions: Array<{ number: number; blanks: string[] }>,
+    questions: Array<{ number: number; blanks: string[]; layout: BlankLayout }>,
   ): void {
     this.db.prepare('DELETE FROM questions WHERE session_id = ?').run(sessionId);
     const insert = this.db.prepare(
-      `INSERT INTO questions (session_id, number, sheet_gid, blank_cells, blank_count)
-       VALUES (?, ?, ?, ?, ?)`,
+      `INSERT INTO questions (session_id, number, sheet_gid, blank_cells, blank_count, blank_layout)
+       VALUES (?, ?, ?, ?, ?, ?)`,
     );
     for (const q of questions) {
-      insert.run(sessionId, q.number, sheetGid, JSON.stringify(q.blanks), q.blanks.length);
+      insert.run(
+        sessionId,
+        q.number,
+        sheetGid,
+        JSON.stringify(q.blanks),
+        q.blanks.length,
+        q.layout,
+      );
     }
     this.db.prepare('UPDATE sessions SET sheet_url = ? WHERE id = ?').run(sheetUrl, sessionId);
   }

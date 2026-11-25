@@ -39,6 +39,7 @@
 | `sheet_gid` | integer | 該題所在工作表的識別 |
 | `blank_cells` | text (JSON 陣列) | 匯入時解析出的填空儲存格錨點，依由上到下的填空順序排列（A1 表示法，例：`["G5"]`；題組例：`["G5","G6","G7"]`）；至少 1 個；**僅作為快取**，匯出時會重新解析（D10） |
 | `blank_count` | integer | `blank_cells` 的長度，≥ 1；單題為 1，題組大於 1。學生提交的答案數量須等於此值 |
+| `blank_layout` | text，可為 NULL | 匯入時判斷的作答格版面：`split`＝作答欄左格是「（n）」小題號、答案寫入右側獨立的答案格；`shared`＝答案寫入作答欄本身。匯出重新定位時沿用此值，不依已寫入的答案重新判斷（D9、D10）；此欄加入前匯入的題目為 NULL，匯出時依文件內容判斷 |
 
 主鍵：`(session_id, number)`。同一活動內題號不得重複。
 
@@ -123,7 +124,7 @@ NOT_STARTED ──start()──▶ IN_PROGRESS ──end()──▶ ENDED
 | --- | --- |
 | `Session` | `sessions` |
 | `GuidedNotesSource` | `sessions.sheet_url` + `guided-notes/` gateway |
-| `Question` + `BlankLocation`（一對多） | `questions`（`sheet_gid`、`blank_cells`、`blank_count`） |
+| `Question` + `BlankLocation`（一對多） | `questions`（`sheet_gid`、`blank_cells`、`blank_count`、`blank_layout`） |
 | `Group` | `group_count` 與組別編號 |
 | `Participant`、`Role` | `auth_tokens` |
 | `Submission` | `submissions` |

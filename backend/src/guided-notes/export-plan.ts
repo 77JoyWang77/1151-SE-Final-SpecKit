@@ -1,5 +1,5 @@
 import type { CellWrite, SheetData } from './gateway.js';
-import { locateQuestions } from './parser.js';
+import { locateQuestions, type BlankLayout } from './parser.js';
 
 // 匯出寫入計畫（T064／T068；research D10、FR-005～FR-007、SC-005）。純函式，不接觸 Google 或資料庫。
 //
@@ -10,6 +10,8 @@ import { locateQuestions } from './parser.js';
 //   該題不放進寫入；呼叫端（匯出路由）只要看到任何 CELL_NOT_FOUND 就整份中止、零寫入；
 // - 其餘：第 i 個答案寫入第 i 個填空。答案原樣放進計畫，由 gateway 以 RAW 純文字寫入（FR-006）。
 // 同樣的輸入必得同樣的計畫，因此重複匯出結果相同（FR-007）。
+// 作答格版面（小題號＋答案格，或共用一格）沿用匯入時的判斷（layouts），不依已寫入的答案重新判斷，
+// 答案長得像小題號也不會讓下一次匯出改寫別的格子；版面結構已不符時視為 CELL_NOT_FOUND。
 
 export interface WinnerAnswer {
   question: number;
@@ -29,9 +31,12 @@ export function planExport(
   sheetGid: number,
   questionNumbers: number[],
   winners: WinnerAnswer[],
+  layouts: ReadonlyMap<number, BlankLayout> = new Map(),
 ): ExportPlan {
   const sheet = sheets.find((s) => s.gid === sheetGid);
-  const located = sheet ? (locateQuestions(sheet.values, sheet.merges) ?? []) : [];
+  const located = sheet
+    ? (locateQuestions(sheet.values, sheet.merges, (n) => layouts.get(n)) ?? [])
+    : [];
 
   // 題號 → 目前文件中的填空；同一題號出現多次時無法判斷寫哪一個，視為找不到。
   const blanksOf = new Map<number, string[] | null>();

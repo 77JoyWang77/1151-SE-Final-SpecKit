@@ -119,6 +119,20 @@ describe('單題範本', () => {
     expect(anchors(run({ values: sheet.values, merges }))[3]).toEqual(['G9']);
   });
 
+  it('作答格未合併的單題，已寫入「(1)」這類答案後重複匯出仍是同一格（PR #71 審查）', () => {
+    const merges = sheet.merges.filter((m) => !(m.startCol === 6 && m.startRow >= 4));
+    const before = anchors(run({ values: sheet.values, merges }));
+    const values = sheet.values.map((row) => [...row]);
+    for (const [, cells] of Object.entries(before)) {
+      const m = /^([A-Z]+)(\d+)$/.exec(cells[0]!)!;
+      const r = Number(m[2]) - 1;
+      const c = m[1]!.charCodeAt(0) - 65;
+      while (values[r]!.length <= c) values[r]!.push('');
+      values[r]![c] = '(1)';
+    }
+    expect(anchors(run({ values, merges }))).toEqual(before);
+  });
+
   it('作答格內有佔位符或已有答案時不影響解析', () => {
     const values = sheet.values.map((r) => [...r]);
     values[4]![6] = '$q_1$';
@@ -144,11 +158,11 @@ describe('題組範本（單題與題組混合）', () => {
     expect(result.ok).toBe(true);
     if (!result.ok) return;
     expect(result.questions).toEqual([
-      { number: 1, blanks: ['G5'], blankCount: 1 },
-      { number: 2, blanks: ['G7', 'G8', 'G9'], blankCount: 3 },
-      { number: 3, blanks: ['G11'], blankCount: 1 },
-      { number: 4, blanks: ['G13', 'G14'], blankCount: 2 },
-      { number: 5, blanks: ['G16'], blankCount: 1 },
+      { number: 1, blanks: ['G5'], blankCount: 1, layout: 'shared' },
+      { number: 2, blanks: ['G7', 'G8', 'G9'], blankCount: 3, layout: 'shared' },
+      { number: 3, blanks: ['G11'], blankCount: 1, layout: 'shared' },
+      { number: 4, blanks: ['G13', 'G14'], blankCount: 2, layout: 'shared' },
+      { number: 5, blanks: ['G16'], blankCount: 1, layout: 'shared' },
     ]);
   });
 
@@ -172,16 +186,97 @@ describe('題組範本（單題與題組混合）', () => {
   });
 });
 
+describe('小題號放在作答欄左側、答案格在右側（實際學習單版面）', () => {
+  // 「作答」表頭橫跨兩欄；題組每列左格是「（1）」小題號、右格才是答案格（兩格不合併）。
+  // 舊規則把答案寫進小題號那一格，匯出後小題號被答案取代。
+  const sheet = fixture('group-template.json');
+  const isLabel = (r: number) => /^（\d+）$/.test(sheet.values[r]?.[6] ?? '');
+  const merges = sheet.merges.filter(
+    (m) => !(m.startCol === 6 && m.endCol === 8 && isLabel(m.startRow)),
+  );
+
+  it('題組的答案格是小題號右側那一格；單題仍是作答欄合併格', () => {
+    expect(anchors(run({ values: sheet.values, merges }))).toEqual({
+      1: ['G5'],
+      2: ['H7', 'H8', 'H9'],
+      3: ['G11'],
+      4: ['H13', 'H14'],
+      5: ['G16'],
+    });
+  });
+
+  it('答案格已有答案（重複匯出）時仍定位到同一格', () => {
+    const values = sheet.values.map((row, r) =>
+      isLabel(r) ? row.map((v, c) => (c === 7 ? '舊答案' : v)) : row,
+    );
+    expect(anchors(run({ values, merges }))[2]).toEqual(['H7', 'H8', 'H9']);
+  });
+
+  it('答案本身是「(1)」「（2）」這類文字時，重複匯出仍寫回右格，不覆蓋小題號（PR #71 審查）', () => {
+    const answers = ['(1)', '（2）', '(3)'];
+    let k = 0;
+    const values = sheet.values.map((row, r) =>
+      isLabel(r) ? row.map((v, c) => (c === 7 ? answers[k++ % answers.length]! : v)) : row,
+    );
+    const located = anchors(run({ values, merges }));
+    expect(located[2]).toEqual(['H7', 'H8', 'H9']);
+    expect(located[4]).toEqual(['H13', 'H14']);
+  });
+
+  it('全形或半形括號的小題號都能辨識', () => {
+    const values = sheet.values.map((row) =>
+      row.map((v) => v.replace('（', '(').replace('）', ')')),
+    );
+    expect(anchors(run({ values, merges }))[4]).toEqual(['H13', 'H14']);
+  });
+});
+
+describe('分格版面的其他結構（PR #71 審查）', () => {
+  const sheet = fixture('group-template.json');
+  const isLabel = (r: number) => /^（\d+）$/.test(sheet.values[r]?.[6] ?? '');
+  const splitMerges = sheet.merges.filter(
+    (m) => !(m.startCol === 6 && m.endCol === 8 && isLabel(m.startRow)),
+  );
+  const layoutOf = (result: ParseResult, n: number) =>
+    result.ok ? result.questions.find((q) => q.number === n)?.layout : undefined;
+
+  it('匯入結果記錄版面：分格題組為 split，其餘為 shared', () => {
+    const result = run({ values: sheet.values, merges: splitMerges });
+    expect(layoutOf(result, 2)).toBe('split');
+    expect(layoutOf(result, 4)).toBe('split');
+    expect(layoutOf(result, 1)).toBe('shared');
+    expect(layoutOf(run(sheet), 2)).toBe('shared');
+  });
+
+  it('「作答」表頭沒有合併（右邊是空的表頭格）時，分格版面同樣寫右格', () => {
+    const merges = splitMerges.filter((m) => !(m.startRow === 3 && m.startCol === 6));
+    expect(anchors(run({ values: sheet.values, merges }))[2]).toEqual(['H7', 'H8', 'H9']);
+  });
+
+  it('題目文字被清空的分格題組仍算一題（作答格未合併，以小題號辨識）', () => {
+    const values = sheet.values.map((row, r) =>
+      r === 6 ? row.map((v, c) => (c === 2 ? '' : v)) : row,
+    );
+    expect(anchors(run({ values, merges: splitMerges }))[2]).toEqual(['H7', 'H8', 'H9']);
+  });
+
+  it('右側答案區跨列合併（無法一格對一題）：BLANK_NOT_FOUND，不改寫小題號', () => {
+    const merges = splitMerges.concat({ startRow: 6, endRow: 9, startCol: 7, endCol: 8 });
+    const result = run({ values: sheet.values, merges });
+    expect(result).toMatchObject({ ok: false, error: 'BLANK_NOT_FOUND', question: 2 });
+  });
+});
+
 describe('單題變體（版面不同）', () => {
   it('表頭在第 8 列、欄位右移、含分隔列與跨列題目，仍正確解析', () => {
     const result = run(fixture('single-template-variant.json'));
     expect(result.ok).toBe(true);
     if (!result.ok) return;
     expect(result.questions).toEqual([
-      { number: 1, blanks: ['H9'], blankCount: 1 },
-      { number: 2, blanks: ['H11'], blankCount: 1 },
-      { number: 3, blanks: ['H14'], blankCount: 1 },
-      { number: 4, blanks: ['H16'], blankCount: 1 },
+      { number: 1, blanks: ['H9'], blankCount: 1, layout: 'shared' },
+      { number: 2, blanks: ['H11'], blankCount: 1, layout: 'shared' },
+      { number: 3, blanks: ['H14'], blankCount: 1, layout: 'shared' },
+      { number: 4, blanks: ['H16'], blankCount: 1, layout: 'shared' },
     ]);
   });
 });

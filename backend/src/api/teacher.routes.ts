@@ -168,6 +168,7 @@ export function registerTeacherRoutes(app: FastifyInstance): void {
         return {
           sheetUrl: session.sheetUrl,
           sheetGid: app.repos.getQuestionSheetGid(sessionId),
+          layouts: app.repos.getBlankLayouts(sessionId),
           numbers,
           winners: results.flatMap((r) =>
             r.winner ? [{ question: r.question, answers: r.winner.answers }] : [],
@@ -183,7 +184,13 @@ export function registerTeacherRoutes(app: FastifyInstance): void {
 
       try {
         const sheets = await app.gateway.read(source.sheetUrl);
-        const plan = planExport(sheets, source.sheetGid, source.numbers, source.winners);
+        const plan = planExport(
+          sheets,
+          source.sheetGid,
+          source.numbers,
+          source.winners,
+          source.layouts,
+        );
         // 任何一題在重新解析後找不到對應填空格（或填空數量對不上）→ 整份中止、零寫入，
         // 避免文件變成一半新一半舊（與 OpenSpec 組統一，2026-11-24）。
         const unlocatable = plan.skipped.filter((s) => s.reason === 'CELL_NOT_FOUND');
