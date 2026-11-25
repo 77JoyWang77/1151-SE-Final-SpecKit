@@ -56,12 +56,15 @@ SReceived -down-> SResults : 結束後
 
 TInfo ..> PhaseBadge
 SInfo ..> PhaseBadge
-SReceived ..> Feedback
+SForm ..> Feedback
 TImport ..> Feedback
 TResults ..> Toast
 TInfo ..> Toast
 TImport ..> Toast
 SForm ..> Toast
+SResults ..> Toast
+HomeTeacher ..> Toast
+HomeStudent ..> Toast
 TMonitor ..> Answers
 SResults ..> Answers
 TInfo ..> Back
