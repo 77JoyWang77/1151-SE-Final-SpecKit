@@ -261,6 +261,27 @@ describe('ResultsExport：下載 CSV（T083）', () => {
     expect((csvButton() as HTMLButtonElement).disabled).toBe(false);
   });
 
+  it('CSV 失敗後未關閉錯誤就匯出：兩則訊息在同一個堆疊中各自可見、可關閉（FR-024，PR #70 審查）', async () => {
+    renderPanel({
+      api: fakeApi({
+        downloadCsv: vi.fn(async () => {
+          throw new ApiError(502, 'CSV_FAILED', '下載 CSV 失敗。');
+        }),
+      }),
+    });
+    fireEvent.click(csvButton());
+    await waitFor(() => expect(screen.getByRole('alert').textContent).toBe('下載 CSV 失敗。'));
+    fireEvent.click(exportButton());
+    await waitFor(() => expect(screen.getByRole('status').textContent).toContain('已寫入 2 題'));
+    const stack = document.getElementById('toast-stack')!;
+    const toasts = Array.from(stack.querySelectorAll('.toast'));
+    expect(toasts).toHaveLength(2);
+    // 兩則都在同一個堆疊容器內依序排列（.toast-stack 為 flex 直排），各有自己的關閉按鈕。
+    expect(stack.contains(screen.getByRole('alert'))).toBe(true);
+    expect(stack.contains(screen.getByRole('status'))).toBe(true);
+    expect(screen.getAllByRole('button', { name: '關閉訊息' })).toHaveLength(2);
+  });
+
   it('失敗時顯示錯誤訊息，不觸發下載', async () => {
     renderPanel({
       api: fakeApi({
