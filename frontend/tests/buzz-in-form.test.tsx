@@ -496,9 +496,11 @@ describe('結束後鎖定（FR-015、FR-028）', () => {
     await renderBoard(
       state({ phase: 'ENDED', mySubmissions: [{ question: 1, answers: ['最終答案'] }] }),
     );
-    expect(inputs().every((i) => i.disabled)).toBe(true);
+    // 002（使用者要求）：結束後不再顯示作答表單（原為鎖定的表單）；本組答案改由結果區塊的
+    // 「本組各題答案與順位」呈現（student-results 測試涵蓋）。結束後仍無法作答。
+    expect(screen.queryByRole('heading', { name: '本組送出的答案' })).toBeNull();
+    expect(inputs()).toEqual([]);
     expect(submitButton()).toBeNull();
-    expect(values()).toEqual(['最終答案']);
   });
 
   it('進行中途收到 phase=ENDED：立即鎖定，未送出的草稿不再可送', async () => {
@@ -509,9 +511,11 @@ describe('結束後鎖定（FR-015、FR-028）', () => {
     expect(inputs().every((i) => i.disabled)).toBe(true);
   });
 
-  it('結束後沒有作答的題：顯示本組未作答', async () => {
+  it('結束後沒有作答的題：不再顯示作答表單（未作答由結果區塊呈現）', async () => {
     await renderBoard(state({ phase: 'ENDED' }));
-    expect(screen.getByText('本組未作答此題。')).toBeTruthy();
+    // 002（使用者要求）：原本在鎖定表單中顯示「本組未作答此題。」；表單移除後不再出現。
+    expect(screen.queryByText('本組未作答此題。')).toBeNull();
+    expect(submitButton()).toBeNull();
   });
 });
 
@@ -558,7 +562,6 @@ describe('作答狀態標示（002 FR-012）', () => {
   it('已結束：未作答的題目不顯示「尚未送出」（只在可編輯時顯示）', async () => {
     await renderBoard(state({ phase: 'ENDED' }));
     expect(screen.queryByText('尚未送出')).toBeNull();
-    expect(screen.getByText('本組未作答此題。')).toBeTruthy();
   });
 });
 
@@ -587,7 +590,10 @@ describe('學生端共用元件（002 U4）', () => {
         throw new ApiError(422, 'VALIDATION_ERROR', '格式錯誤');
       }),
     });
-    const hint = screen.getByText('每一格都要填寫才能送出。');
+    // 「每一格都要填寫」改為只給螢幕閱讀器（使用者要求）；以字數上限的提示檢查 notice 樣式。
+    expect(screen.getByText('每一格都要填寫才能送出。').classList.contains('sr-only')).toBe(true);
+    fill('字'.repeat(201));
+    const hint = screen.getByText(/每格最多/);
     expect(hint.getAttribute('data-kind')).toBe('notice');
     expect(hint.hasAttribute('role')).toBe(false);
 

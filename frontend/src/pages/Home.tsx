@@ -2,6 +2,8 @@ import { useState, type FormEvent } from 'react';
 import { ApiError, type ApiClient } from '../api/client';
 import type { Identity } from '../api/types';
 import { FeedbackMessage } from '../components/ui/FeedbackMessage';
+import { Toast } from '../components/ui/Toast';
+import { Tabs } from '../components/ui/Tabs';
 
 // T017：建立活動（老師）與加入活動（學生）。
 // 畫面上的檢查只為了即時提示；有效條件一律由伺服器再驗證（FR-025、FR-017）。
@@ -42,25 +44,55 @@ interface HomeProps extends FormProps {
 }
 
 export function Home({ api, onEntered, notice }: HomeProps) {
+  // 002 FR-007（使用者要求修改）：以「學生／老師」切換身分；老師再以分頁區分建立活動與重新登入。
+  // 預設為學生（課堂上大多數使用者）；切換只改變畫面，三份表單都留在 DOM，輸入內容在切換間保留。
+  const [role, setRole] = useState<'student' | 'teacher'>('student');
+  const [teacherMode, setTeacherMode] = useState<'create' | 'login'>('create');
   return (
-    <main>
+    <main className="home">
       <h1>課堂搶答系統</h1>
       {notice && (
         <FeedbackMessage kind="notice" role="status">
           {notice}
         </FeedbackMessage>
       )}
-      {/* FR-007：老師區與學生區分組；小字說明不是標題，不改變既有標題層級。 */}
-      <div className="home-grid">
-        <div>
-          <p className="text-sm font-bold text-ink-muted">老師使用</p>
-          <CreateSessionForm api={api} onEntered={onEntered} />
-          <TeacherLoginForm api={api} onEntered={onEntered} />
-        </div>
-        <div>
-          <p className="text-sm font-bold text-ink-muted">學生使用</p>
-          <JoinSessionForm api={api} onEntered={onEntered} />
-        </div>
+      <div className="home-card">
+        <Tabs
+          label="身分"
+          value={role}
+          onChange={setRole}
+          items={[
+            {
+              value: 'student',
+              label: '我是學生',
+              content: <JoinSessionForm api={api} onEntered={onEntered} />,
+            },
+            {
+              value: 'teacher',
+              label: '我是老師',
+              content: (
+                <Tabs
+                  label="老師"
+                  variant="underline"
+                  value={teacherMode}
+                  onChange={setTeacherMode}
+                  items={[
+                    {
+                      value: 'create',
+                      label: '建立新活動',
+                      content: <CreateSessionForm api={api} onEntered={onEntered} />,
+                    },
+                    {
+                      value: 'login',
+                      label: '重新登入',
+                      content: <TeacherLoginForm api={api} onEntered={onEntered} />,
+                    },
+                  ]}
+                />
+              ),
+            },
+          ]}
+        />
       </div>
     </main>
   );
@@ -77,7 +109,7 @@ function TeacherLoginForm({ api, onEntered }: FormProps) {
     e.preventDefault();
     const normalized = normalizeCode(code);
     if (!CODE_PATTERN.test(normalized)) return setError('活動代碼為 6 碼英文字母或數字。');
-    if (password.length === 0) return setError('請輸入老師密碼。');
+    if (password.length === 0) return setError('請輸入活動密碼。');
 
     setError(null);
     setBusy(true);
@@ -94,11 +126,13 @@ function TeacherLoginForm({ api, onEntered }: FormProps) {
   }
 
   return (
-    <section className="card">
+    <section className="home-form">
       <h2>老師：重新登入</h2>
       <form onSubmit={handleSubmit} noValidate>
+        {/* 畫面上只顯示「活動代碼」「活動密碼」（使用者要求）；前面的「重新登入」只給螢幕閱讀器，
+            與學生表單的「活動代碼」區分（三份表單都在 DOM 中）。 */}
         <label>
-          重新登入活動代碼
+          <span className="sr-only">重新登入</span>活動代碼
           <input
             type="text"
             autoComplete="off"
@@ -108,7 +142,7 @@ function TeacherLoginForm({ api, onEntered }: FormProps) {
           />
         </label>
         <label>
-          重新登入密碼
+          <span className="sr-only">重新登入</span>活動密碼
           <input
             type="password"
             autoComplete="current-password"
@@ -116,13 +150,13 @@ function TeacherLoginForm({ api, onEntered }: FormProps) {
             onChange={(e) => setPassword(e.target.value)}
           />
         </label>
-        <button type="submit" disabled={busy}>
+        <button type="submit" className="btn-primary" disabled={busy}>
           老師重新登入
         </button>
         {error && (
-          <FeedbackMessage kind="error" role="alert">
+          <Toast kind="error" role="alert" onClose={() => setError(null)}>
             {error}
-          </FeedbackMessage>
+          </Toast>
         )}
       </form>
     </section>
@@ -141,7 +175,7 @@ function CreateSessionForm({ api, onEntered }: FormProps) {
     if (pwError) return setError(pwError);
     const count = Number(groupCount);
     if (!Number.isInteger(count) || count < 1 || count > GROUP_MAX) {
-      return setError(`組數必須是 1 至 ${GROUP_MAX} 的整數。`);
+      return setError(`組別數量必須是 1 至 ${GROUP_MAX} 的整數。`);
     }
 
     setError(null);
@@ -160,11 +194,11 @@ function CreateSessionForm({ api, onEntered }: FormProps) {
   }
 
   return (
-    <section className="card">
+    <section className="home-form">
       <h2>老師：建立活動</h2>
       <form onSubmit={handleSubmit} noValidate>
         <label>
-          老師密碼
+          活動密碼
           <input
             type="password"
             autoComplete="new-password"
@@ -173,7 +207,7 @@ function CreateSessionForm({ api, onEntered }: FormProps) {
           />
         </label>
         <label>
-          組數
+          組別數量
           <input
             type="number"
             min={1}
@@ -186,9 +220,9 @@ function CreateSessionForm({ api, onEntered }: FormProps) {
           建立活動
         </button>
         {error && (
-          <FeedbackMessage kind="error" role="alert">
+          <Toast kind="error" role="alert" onClose={() => setError(null)}>
             {error}
-          </FeedbackMessage>
+          </Toast>
         )}
       </form>
     </section>
@@ -226,10 +260,13 @@ function JoinSessionForm({ api, onEntered }: FormProps) {
   }
 
   return (
-    <section className="card">
+    <section className="home-form">
       <h2>學生：加入活動</h2>
-      {/* T020：重新加入與首次加入是同一個動作，伺服器簽發新 token；提交以組別為單位，既有答案不受影響。 */}
-      <p>關閉分頁後，以相同活動代碼與組別編號重新加入即可；本組已送出的答案不會受影響。</p>
+      {/* T020：重新加入與首次加入是同一個動作，伺服器簽發新 token；提交以組別為單位，既有答案不受影響。
+          說明文字依使用者要求不在畫面上顯示，只留給螢幕閱讀器（001 T020 要求保留此說明）。 */}
+      <p className="sr-only">
+        關閉分頁後，以相同活動代碼與組別編號重新加入即可；本組已送出的答案不會受影響。
+      </p>
       <form onSubmit={handleSubmit} noValidate>
         <label>
           活動代碼
@@ -255,9 +292,9 @@ function JoinSessionForm({ api, onEntered }: FormProps) {
           加入活動
         </button>
         {error && (
-          <FeedbackMessage kind="error" role="alert">
+          <Toast kind="error" role="alert" onClose={() => setError(null)}>
             {error}
-          </FeedbackMessage>
+          </Toast>
         )}
       </form>
     </section>

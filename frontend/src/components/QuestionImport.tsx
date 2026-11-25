@@ -1,10 +1,11 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { ApiError, type ApiClient } from '../api/client';
 import { clearIdentity } from '../api/session-store';
 import type { Identity, Phase, QuestionInfo } from '../api/types';
 import { navigate } from '../router';
 import { EmptyState } from './ui/EmptyState';
 import { FeedbackMessage } from './ui/FeedbackMessage';
+import { Toast } from './ui/Toast';
 
 // 老師端匯入 Guided Notes（T038；US1、FR-003、FR-004、FR-012）。
 // 只顯示題號與各題填空數量，不顯示題目敘述。是否允許匯入、連結是否有效都由伺服器判定；
@@ -25,6 +26,9 @@ export function QuestionImport({ api, identity, phase, questions, onImported }: 
   const [sheetUrl, setSheetUrl] = useState('');
   const [busy, setBusy] = useState(false);
   const [feedback, setFeedback] = useState<Feedback>(null);
+  // 「匯入中」浮動訊息被按 × 關掉後，這次匯入結束前不再顯示（002 FR-024）。
+  const [busyHidden, setBusyHidden] = useState(false);
+  const closeSuccess = useCallback(() => setFeedback(null), []);
 
   // 卸載後回來的回應一律忽略。
   const mounted = useRef(true);
@@ -47,6 +51,7 @@ export function QuestionImport({ api, identity, phase, questions, onImported }: 
     }
 
     setBusy(true);
+    setBusyHidden(false);
     setFeedback(null);
     try {
       const res = await api.importQuestions(identity.code, identity.token, url);
@@ -71,7 +76,7 @@ export function QuestionImport({ api, identity, phase, questions, onImported }: 
   return (
     <section aria-labelledby="import-heading" className="card">
       <h2 id="import-heading">匯入題目</h2>
-      <form onSubmit={handleSubmit} className="flex flex-col gap-2 sm:flex-row sm:items-end">
+      <form onSubmit={handleSubmit} className="inline-form">
         <label className="min-w-0 flex-1">
           Guided Notes 連結
           <input
@@ -89,27 +94,28 @@ export function QuestionImport({ api, identity, phase, questions, onImported }: 
       {!canImport && (
         <FeedbackMessage kind="notice">只有尚未開始的活動可以匯入題目。</FeedbackMessage>
       )}
-      {busy && <FeedbackMessage kind="busy">匯入中…</FeedbackMessage>}
+      {busy && !busyHidden && (
+        <Toast kind="busy" onClose={() => setBusyHidden(true)}>
+          匯入中…
+        </Toast>
+      )}
       {feedback?.kind === 'error' && (
-        <FeedbackMessage kind="error" role="alert">
+        <Toast kind="error" role="alert" onClose={closeSuccess}>
           {feedback.text}
-        </FeedbackMessage>
+        </Toast>
       )}
       {feedback?.kind === 'success' && (
-        <FeedbackMessage kind="success" role="status">
+        <Toast kind="success" role="status" autoHide onClose={closeSuccess}>
           {feedback.text}
-        </FeedbackMessage>
+        </Toast>
       )}
 
       {questions.length === 0 ? (
         <EmptyState>尚未匯入題目。</EmptyState>
       ) : (
-        <ul aria-label="題號清單" className="flex list-none flex-wrap gap-2 ps-0">
+        <ul aria-label="題號清單" className="chip-list">
           {questions.map((q) => (
-            <li
-              key={q.number}
-              className="rounded-ui border border-line bg-canvas px-2 py-1 text-sm tabular-nums"
-            >
+            <li key={q.number}>
               第 {q.number} 題：{q.blankCount} 格
             </li>
           ))}

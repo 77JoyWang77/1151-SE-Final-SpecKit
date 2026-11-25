@@ -32,7 +32,7 @@ describe('PhaseBadge', () => {
     expect(el.textContent).toBe('進行中');
     expect(el.getAttribute('data-phase')).toBe('IN_PROGRESS');
     expect(el.getAttribute('aria-live')).toBe('polite');
-    expect(el.className).toContain('text-3xl');
+    expect(el.className).toContain('text-lg');
     expect(container.innerHTML).not.toBe(
       render(<PhaseBadge phase="IN_PROGRESS" />).container.innerHTML,
     );

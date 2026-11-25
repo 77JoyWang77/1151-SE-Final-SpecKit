@@ -4,6 +4,7 @@ import { clearIdentity } from '../api/session-store';
 import type { Identity, Phase, SessionState } from '../api/types';
 import { navigate } from '../router';
 import { FeedbackMessage } from './ui/FeedbackMessage';
+import { Toast } from './ui/Toast';
 
 // 老師端階段控制（T046；US2、FR-009、FR-012、FR-011）。
 // 只能依序 尚未開始 → 進行中 → 已結束，結束後沒有任何按鈕（不可重新開啟）。
@@ -16,9 +17,18 @@ interface Props {
   questionCount: number;
   /** 伺服器回應的新狀態，讓畫面立即更新。 */
   onChanged: (state: SessionState) => void;
+  /** inline：放在活動資訊卡片內（使用者要求），不另成卡片，標題只留給螢幕閱讀器。 */
+  variant?: 'card' | 'inline';
 }
 
-export function PhaseControl({ api, identity, phase, questionCount, onChanged }: Props) {
+export function PhaseControl({
+  api,
+  identity,
+  phase,
+  questionCount,
+  onChanged,
+  variant = 'card',
+}: Props) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -57,8 +67,13 @@ export function PhaseControl({ api, identity, phase, questionCount, onChanged }:
   const noQuestions = questionCount === 0;
 
   return (
-    <section aria-labelledby="phase-heading" className="card">
-      <h2 id="phase-heading">階段控制</h2>
+    <section
+      aria-labelledby="phase-heading"
+      className={variant === 'card' ? 'card' : 'phase-inline'}
+    >
+      <h2 id="phase-heading" className={variant === 'inline' ? 'sr-only' : undefined}>
+        階段控制
+      </h2>
       {phase === 'NOT_STARTED' && (
         <>
           <button
@@ -69,9 +84,8 @@ export function PhaseControl({ api, identity, phase, questionCount, onChanged }:
           >
             開啟搶答
           </button>
-          {noQuestions && (
-            <FeedbackMessage kind="notice">請先匯入題目才能開啟搶答。</FeedbackMessage>
-          )}
+          {/* 「開啟搶答」停用的原因：依使用者要求不在畫面上顯示，只留給螢幕閱讀器（FR-004）。 */}
+          {noQuestions && <p className="sr-only">請先匯入題目才能開啟搶答。</p>}
         </>
       )}
       {phase === 'IN_PROGRESS' && (
@@ -88,9 +102,9 @@ export function PhaseControl({ api, identity, phase, questionCount, onChanged }:
         <FeedbackMessage kind="notice">搶答已結束，無法重新開啟。</FeedbackMessage>
       )}
       {error && (
-        <FeedbackMessage kind="error" role="alert">
+        <Toast kind="error" role="alert" onClose={() => setError(null)}>
           {error}
-        </FeedbackMessage>
+        </Toast>
       )}
     </section>
   );

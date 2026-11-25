@@ -38,9 +38,28 @@ export function App({ api }: AppProps) {
     );
 
   // 002 FR-022：配色切換放在各頁內容之上的工具列，不進入各頁的 <main>，各頁結構不變。
+  // 002 FR-028：老師端與學生端在工具列左側有「返回首頁」；只換頁、不登出（身分仍保存在此分頁，
+  // 用瀏覽器的上一頁／下一頁或重新加入都能回到原本的畫面）。
   return (
     <>
-      <div className="mx-auto flex max-w-[72rem] justify-end px-4 pt-3">
+      <div className="mx-auto flex max-w-[72rem] items-center justify-between gap-2 px-4 pt-3">
+        {route !== 'home' ? (
+          <button type="button" className="back-button" onClick={() => navigate('/')}>
+            <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
+              <path
+                d="M10 3 5 8l5 5"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.75"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+            </svg>
+            返回首頁
+          </button>
+        ) : (
+          <span />
+        )}
         <ThemeToggle />
       </div>
       {page}

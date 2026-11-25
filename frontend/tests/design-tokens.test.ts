@@ -71,7 +71,6 @@ const PAIRS: Array<[string, string, number]> = [
   ['ink-muted', 'canvas', 4.5],
   ['ink-muted', 'surface', 4.5],
   ['on-primary', 'primary', 4.5],
-  ['on-primary', 'primary-2', 4.5],
   ['primary', 'surface', 4.5],
   ['phase-not-started-fg', 'phase-not-started-bg', 4.5],
   ['phase-in-progress-fg', 'phase-in-progress-bg', 4.5],
@@ -181,5 +180,21 @@ describe('index.html 的配色內嵌腳本', () => {
 
   it('無法讀取 localStorage 時不出錯、不設定', () => {
     expect(run(null, true)).toBeNull();
+  });
+});
+
+describe('index.html 的 theme-color（T002）', () => {
+  it('兩個 theme-color 與 --ui-canvas 的淺色、深色值一致', () => {
+    const html = readFileSync(join(process.cwd(), 'index.html'), 'utf8');
+    const { light, dark } = load();
+    const meta = (scheme: string) =>
+      html
+        .split('<meta')
+        .find(
+          (tag) => tag.includes('theme-color') && tag.includes(`(prefers-color-scheme: ${scheme})`),
+        )
+        ?.match(/content="(#[0-9a-f]{6})"/)?.[1];
+    expect(meta('light')).toBe(light.get('canvas'));
+    expect(meta('dark')).toBe(dark.get('canvas'));
   });
 });

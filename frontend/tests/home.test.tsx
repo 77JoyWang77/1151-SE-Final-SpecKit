@@ -19,8 +19,8 @@ function fakeApi(overrides: Partial<ApiClient> = {}): ApiClient {
 }
 
 function fillCreate(password: string, groupCount = '5') {
-  fireEvent.change(screen.getByLabelText('老師密碼'), { target: { value: password } });
-  fireEvent.change(screen.getByLabelText('組數'), { target: { value: groupCount } });
+  fireEvent.change(screen.getByLabelText('活動密碼'), { target: { value: password } });
+  fireEvent.change(screen.getByLabelText('組別數量'), { target: { value: groupCount } });
   fireEvent.click(screen.getByRole('button', { name: '建立活動' }));
 }
 
@@ -33,7 +33,7 @@ function fillJoin(code: string, group: string) {
 describe('Home：建立活動', () => {
   it('密碼欄位以遮蔽方式呈現', () => {
     render(<Home api={fakeApi()} onEntered={() => {}} />);
-    expect((screen.getByLabelText('老師密碼') as HTMLInputElement).type).toBe('password');
+    expect((screen.getByLabelText('活動密碼') as HTMLInputElement).type).toBe('password');
   });
 
   it('成功後以老師身分進入，且清空密碼欄位', async () => {
@@ -52,7 +52,7 @@ describe('Home：建立活動', () => {
     });
     // 身分資料不含密碼
     expect(JSON.stringify(onEntered.mock.calls)).not.toContain('secret1');
-    expect((screen.getByLabelText('老師密碼') as HTMLInputElement).value).toBe('');
+    expect((screen.getByLabelText('活動密碼') as HTMLInputElement).value).toBe('');
   });
 
   it.each([
@@ -71,7 +71,7 @@ describe('Home：建立活動', () => {
     const api = fakeApi();
     render(<Home api={api} onEntered={() => {}} />);
     fillCreate('secret1', '101');
-    expect(screen.getByRole('alert').textContent).toMatch(/組數/);
+    expect(screen.getByRole('alert').textContent).toMatch(/組別數量/);
     expect(api.createSession).not.toHaveBeenCalled();
   });
 
@@ -149,7 +149,7 @@ describe('Home：加入活動', () => {
 describe('Home：老師重新登入', () => {
   function fillLogin(code: string, password: string) {
     fireEvent.change(screen.getByLabelText('重新登入活動代碼'), { target: { value: code } });
-    fireEvent.change(screen.getByLabelText('重新登入密碼'), { target: { value: password } });
+    fireEvent.change(screen.getByLabelText('重新登入活動密碼'), { target: { value: password } });
     fireEvent.click(screen.getByRole('button', { name: '老師重新登入' }));
   }
 
@@ -157,7 +157,7 @@ describe('Home：老師重新登入', () => {
     const api = fakeApi({ teacherLogin: vi.fn(async () => ({ teacherToken: 'new-tok' })) });
     const onEntered = vi.fn();
     render(<Home api={api} onEntered={onEntered} />);
-    expect((screen.getByLabelText('重新登入密碼') as HTMLInputElement).type).toBe('password');
+    expect((screen.getByLabelText('重新登入活動密碼') as HTMLInputElement).type).toBe('password');
     fillLogin(' abc123', 'secret1');
 
     await waitFor(() => expect(onEntered).toHaveBeenCalled());
@@ -169,7 +169,7 @@ describe('Home：老師重新登入', () => {
       groupNumber: null,
     });
     expect(JSON.stringify(onEntered.mock.calls)).not.toContain('secret1');
-    expect((screen.getByLabelText('重新登入密碼') as HTMLInputElement).value).toBe('');
+    expect((screen.getByLabelText('重新登入活動密碼') as HTMLInputElement).value).toBe('');
   });
 
   it('密碼錯誤時顯示伺服器訊息', async () => {

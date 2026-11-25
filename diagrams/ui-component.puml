@@ -11,30 +11,33 @@ package "共用視覺基礎（U1）" {
   [字體、字級、色彩、間距] as Tokens
   [按鈕、輸入欄、下拉選單、表格、區塊] as Controls
   [階段標示] as PhaseBadge
-  [訊息（成功／錯誤／提醒／處理中）] as Feedback
+  [浮動訊息（右下角同寬；錯誤、匯入／匯出進行中與完成；× 關閉）] as Toast
+  [一行小字（狀態說明、載入中）] as Feedback
+  [答案呈現（單格直接顯示；題組每小題一行「(n)」）] as Answers
+  [返回首頁（老師端、學生端頂端）] as Back
   [載入中與空狀態] as Empty
   [配色切換（太陽／月亮圖示，切換淺色與深色）] as Theme
   [互動回饋（展開、焦點框、按下；200ms 內，可關閉）] as Motion
 }
 
 package "首頁（U2）" {
-  [老師區：建立活動、老師重新登入] as HomeTeacher
-  [學生區：加入活動] as HomeStudent
+  [我是老師：建立新活動／重新登入（分頁）] as HomeTeacher
+  [我是學生：加入活動] as HomeStudent
 }
 
 package "老師端（U3）" {
-  [活動資訊：活動代碼（大字）＋階段] as TInfo
+  [活動資訊：活動代碼（大字）＋階段\n＋開始／結束搶答按鈕] as TInfo
   [匯入題目與題號清單] as TImport
-  [開始／結束搶答] as TPhase
-  [作答狀況（篩選、排序、名次）\n進行中預設收起，老師點開才顯示] as TMonitor
-  [結果與匯出（勝者、無人作答、匯出、下載 CSV）] as TResults
+  [各組成績（各組搶答成功題數圖，已結束）] as TWins
+  [作答狀況（各題作答組數圖、選題查看結果）\n＋搶答結果（篩選、排序；題號、組別、答案、排名）\n進行中預設收起，老師點開才顯示] as TMonitor
+  [匯出至 Guided Notes、下載 CSV（已結束）] as TResults
 }
 
 package "學生端（U4，手機／筆電）" {
   [組別與階段] as SInfo
   [作答表單（選題、各填空、送出）] as SForm
   [已收到／尚未送出] as SReceived
-  [結果（勝者、自己組別的答案與順位）] as SResults
+  [結果（本組的答案與排名、選題查看勝者）] as SResults
 }
 
 Teacher --> HomeTeacher
@@ -42,10 +45,10 @@ Student --> HomeStudent
 HomeTeacher --> TInfo : 建立或重新登入後
 HomeStudent --> SInfo : 加入後
 
-TInfo -down-> TImport : 1. 匯入
-TImport -down-> TPhase : 2. 開啟
-TPhase -down-> TMonitor : 3. 監看
-TMonitor -down-> TResults : 4. 結束後
+TInfo -down-> TImport : 尚未開始：匯入後開啟
+TImport -down-> TMonitor : 進行中：監看（預設收起）
+TMonitor -down-> TWins : 已結束：各組成績排在最前
+TWins -down-> TResults : 已結束：匯出
 
 SInfo -down-> SForm
 SForm -down-> SReceived
@@ -55,7 +58,14 @@ TInfo ..> PhaseBadge
 SInfo ..> PhaseBadge
 SReceived ..> Feedback
 TImport ..> Feedback
-TResults ..> Feedback
+TResults ..> Toast
+TInfo ..> Toast
+TImport ..> Toast
+SForm ..> Toast
+TMonitor ..> Answers
+SResults ..> Answers
+TInfo ..> Back
+SInfo ..> Back
 TMonitor ..> Empty
 SResults ..> Empty
 Controls ..> Tokens
@@ -73,4 +83,7 @@ note right of TInfo
 end note
 Theme ..> Tokens : 覆寫系統配色（FR-022）
 Motion ..> Controls : FR-023
+note bottom of TResults
+  每個階段只顯示當下會用到的區塊（FR-009）
+end note
 @enduml

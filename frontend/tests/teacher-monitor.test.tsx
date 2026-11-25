@@ -183,6 +183,77 @@ describe('SubmissionMonitor：結束後的結果（FR-020）', () => {
     expect(kinds).toEqual(['winner', 'winner', 'none']);
   });
 
+  it('各組搶答成功題數：每組一根（含 0 題的組），文字只留給螢幕閱讀器', async () => {
+    render(
+      <SubmissionMonitor
+        api={fakeApi()}
+        identity={identity}
+        phase="ENDED"
+        questions={QUESTIONS}
+        groupCount={3}
+        submissions={SUBS}
+      />,
+    );
+    const list = await screen.findByRole('list', { name: '各組搶答成功題數' });
+    expect(
+      within(list)
+        .getAllByRole('listitem')
+        .map((li) => li.textContent),
+    ).toEqual(['第 1 組：1 題', '第 2 組：1 題', '第 3 組：0 題']);
+    expect(list.classList.contains('answer-chart')).toBe(true);
+  });
+
+  it('以下拉選單選題查看結果：預設第一題，選項寫出搶到的組別（使用者要求）', async () => {
+    renderMonitor({ phase: 'ENDED' });
+    const select = (await screen.findByLabelText('選擇題目查看結果')) as HTMLSelectElement;
+    expect(Array.from(select.options).map((o) => o.textContent)).toEqual([
+      '第 1 題（第 2 組）',
+      '第 2 題（第 1 組）',
+      '第 3 題（無人作答）',
+    ]);
+    const detail = () => document.querySelector('.result-detail')!;
+    expect(detail().textContent).toContain('第 2 組搶答成功');
+    expect(detail().textContent).toContain('二組答一');
+    fireEvent.change(select, { target: { value: '2' } });
+    expect(detail().textContent).toContain('第 1 組搶答成功');
+    expect(detail().textContent).toContain('子一／子二');
+    fireEvent.change(select, { target: { value: '3' } });
+    expect(detail().textContent).toContain('無人作答');
+    // 逐題清單只在畫面上隱藏，文字不變。
+    expect(screen.getByRole('list', { name: '搶答結果' }).classList.contains('sr-only')).toBe(true);
+  });
+
+  it('圖表可用鍵盤查看：只佔一個 Tab 停留點，方向鍵移動焦點（SC-005）', () => {
+    renderMonitor();
+    fireEvent.click(screen.getByRole('button', { name: '顯示作答狀況' }));
+    const bars = within(screen.getByRole('list', { name: '各題作答組數' })).getAllByRole('listitem');
+    expect(bars.map((b) => b.tabIndex)).toEqual(bars.map((_, i) => (i === 0 ? 0 : -1)));
+    bars[0]!.focus();
+    fireEvent.keyDown(bars[0]!, { key: 'ArrowRight' });
+    expect(document.activeElement).toBe(bars[1]);
+    expect(bars[1]!.getAttribute('data-tip')).toMatch(/^第 \d+ 題：\d+ 組$/);
+    fireEvent.keyDown(bars[1]!, { key: 'End' });
+    expect(document.activeElement).toBe(bars[bars.length - 1]);
+    fireEvent.keyDown(bars[bars.length - 1]!, { key: 'Home' });
+    expect(document.activeElement).toBe(bars[0]);
+    // 提示朝圖表內側展開，最左、最右的柱子提示不會被裁切（PR #70 審查）。
+    expect(bars[0]!.getAttribute('data-side')).toBe('start');
+    expect(bars[bars.length - 1]!.getAttribute('data-side')).toBe('end');
+  });
+
+  it('答案欄：進行中老師展開後即顯示（001 FR-019），結束後也顯示', async () => {
+    const { unmount } = renderMonitor();
+    fireEvent.click(screen.getByRole('button', { name: '顯示作答狀況' }));
+    const header = () => within(screen.getByRole('table', { name: '提交狀況' })).getByText('答案');
+    expect(header().classList.contains('sr-only')).toBe(false);
+    unmount();
+    renderMonitor({ phase: 'ENDED' });
+    await screen.findByLabelText('選擇題目查看結果');
+    expect(header().classList.contains('sr-only')).toBe(false);
+    const table = screen.getByRole('table', { name: '提交狀況' });
+    expect(table.querySelectorAll('.answer-blanks').length).toBeGreaterThan(0);
+  });
+
   it('取得結果失敗時顯示訊息與「重試」', async () => {
     const getResults = vi
       .fn()
@@ -229,7 +300,8 @@ describe('進行中預設收起（FR-020、SC-007）', () => {
 
   it('預設收起：只有說明與「顯示作答狀況」，看不到任何組別的作答狀況', () => {
     const { container } = renderMonitor();
-    expect(screen.getByText('搶答進行中，作答狀況已隱藏。')).toBeTruthy();
+    // 收起時不另顯示說明文字（使用者要求），只有切換按鈕。
+    expect(screen.queryByText('搶答進行中，作答狀況已隱藏。')).toBeNull();
     expect(toggle('顯示作答狀況').getAttribute('aria-expanded')).toBe('false');
     expect(screen.queryByRole('table', { name: '提交狀況' })).toBeNull();
     expect(screen.queryByRole('list', { name: '各題作答組數' })).toBeNull();
@@ -250,9 +322,14 @@ describe('進行中預設收起（FR-020、SC-007）', () => {
     expect(screen.getByRole('list', { name: '各題作答組數' })).toBeTruthy();
     const hide = toggle('隱藏作答狀況');
     expect(hide.getAttribute('aria-expanded')).toBe('true');
-    const controls = hide.getAttribute('aria-controls');
-    expect(controls).toBeTruthy();
-    expect(document.getElementById(controls!)?.contains(screen.getByRole('table'))).toBe(true);
+    // aria-controls 指向作答狀況（圖）與作答明細（表格）兩個區塊。
+    const controls = hide.getAttribute('aria-controls')!.split(' ');
+    expect(controls).toHaveLength(2);
+    const regions = controls.map((id) => document.getElementById(id));
+    expect(regions.some((el) => el?.contains(screen.getByRole('table')))).toBe(true);
+    expect(
+      regions.some((el) => el?.contains(screen.getByRole('list', { name: '各題作答組數' }))),
+    ).toBe(true);
     fireEvent.click(hide);
     expect(screen.queryByRole('table', { name: '提交狀況' })).toBeNull();
     expect(toggle('顯示作答狀況').getAttribute('aria-expanded')).toBe('false');
@@ -404,9 +481,8 @@ describe('TeacherConsole：以 SSE 即時更新（T058）', () => {
     });
     await connect(api);
     await waitFor(() => expect(screen.getByTestId('phase').textContent).toBe('進行中'));
-    expect(
-      (screen.getByRole('button', { name: '匯出至 Guided Notes' }) as HTMLButtonElement).disabled,
-    ).toBe(true);
+    // 002 FR-009：進行中不顯示匯出區塊（原本為停用），結束前仍無法匯出。
+    expect(screen.queryByRole('button', { name: '匯出至 Guided Notes' })).toBeNull();
 
     await act(async () => FakeEventSource.current().emit('phase', { phase: 'ENDED', version: 11 }));
     expect(screen.getByTestId('phase').textContent).toBe('已結束');

@@ -84,7 +84,8 @@ describe('老師端階段按鈕', () => {
     expect(api.end).toHaveBeenCalledWith('ABC123', 'tok');
     expect(screen.queryByRole('button', { name: '開啟搶答' })).toBeNull();
     expect(screen.queryByRole('button', { name: '結束搶答' })).toBeNull();
-    expect(screen.getByText('搶答已結束，無法重新開啟。')).toBeTruthy();
+    // 002 FR-009：已結束時不再顯示階段控制區塊（原本只顯示「無法重新開啟」說明），仍無法重新開啟。
+    expect(screen.queryByRole('heading', { name: '階段控制' })).toBeNull();
   });
 
   it('操作回應比同步事件舊時不會把畫面倒退回舊階段', async () => {
@@ -254,7 +255,9 @@ describe('階段控制與匯出（US6）的整合', () => {
 
   it('進行中匯出與下載 CSV 都停用；老師按下結束後，不需重新整理就變可用', async () => {
     await renderConsole(fakeApi({ getState: vi.fn(async () => state({ phase: 'IN_PROGRESS' })) }));
-    expect(exportButtons().map((b) => b.disabled)).toEqual([true, true]);
+    // 002 FR-009：進行中不顯示匯出區塊（原本為停用），結束前仍無法匯出。
+    expect(screen.queryByRole('button', { name: '匯出至 Guided Notes' })).toBeNull();
+    expect(screen.queryByRole('button', { name: '下載 CSV' })).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: '結束搶答' }));
     await waitFor(() => expect(phaseText()).toBe('已結束'));
     expect(exportButtons().map((b) => b.disabled)).toEqual([false, false]);

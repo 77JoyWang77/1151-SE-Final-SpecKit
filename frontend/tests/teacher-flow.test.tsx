@@ -28,8 +28,6 @@ async function renderConsole(phase: Phase, questions: QuestionInfo[] = QUESTIONS
 }
 
 const heading = (name: string) => screen.getByRole('heading', { level: 2, name });
-/** 某區塊所在的流程步驟狀態（外層 data-step）。 */
-const stepOf = (name: string) => heading(name).closest('[data-step]')?.getAttribute('data-step');
 
 beforeEach(() => {
   FakeEventSource.install();
@@ -43,58 +41,37 @@ afterEach(() => {
   window.sessionStorage.clear();
 });
 
-describe('老師端流程順序（FR-009）', () => {
-  it('區塊依 匯入題目 → 階段控制 → 作答狀況 → 匯出結果 排列', async () => {
-    await renderConsole('NOT_STARTED');
-    const order = ['匯入題目', '階段控制', '作答狀況', '匯出結果'].map(heading);
-    for (let i = 1; i < order.length; i++) {
-      // 後一個區塊必須在前一個之後（DOCUMENT_POSITION_FOLLOWING）。
-      expect(
-        order[i - 1]!.compareDocumentPosition(order[i]!) & Node.DOCUMENT_POSITION_FOLLOWING,
-      ).toBeTruthy();
-    }
-  });
-});
+const HEADINGS = ['匯入題目', '階段控制', '作答狀況', '匯出結果'] as const;
+const shownHeadings = () =>
+  HEADINGS.filter((name) => screen.queryByRole('heading', { level: 2, name }) !== null);
 
-describe('目前步驟（data-step，data-model §2）', () => {
-  it('尚未匯入：匯入為 current，其餘為 upcoming', async () => {
+describe('老師端每個階段只顯示會用到的區塊（FR-009）', () => {
+  it.each([
+    ['NOT_STARTED', ['匯入題目', '階段控制']],
+    ['IN_PROGRESS', ['階段控制', '作答狀況']],
+    ['ENDED', ['作答狀況', '匯出結果']],
+  ] as const)('%s：只顯示 %j', async (phase, expected) => {
+    await renderConsole(phase);
+    expect(shownHeadings()).toEqual(expected);
+  });
+
+  it('開始／結束按鈕在最上方的活動資訊卡片內，其餘區塊在其後（使用者要求）', async () => {
+    await renderConsole('NOT_STARTED');
+    const info = screen.getByTestId('session-code').closest('.session-info')!;
+    expect(info.contains(heading('階段控制'))).toBe(true);
+    expect(info.contains(screen.getByRole('button', { name: '開啟搶答' }))).toBe(true);
+    expect(
+      info.compareDocumentPosition(heading('匯入題目')) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+  });
+
+  it('不再顯示「下一步」標籤', async () => {
     await renderConsole('NOT_STARTED', []);
-    expect(stepOf('匯入題目')).toBe('current');
-    expect(stepOf('階段控制')).toBe('upcoming');
-    expect(stepOf('作答狀況')).toBe('upcoming');
-    expect(stepOf('匯出結果')).toBe('upcoming');
+    expect(screen.queryByText('下一步')).toBeNull();
   });
 
-  it('有題目、尚未開始：階段控制為 current，匯入為 done', async () => {
-    await renderConsole('NOT_STARTED');
-    expect(stepOf('匯入題目')).toBe('done');
-    expect(stepOf('階段控制')).toBe('current');
-  });
-
-  it('有題目、尚未開始：「開啟搶答」可按（data-step 不影響控制項）', async () => {
-    await renderConsole('NOT_STARTED');
-    // 有題目、尚未開始：開啟搶答所在區塊為 current，按鈕可按。
-    expect((screen.getByRole('button', { name: '開啟搶答' }) as HTMLButtonElement).disabled).toBe(
-      false,
-    );
-  });
-
-  it('進行中：階段控制為 current，作答狀況為 done（一般強度）', async () => {
-    await renderConsole('IN_PROGRESS');
-    expect(stepOf('階段控制')).toBe('current');
-    expect(stepOf('作答狀況')).toBe('done');
-    expect(stepOf('匯出結果')).toBe('upcoming');
-  });
-
-  it('已結束：匯出為 current', async () => {
-    await renderConsole('ENDED');
-    expect(stepOf('匯出結果')).toBe('current');
-    expect(stepOf('階段控制')).toBe('done');
-  });
-
-  it('upcoming 不停用控制項：尚未匯入時「開啟搶答」的停用與否仍由既有邏輯決定', async () => {
+  it('尚未匯入：「開啟搶答」仍顯示，停用並說明原因（US1 情境 2）', async () => {
     await renderConsole('NOT_STARTED', []);
-    // 匯入在 current 區塊、可以使用；開啟搶答在 upcoming 區塊，它的停用來自既有的「尚無題目」規則。
     expect((screen.getByRole('button', { name: '匯入' }) as HTMLButtonElement).disabled).toBe(
       false,
     );
@@ -102,23 +79,5 @@ describe('目前步驟（data-step，data-model §2）', () => {
       true,
     );
     expect(screen.getByText('請先匯入題目才能開啟搶答。')).toBeTruthy();
-  });
-});
-
-describe('「下一步」標籤（FR-009、ui-contract §2.6）', () => {
-  it.each([
-    ['NOT_STARTED', 0, '匯入題目'],
-    ['NOT_STARTED', 1, '階段控制'],
-    ['IN_PROGRESS', 1, '階段控制'],
-    ['ENDED', 1, '匯出結果'],
-  ] as const)('%s、%i 題：只在目前步驟「%s」出現一次', async (phase, count, current) => {
-    await renderConsole(phase, QUESTIONS.slice(0, count));
-    const labels = screen.getAllByText('下一步');
-    expect(labels).toHaveLength(1);
-    const block = labels[0]!.closest('[data-step]');
-    expect(block?.getAttribute('data-step')).toBe('current');
-    expect(block?.contains(heading(current))).toBe(true);
-    // 標籤不在標題裡：標題的可存取名稱不變。
-    expect(heading(current).textContent).not.toContain('下一步');
   });
 });

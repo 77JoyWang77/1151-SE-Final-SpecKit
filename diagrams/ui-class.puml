@@ -50,7 +50,7 @@ abstract class StatusIndicator <<呈現規則>> {
 class PhaseBadge {
   phase : Phase
   --
-  老師端：大字、投影可讀
+  老師端與學生端同一尺寸
   學生端：說明目前能否作答
   階段改變時播報（aria-live）
 }
@@ -59,8 +59,16 @@ class FeedbackMessage {
   kind : FeedbackKind
   text : 沿用 001 既有訊息
   --
-  位置：觸發操作的附近
-  多則訊息可同時分辨
+  一行小字（狀態說明、載入中）
+  不加底色與色條
+}
+
+class Toast {
+  kind : 進行中 | 完成 | 錯誤
+  --
+  浮在畫面右下角，可按 × 關閉
+  完成訊息約 5 秒後自動消失
+  錯誤訊息不自動消失，按 × 才關閉
 }
 
 class ReceivedBadge {
@@ -82,6 +90,7 @@ class ResultRow {
 
 StatusIndicator <|-- PhaseBadge
 StatusIndicator <|-- FeedbackMessage
+StatusIndicator <|-- Toast
 StatusIndicator <|-- ReceivedBadge
 StatusIndicator <|-- EmptyState
 StatusIndicator <|-- ResultRow
