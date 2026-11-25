@@ -308,7 +308,7 @@
 
 ### Implementation
 
-- [X] T054 建立 `frontend/src/theme.ts`：型別 `ThemeChoice = 'system' | 'light' | 'dark'`、`readTheme()`（try/catch，不合法或失敗回傳 `system`）、`applyTheme(choice)`（設定或移除 `<html>` 的 `data-theme`）、`saveTheme(choice)`（try/catch，失敗回傳 false）
+- [X] T054 建立 `frontend/src/theme.ts`：型別 `ThemeChoice = 'light' | 'dark'`（沒有 `system`）、`readTheme()`（try/catch；沒有保存值、不合法（包含舊的 `system`）或讀取失敗回傳 `null`，代表尚未選擇、依系統設定）、`systemTheme()`、`onSystemThemeChange(listener)`、`applyTheme(choice)`（設定 `<html>` 的 `data-theme`）、`saveTheme(choice)`（try/catch，失敗回傳 false）（data-model §7）
 - [X] T055 修改 `frontend/src/styles/tokens.css`：深色 media 區塊改為 `:root:not([data-theme='light'])`，新增內容相同的 `:root[data-theme='dark']`（含 `color-scheme: dark`），並加 `:root[data-theme='light'] { color-scheme: light; }`；在 `frontend/index.html` `<head>` 最前面加內嵌腳本（只讀 `buzz-in.theme`，`light`／`dark` 才設定屬性，全部包在 try/catch）
 - [X] T056 建立 `frontend/src/components/ui/ThemeToggle.tsx`：單一圓形圖示按鈕（淺色顯示太陽、深色顯示月亮，SVG 以 `currentColor` 繪製並 `aria-hidden`），`aria-label="深色模式"`＋`aria-pressed`，`title` 提示「切換為深色／淺色」；尚未切換過時跟著系統設定變化；並在 `frontend/src/App.tsx` 於各頁內容之上加一列靠右的工具列放置它（不放進各頁的 `<main>`，不改變各頁既有結構）（FR-022、FR-013）
 - [ ] T057 在 `frontend/tests/a11y.test.tsx` 加入含配色切換的首頁案例；執行全部前端測試、lint、build；在瀏覽器確認三種選擇、重新整理不閃現、隱私視窗中切換仍有效

@@ -13,7 +13,7 @@ package "共用視覺基礎（U1）" {
   [階段標示] as PhaseBadge
   [訊息（成功／錯誤／提醒／處理中）] as Feedback
   [載入中與空狀態] as Empty
-  [配色切換（太陽／月亮圖示，淺色↔深色）] as Theme
+  [配色切換（太陽／月亮圖示，切換淺色與深色）] as Theme
 }
 
 package "首頁（U2）" {
