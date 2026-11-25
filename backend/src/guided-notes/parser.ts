@@ -8,7 +8,7 @@ import type { CellMerge } from './gateway.js';
 //   2. 表頭下方，題號欄為數字的儲存格即一題；該題的列範圍為題號儲存格的合併範圍（未合併為單列）。
 //   3. 列範圍內，作答欄每個合併範圍的左上角（未合併則為該儲存格）即一個填空，由上到下排序。
 //      只有一個填空即單題，多個即題組；「（1）」等標記不是判定依據。
-//      「作答」表頭橫跨多欄時，若作答欄左格是「（1）」小題號，答案格是同列右側第一個非標記格。
+//      「作答」表頭橫跨多欄、題組各填空列的左格依序為「（1）」…「（n）」時，答案格是右側的下一格。
 //   4. 找不到表頭或題號 → NO_QUESTIONS；某題範圍內沒有作答儲存格 → BLANK_NOT_FOUND（指出題號）。
 
 /** 表頭只在前幾列尋找，避免把正文中的「題號」字樣誤判為表頭。 */
@@ -86,22 +86,30 @@ function scanQuestions(
   mergeAt: (row: number, col: number) => CellMerge | undefined,
 ): LocatedQuestion[] {
   const { row: headerRow, questionCol, answerCol, answerEnd, textCol } = header;
-  /**
-   * 第 r 列的答案格：實際學習單常把小題號「（1）」放在作答欄左格、答案格在右格（兩格各自獨立）。
-   * 「作答」表頭橫跨的欄位中，本列若有兩個以上獨立儲存格且最左格是小題號，答案格就是右側的下一格；
-   * 否則（標記與答案共用同一格，或沒有標記）仍寫入作答欄本身（原規則）。
-   */
-  const answerCellOf = (r: number): number => {
-    // 本列在表頭範圍內各自獨立的儲存格（合併範圍只算左上角）。
+  /** 第 r 列在「作答」表頭橫跨的欄位中各自獨立的儲存格（合併範圍只算左上角），由左到右。 */
+  const anchorsOf = (r: number): number[] => {
     const anchors: number[] = [];
     for (let c = answerCol; c < answerEnd; c++) {
       const m = mergeAt(r, c);
       if (!m || (m.startRow === r && m.startCol === c)) anchors.push(c);
     }
-    // 只看最左格是否為小題號；確認是分格版面後，答案格就是它右側的下一格，
-    // 不再檢查答案格的內容——答案本身可能就是「(1)」，重複匯出時仍須寫回同一格。
-    if (anchors.length >= 2 && isBlankLabel(text(r, anchors[0]!))) return anchors[1]!;
-    return answerCol;
+    return anchors;
+  };
+  /**
+   * 實際學習單常把小題號「（1）」放在作答欄左格、答案格在右格（兩格各自獨立）。只有題組
+   * （兩個以上填空）且各填空列的最左格由上到下恰為「(1)」「(2)」…「(n)」、右側都還有一格時，
+   * 才視為分格版面，答案寫入右格；其餘（單題、標記與答案共用同一格、沒有標記）一律寫入作答欄本身。
+   * 匯出只寫右格、不會改動左格的小題號，所以重複匯出時判斷結果不變；不看答案格的內容，
+   * 答案本身是「(1)」也不影響。單題的「(1)」無法和答案區分，因此單題不採用分格判斷。
+   */
+  const answerColsOf = (blankRows: number[]): number[] => {
+    const anchors = blankRows.map(anchorsOf);
+    const split =
+      blankRows.length >= 2 &&
+      anchors.every(
+        (a, i) => a.length >= 2 && blankLabelNumber(text(blankRows[i]!, a[0]!)) === i + 1,
+      );
+    return anchors.map((a) => (split ? a[1]! : answerCol));
   };
   /** 題目欄在這些列中是否有文字（被合併蓋住的儲存格看合併範圍左上角）。 */
   const hasQuestionText = (rows: Span) => {
@@ -148,18 +156,15 @@ function scanQuestions(
       continue;
     }
 
-    const blanks: string[] = [];
+    const blankRows: number[] = [];
     for (let r = rows.start; r < rows.end; r++) {
       const m = mergeAt(r, answerCol);
-      if (!m) {
-        blanks.push(toA1(r, answerCellOf(r)));
-        continue;
-      }
       // 只有在本題列範圍內、且從作答欄開始的合併範圍才是填空；
       // 從題目欄延伸過來或從範圍外開始的合併都不算。
-      const startsHere = m.startRow === r && m.startCol === answerCol;
-      if (startsHere) blanks.push(toA1(r, answerCellOf(r)));
+      if (!m || (m.startRow === r && m.startCol === answerCol)) blankRows.push(r);
     }
+    const cols = answerColsOf(blankRows);
+    const blanks = blankRows.map((r, i) => toA1(r, cols[i]!));
 
     questions.push({ number, blanks });
     row = rows.end;
@@ -167,9 +172,10 @@ function scanQuestions(
   return questions;
 }
 
-/** 小題號標記：「（1）」「(2)」（全形會先轉成半形）。答案格裡的一般數字不算。 */
-function isBlankLabel(value: string): boolean {
-  return /^\(\s*\d+\s*\)$/.test(value);
+/** 小題號標記「（1）」「(2)」（全形會先轉成半形）的數字；不是標記時回 null。 */
+function blankLabelNumber(value: string): number | null {
+  const m = /^\(\s*(\d+)\s*\)$/.exec(value);
+  return m ? Number(m[1]) : null;
 }
 
 export function parse(values: string[][], merges: CellMerge[]): ParseResult {

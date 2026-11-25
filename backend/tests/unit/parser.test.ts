@@ -119,6 +119,20 @@ describe('單題範本', () => {
     expect(anchors(run({ values: sheet.values, merges }))[3]).toEqual(['G9']);
   });
 
+  it('作答格未合併的單題，已寫入「(1)」這類答案後重複匯出仍是同一格（PR #71 審查）', () => {
+    const merges = sheet.merges.filter((m) => !(m.startCol === 6 && m.startRow >= 4));
+    const before = anchors(run({ values: sheet.values, merges }));
+    const values = sheet.values.map((row) => [...row]);
+    for (const [, cells] of Object.entries(before)) {
+      const m = /^([A-Z]+)(\d+)$/.exec(cells[0]!)!;
+      const r = Number(m[2]) - 1;
+      const c = m[1]!.charCodeAt(0) - 65;
+      while (values[r]!.length <= c) values[r]!.push('');
+      values[r]![c] = '(1)';
+    }
+    expect(anchors(run({ values, merges }))).toEqual(before);
+  });
+
   it('作答格內有佔位符或已有答案時不影響解析', () => {
     const values = sheet.values.map((r) => [...r]);
     values[4]![6] = '$q_1$';
