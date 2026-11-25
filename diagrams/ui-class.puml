@@ -64,7 +64,7 @@ class FeedbackMessage {
 }
 
 class Toast {
-  kind : 進行中 | 完成
+  kind : 進行中 | 完成 | 錯誤
   --
   浮在畫面右下角，可按 × 關閉
   完成訊息約 5 秒後自動消失
