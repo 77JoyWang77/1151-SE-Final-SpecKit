@@ -8,6 +8,7 @@ import type { CellMerge } from './gateway.js';
 //   2. 表頭下方，題號欄為數字的儲存格即一題；該題的列範圍為題號儲存格的合併範圍（未合併為單列）。
 //   3. 列範圍內，作答欄每個合併範圍的左上角（未合併則為該儲存格）即一個填空，由上到下排序。
 //      只有一個填空即單題，多個即題組；「（1）」等標記不是判定依據。
+//      「作答」表頭橫跨多欄時，若作答欄左格是「（1）」小題號，答案格是同列右側第一個非標記格。
 //   4. 找不到表頭或題號 → NO_QUESTIONS；某題範圍內沒有作答儲存格 → BLANK_NOT_FOUND（指出題號）。
 
 /** 表頭只在前幾列尋找，避免把正文中的「題號」字樣誤判為表頭。 */
@@ -84,7 +85,20 @@ function scanQuestions(
   text: (row: number, col: number) => string,
   mergeAt: (row: number, col: number) => CellMerge | undefined,
 ): LocatedQuestion[] {
-  const { row: headerRow, questionCol, answerCol, textCol } = header;
+  const { row: headerRow, questionCol, answerCol, answerEnd, textCol } = header;
+  /**
+   * 第 r 列的答案格：在「作答」表頭橫跨的欄位中，由左到右第一個從本列開始、且內容不是
+   * 小題號標記（「（1）」）的儲存格。實際學習單常把小題號放在作答欄左格、答案格在右格；
+   * 若整列只有標記格（標記與答案共用同一格），仍寫入作答欄本身（原規則）。
+   */
+  const answerCellOf = (r: number): number => {
+    for (let c = answerCol; c < answerEnd; c++) {
+      const m = mergeAt(r, c);
+      if (m && (m.startRow !== r || m.startCol !== c)) continue;
+      if (!isBlankLabel(text(r, c))) return c;
+    }
+    return answerCol;
+  };
   /** 題目欄在這些列中是否有文字（被合併蓋住的儲存格看合併範圍左上角）。 */
   const hasQuestionText = (rows: Span) => {
     for (let r = rows.start; r < rows.end; r++) {
@@ -134,19 +148,24 @@ function scanQuestions(
     for (let r = rows.start; r < rows.end; r++) {
       const m = mergeAt(r, answerCol);
       if (!m) {
-        blanks.push(toA1(r, answerCol));
+        blanks.push(toA1(r, answerCellOf(r)));
         continue;
       }
       // 只有在本題列範圍內、且從作答欄開始的合併範圍才是填空；
       // 從題目欄延伸過來或從範圍外開始的合併都不算。
       const startsHere = m.startRow === r && m.startCol === answerCol;
-      if (startsHere) blanks.push(toA1(r, answerCol));
+      if (startsHere) blanks.push(toA1(r, answerCellOf(r)));
     }
 
     questions.push({ number, blanks });
     row = rows.end;
   }
   return questions;
+}
+
+/** 小題號標記：「（1）」「(2)」（全形會先轉成半形）。答案格裡的一般數字不算。 */
+function isBlankLabel(value: string): boolean {
+  return /^\(\s*\d+\s*\)$/.test(value);
 }
 
 export function parse(values: string[][], merges: CellMerge[]): ParseResult {
@@ -179,6 +198,8 @@ interface Header {
   row: number;
   questionCol: number;
   answerCol: number;
+  /** 「作答」表頭橫跨的欄位結尾（不含）；表頭未合併時為 answerCol + 1。 */
+  answerEnd: number;
   /** 「題目」欄；表頭沒有此欄時為 undefined。 */
   textCol: number | undefined;
 }
@@ -198,15 +219,20 @@ function findHeaders(
     const width = values[row]?.length ?? 0;
     let questionCol = -1;
     let answerCol = -1;
+    let answerEnd = -1;
     let textCol: number | undefined;
     for (let col = 0; col < width; col++) {
       const value = text(row, col);
       if (questionCol < 0 && value.startsWith('題號')) questionCol = colSpan(row, col).start;
-      if (answerCol < 0 && value.startsWith('作答')) answerCol = colSpan(row, col).start;
+      if (answerCol < 0 && value.startsWith('作答')) {
+        const span = colSpan(row, col);
+        answerCol = span.start;
+        answerEnd = span.end;
+      }
       if (textCol === undefined && value.startsWith('題目')) textCol = colSpan(row, col).start;
     }
     if (questionCol >= 0 && answerCol >= 0 && questionCol !== answerCol) {
-      headers.push({ row, questionCol, answerCol, textCol });
+      headers.push({ row, questionCol, answerCol, answerEnd, textCol });
     }
   }
   return headers;

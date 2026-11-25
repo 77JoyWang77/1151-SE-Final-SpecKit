@@ -172,6 +172,40 @@ describe('題組範本（單題與題組混合）', () => {
   });
 });
 
+describe('小題號放在作答欄左側、答案格在右側（實際學習單版面）', () => {
+  // 「作答」表頭橫跨兩欄；題組每列左格是「（1）」小題號、右格才是答案格（兩格不合併）。
+  // 舊規則把答案寫進小題號那一格，匯出後小題號被答案取代。
+  const sheet = fixture('group-template.json');
+  const isLabel = (r: number) => /^（\d+）$/.test(sheet.values[r]?.[6] ?? '');
+  const merges = sheet.merges.filter(
+    (m) => !(m.startCol === 6 && m.endCol === 8 && isLabel(m.startRow)),
+  );
+
+  it('題組的答案格是小題號右側那一格；單題仍是作答欄合併格', () => {
+    expect(anchors(run({ values: sheet.values, merges }))).toEqual({
+      1: ['G5'],
+      2: ['H7', 'H8', 'H9'],
+      3: ['G11'],
+      4: ['H13', 'H14'],
+      5: ['G16'],
+    });
+  });
+
+  it('答案格已有答案（重複匯出）時仍定位到同一格', () => {
+    const values = sheet.values.map((row, r) =>
+      isLabel(r) ? row.map((v, c) => (c === 7 ? '舊答案' : v)) : row,
+    );
+    expect(anchors(run({ values, merges }))[2]).toEqual(['H7', 'H8', 'H9']);
+  });
+
+  it('全形或半形括號的小題號都能辨識', () => {
+    const values = sheet.values.map((row) =>
+      row.map((v) => v.replace('（', '(').replace('）', ')')),
+    );
+    expect(anchors(run({ values, merges }))[4]).toEqual(['H13', 'H14']);
+  });
+});
+
 describe('單題變體（版面不同）', () => {
   it('表頭在第 8 列、欄位右移、含分隔列與跨列題目，仍正確解析', () => {
     const result = run(fixture('single-template-variant.json'));

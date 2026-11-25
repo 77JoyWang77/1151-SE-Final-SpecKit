@@ -100,6 +100,7 @@
 
 - [X] T031 [P] [US1] 建立範本快照 `backend/tests/fixtures/single-template.json`、`group-template.json`（儲存格值＋合併範圍；內容取自兩份課程範本的結構，不含任何個資或金鑰），以及 `single-template-variant.json`（**單題但版面不同**的變體：表頭列位置不同、題數不同、題與題之間有分隔列），用來證明解析與匯出不依賴固定位置（SC-005、constitution IV）；題組快照須含單題與題組混合的題號
 - [X] T032 [P] [US1] 解析器單元測試 `backend/tests/unit/parser.test.ts`：單題範本得 6 題、每題 1 個填空且錨點為作答欄合併範圍左上角（例 `G5`）；表頭列位置移動、新增題目後仍正確（FR-002）；題組快照：題號儲存格垂直合併者得多個填空，錨點依由上到下排序，`blankCount` 正確，單題與題組混合時各題互不影響；作答欄有無「（1）」標記都能解析；某題號列範圍內無作答儲存格 → `BLANK_NOT_FOUND`（指出題號）；無表頭或無題號 → `NO_QUESTIONS`；單題範本、題組範本與 `single-template-variant.json` 都須正確解析出各自的題號與錨點
+  - 補充（修正題組匯出寫錯格）：小題號「（n）」在作答欄左格、答案格在右格時，錨點為右格（例 `H7`），重複匯出仍定位同一格
 - [X] T033 [P] [US1] 效能測試 `backend/tests/integration/import-perf.test.ts`：以自行建立的 `backend/tests/fixtures/fifty-questions.json`（50 題的快照，供 US6 效能測試共用）經 `FakeGuidedNotesGateway` 匯入，斷言解析與寫入資料庫在 10 秒內（SC-001）；真實 Google Sheets 的 50 題耗時與 10 秒門檻由 T039 驗證
 - [X] T034 [P] [US1] 契約與整合測試 `backend/tests/integration/import.test.ts`：`POST /import` 成功回題號清單、`version` +1 並對所有連線推送 `questions` 事件；階段非 `NOT_STARTED` 回 `409 INVALID_PHASE`；無效連結、無權存取回明確錯誤且不建立或變更活動；**題組版面**：以 `group-template.json` 快照（經 `FakeGuidedNotesGateway`）匯入，回傳的題號與 `blankCount` 與快照一致，且 `questions` 事件含 `blankCount`（SC-005）；某題號找不到填空格回 `422 BLANK_NOT_FOUND` 且不建立或變更活動；回應須符合 `contracts/openapi.yaml` 的 schema（使用 T015 的工具）
 
