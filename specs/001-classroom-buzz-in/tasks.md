@@ -107,6 +107,7 @@
 ### Implementation
 
 - [X] T035 [US1] 實作 `backend/src/guided-notes/parser.ts`：純函式 `parse(grid, merges)`；先在前 N 列找同時含「題號」與「作答」文字的表頭列決定欄位；其下題號欄為數字的儲存格即一題，列範圍為該儲存格的合併範圍；範圍內作答欄的每個合併範圍左上角即一個填空，由上到下排序，輸出每題 `blanks` 與 `blankCount`；不寫死欄位或列號（research D9）
+  - 補充（題組分格版面）：小題號序列＋右側獨立答案格判為 `split`，答案寫右格；版面存入 `questions.blank_layout`（migration 2），匯出沿用、不依答案內容重新判斷；右側答案區跨列合併 → `BLANK_NOT_FOUND`（research D9）
 - [X] T036 [US1] 實作 `backend/src/guided-notes/google-sheets-gateway.ts` 的讀取部分：以 service account 讀取試算表網址對應的儲存格值與合併範圍；錯誤分類為「無效連結」「無權存取」「讀取失敗」
 - [X] T037 [US1] 實作 `POST /api/sessions/{code}/import`（`backend/src/api/teacher.routes.ts`）：`requireTeacher`、階段須為 `NOT_STARTED`、`sheetUrl` 最長 2048、呼叫 gateway 與 parser、成功時以 `withVersionBump` 在同一交易內寫入 `questions` 與 `sheet_url`，**commit 後**才依回傳值推送 `questions` 事件；失敗不寫入任何資料，也不發布事件
 - [X] T038 [P] [US1] 老師端匯入畫面 `frontend/src/pages/TeacherConsole.tsx`：貼上連結、匯入、顯示題號清單與明確錯誤；題號清單顯示各題填空數量；重新匯入以新清單取代舊清單

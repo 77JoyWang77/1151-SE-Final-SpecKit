@@ -98,7 +98,7 @@ describe('toSheetData', () => {
     });
     expect(parse(sheet.values, sheet.merges)).toEqual({
       ok: true,
-      questions: [{ number: 1, blanks: ['B2', 'B3'], blankCount: 2 }],
+      questions: [{ number: 1, blanks: ['B2', 'B3'], blankCount: 2, layout: 'shared' }],
     });
   });
 });

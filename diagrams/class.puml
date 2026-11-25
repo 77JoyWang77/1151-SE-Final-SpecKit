@@ -39,6 +39,12 @@ class GuidedNotesSource {
 class Question {
   number : int
   blanks : List<BlankLocation> [1..*]
+  layout : BlankLayout
+}
+
+enum BlankLayout {
+  SPLIT   小題號在左格、答案寫右格
+  SHARED  答案寫入作答欄本身
 }
 
 class BlankLocation {
@@ -86,6 +92,7 @@ Question "1" --> "0..*" Submission
 Question "1" --> "1" QuestionResult
 QuestionResult "1" --> "0..1" Submission
 note right of BlankLocation : 由解析器動態得到，不寫死儲存格；單題 1 格，題組多格
+Question ..> BlankLayout : 匯入時判斷，匯出沿用
 note right of Submission : receivedSeq / receivedAt 皆由伺服器端產生；同組同題只保留最新一筆，每次修改換新序號（有效序號）
 note right of QuestionResult : 無人作答時沒有 winningSubmission
 Session ..> Phase

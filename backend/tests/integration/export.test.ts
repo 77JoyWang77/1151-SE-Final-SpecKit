@@ -187,6 +187,37 @@ describe('POST /export：成功', () => {
     expect(await sheetNow(GROUP_URL)).toEqual(once);
   });
 
+  it('分格學習單（左格小題號、右格答案）：寫入右格、不覆蓋小題號；答案是「(1)」時重複匯出仍相同（PR #71）', async () => {
+    const SPLIT_URL = 'https://docs.google.com/spreadsheets/d/export-split/edit';
+    const base = loadFixture('group-template.json');
+    const sheet = base[0]!;
+    const isLabel = (r: number) => /^（\d+）$/.test(sheet.values[r]?.[6] ?? '');
+    gateway.load(SPLIT_URL, [
+      {
+        ...sheet,
+        merges: sheet.merges.filter(
+          (m) => !(m.startCol === 6 && m.endCol === 8 && isLabel(m.startRow)),
+        ),
+      },
+    ]);
+    await startSession(SPLIT_URL);
+    const layouts = app.db
+      .prepare('SELECT number, blank_layout FROM questions ORDER BY number')
+      .all() as Array<{ number: number; blank_layout: string }>;
+    expect(layouts.find((q) => q.number === 2)?.blank_layout).toBe('split');
+    expect(layouts.find((q) => q.number === 1)?.blank_layout).toBe('shared');
+    await submit(1, 2, ['(1)', '(2)', '(3)']);
+    await endSession();
+    const before = await sheetNow(SPLIT_URL);
+    expect((await exportSheet()).statusCode).toBe(200);
+    const once = await sheetNow(SPLIT_URL);
+    expect(['G7', 'G8', 'G9'].map((a) => cell(once, a))).toEqual(['（1）', '（2）', '（3）']);
+    expect(['H7', 'H8', 'H9'].map((a) => cell(once, a))).toEqual(['(1)', '(2)', '(3)']);
+    expectOnlyChanged(before, once, ['H7', 'H8', 'H9']);
+    expect((await exportSheet()).statusCode).toBe(200);
+    expect(await sheetNow(SPLIT_URL)).toEqual(once);
+  });
+
   it('匯出不改變活動資料：version 不變、階段仍為 ENDED（唯讀）', async () => {
     await startSession(SINGLE_URL);
     await submit(1, 1, ['甲']);

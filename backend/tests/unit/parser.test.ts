@@ -158,11 +158,11 @@ describe('題組範本（單題與題組混合）', () => {
     expect(result.ok).toBe(true);
     if (!result.ok) return;
     expect(result.questions).toEqual([
-      { number: 1, blanks: ['G5'], blankCount: 1 },
-      { number: 2, blanks: ['G7', 'G8', 'G9'], blankCount: 3 },
-      { number: 3, blanks: ['G11'], blankCount: 1 },
-      { number: 4, blanks: ['G13', 'G14'], blankCount: 2 },
-      { number: 5, blanks: ['G16'], blankCount: 1 },
+      { number: 1, blanks: ['G5'], blankCount: 1, layout: 'shared' },
+      { number: 2, blanks: ['G7', 'G8', 'G9'], blankCount: 3, layout: 'shared' },
+      { number: 3, blanks: ['G11'], blankCount: 1, layout: 'shared' },
+      { number: 4, blanks: ['G13', 'G14'], blankCount: 2, layout: 'shared' },
+      { number: 5, blanks: ['G16'], blankCount: 1, layout: 'shared' },
     ]);
   });
 
@@ -231,16 +231,52 @@ describe('小題號放在作答欄左側、答案格在右側（實際學習單�
   });
 });
 
+describe('分格版面的其他結構（PR #71 審查）', () => {
+  const sheet = fixture('group-template.json');
+  const isLabel = (r: number) => /^（\d+）$/.test(sheet.values[r]?.[6] ?? '');
+  const splitMerges = sheet.merges.filter(
+    (m) => !(m.startCol === 6 && m.endCol === 8 && isLabel(m.startRow)),
+  );
+  const layoutOf = (result: ParseResult, n: number) =>
+    result.ok ? result.questions.find((q) => q.number === n)?.layout : undefined;
+
+  it('匯入結果記錄版面：分格題組為 split，其餘為 shared', () => {
+    const result = run({ values: sheet.values, merges: splitMerges });
+    expect(layoutOf(result, 2)).toBe('split');
+    expect(layoutOf(result, 4)).toBe('split');
+    expect(layoutOf(result, 1)).toBe('shared');
+    expect(layoutOf(run(sheet), 2)).toBe('shared');
+  });
+
+  it('「作答」表頭沒有合併（右邊是空的表頭格）時，分格版面同樣寫右格', () => {
+    const merges = splitMerges.filter((m) => !(m.startRow === 3 && m.startCol === 6));
+    expect(anchors(run({ values: sheet.values, merges }))[2]).toEqual(['H7', 'H8', 'H9']);
+  });
+
+  it('題目文字被清空的分格題組仍算一題（作答格未合併，以小題號辨識）', () => {
+    const values = sheet.values.map((row, r) =>
+      r === 6 ? row.map((v, c) => (c === 2 ? '' : v)) : row,
+    );
+    expect(anchors(run({ values, merges: splitMerges }))[2]).toEqual(['H7', 'H8', 'H9']);
+  });
+
+  it('右側答案區跨列合併（無法一格對一題）：BLANK_NOT_FOUND，不改寫小題號', () => {
+    const merges = splitMerges.concat({ startRow: 6, endRow: 9, startCol: 7, endCol: 8 });
+    const result = run({ values: sheet.values, merges });
+    expect(result).toMatchObject({ ok: false, error: 'BLANK_NOT_FOUND', question: 2 });
+  });
+});
+
 describe('單題變體（版面不同）', () => {
   it('表頭在第 8 列、欄位右移、含分隔列與跨列題目，仍正確解析', () => {
     const result = run(fixture('single-template-variant.json'));
     expect(result.ok).toBe(true);
     if (!result.ok) return;
     expect(result.questions).toEqual([
-      { number: 1, blanks: ['H9'], blankCount: 1 },
-      { number: 2, blanks: ['H11'], blankCount: 1 },
-      { number: 3, blanks: ['H14'], blankCount: 1 },
-      { number: 4, blanks: ['H16'], blankCount: 1 },
+      { number: 1, blanks: ['H9'], blankCount: 1, layout: 'shared' },
+      { number: 2, blanks: ['H11'], blankCount: 1, layout: 'shared' },
+      { number: 3, blanks: ['H14'], blankCount: 1, layout: 'shared' },
+      { number: 4, blanks: ['H16'], blankCount: 1, layout: 'shared' },
     ]);
   });
 });

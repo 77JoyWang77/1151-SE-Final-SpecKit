@@ -87,6 +87,11 @@ const MIGRATIONS: string[] = [
     WHERE NEW.group_number > (SELECT group_count FROM sessions WHERE id = NEW.session_id);
   END;
   `,
+  // 2：題目的作答格版面（split＝小題號在左格、答案在右格；shared＝寫入作答欄本身），匯入時判斷、
+  // 匯出時沿用（research D9）。之前匯入的題目為 NULL，匯出時依文件內容判斷。
+  `
+  ALTER TABLE questions ADD COLUMN blank_layout TEXT CHECK (blank_layout IN ('split', 'shared'));
+  `,
 ];
 
 export function openDb(file: string): Db {

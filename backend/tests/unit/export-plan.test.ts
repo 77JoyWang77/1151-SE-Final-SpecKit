@@ -205,3 +205,56 @@ describe('planExport：輸出', () => {
     expect(single).toEqual(before);
   });
 });
+
+describe('planExport：作答格版面沿用匯入時的判斷（research D9，PR #71 審查）', () => {
+  // 題組範本、「作答」表頭橫跨 G:H。把題組列的 G:H 合併拆開，模擬「左格小題號、右格答案」的學習單。
+  const sheet = group[0]!;
+  const isLabel = (r: number) => /^（\d+）$/.test(sheet.values[r]?.[6] ?? '');
+  const splitMerges = sheet.merges.filter(
+    (m) => !(m.startCol === 6 && m.endCol === 8 && isLabel(m.startRow)),
+  );
+  const withCells = (base: string[][], set: Record<string, string>) => {
+    const values = base.map((row) => [...row]);
+    for (const [a1, v] of Object.entries(set)) {
+      const col = a1.charCodeAt(0) - 65;
+      const row = Number(a1.slice(1)) - 1;
+      while (values[row]!.length <= col) values[row]!.push('');
+      values[row]![col] = v;
+    }
+    return values;
+  };
+  const winners: WinnerAnswer[] = [{ question: 2, answers: ['(1)', '(2)', '(3)'] }];
+
+  it('沒有小題號、作答格未合併的題組：匯入為 shared，答案恰為「(1)」…時重複匯出仍寫同一格', () => {
+    const plain = sheet.values.map((row) => row.map((v) => (/^（\d+）$/.test(v) ? '' : v)));
+    const sheets = (values: string[][]) => [{ ...sheet, values, merges: splitMerges }];
+    const layouts = new Map([[2, 'shared' as const]]);
+    const first = planExport(sheets(plain), sheet.gid, [2], winners, layouts);
+    expect(cells(first)).toEqual({ G7: '(1)', G8: '(2)', G9: '(3)' });
+    const afterFirst = withCells(plain, cells(first));
+    const second = planExport(sheets(afterFirst), sheet.gid, [2], winners, layouts);
+    expect(cells(second)).toEqual(cells(first));
+  });
+
+  it('分格版面：匯入為 split，答案寫右格；重複匯出（右格已是「(1)」…）仍寫右格', () => {
+    const sheets = (values: string[][]) => [{ ...sheet, values, merges: splitMerges }];
+    const layouts = new Map([[2, 'split' as const]]);
+    const first = planExport(sheets(sheet.values), sheet.gid, [2], winners, layouts);
+    expect(cells(first)).toEqual({ H7: '(1)', H8: '(2)', H9: '(3)' });
+    const second = planExport(
+      sheets(withCells(sheet.values, cells(first))),
+      sheet.gid,
+      [2],
+      winners,
+      layouts,
+    );
+    expect(cells(second)).toEqual(cells(first));
+  });
+
+  it('匯入時是 split、文件被改成沒有右側答案格：CELL_NOT_FOUND，不改寫小題號', () => {
+    const layouts = new Map([[2, 'split' as const]]);
+    const plan = planExport(group, sheet.gid, [2], winners, layouts);
+    expect(plan.writes).toEqual([]);
+    expect(plan.skipped).toEqual([{ question: 2, reason: 'CELL_NOT_FOUND' }]);
+  });
+});

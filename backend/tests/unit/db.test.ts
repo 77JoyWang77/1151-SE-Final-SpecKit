@@ -153,4 +153,42 @@ describe('db schema (T008, data-model.md)', () => {
     db2.close();
     fs.rmSync(dir, { recursive: true, force: true });
   });
+
+  it('questions.blank_layout：只接受 split／shared，舊資料可為 NULL（migration 2）', () => {
+    const db = openDb(':memory:');
+    const sid = seedSession(db, 'BBBBBB');
+    seedQuestion(db, sid, 1, ['G5']);
+    const row = db.prepare('SELECT blank_layout FROM questions').get() as { blank_layout: unknown };
+    expect(row.blank_layout).toBeNull();
+    db.prepare("UPDATE questions SET blank_layout = 'split'").run();
+    expect(() => db.prepare("UPDATE questions SET blank_layout = 'other'").run()).toThrow();
+    db.close();
+  });
+
+  it('既有的 v1 資料庫檔案升級後保留題目，blank_layout 為 NULL', async () => {
+    const os = await import('node:os');
+    const path = await import('node:path');
+    const fs = await import('node:fs');
+    const Database = (await import('better-sqlite3')).default;
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'buzz-db-'));
+    const file = path.join(dir, 'v1.sqlite');
+    const db1 = openDb(file);
+    const sid = seedSession(db1, 'CCCCCC');
+    seedQuestion(db1, sid, 1, ['G5']);
+    db1.prepare('UPDATE questions SET blank_layout = NULL').run();
+    db1.close();
+    // 模擬 migration 2 之前的檔案：移除欄位並把版本退回 1。
+    const raw = new Database(file);
+    raw.exec('ALTER TABLE questions DROP COLUMN blank_layout');
+    raw.pragma('user_version = 1');
+    raw.close();
+    const db2 = openDb(file);
+    const row = db2.prepare('SELECT number, blank_layout FROM questions').get() as {
+      number: number;
+      blank_layout: unknown;
+    };
+    expect(row).toEqual({ number: 1, blank_layout: null });
+    db2.close();
+    fs.rmSync(dir, { recursive: true, force: true });
+  });
 });

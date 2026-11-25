@@ -7,18 +7,24 @@ import type { CellMerge } from './gateway.js';
 //   1. 在前 HEADER_SCAN_ROWS 列找同時含「題號」與「作答」文字的表頭列，決定題號欄與作答欄。
 //   2. 表頭下方，題號欄為數字的儲存格即一題；該題的列範圍為題號儲存格的合併範圍（未合併為單列）。
 //   3. 列範圍內，作答欄每個合併範圍的左上角（未合併則為該儲存格）即一個填空，由上到下排序。
-//      只有一個填空即單題，多個即題組；「（1）」等標記不是判定依據。
-//      「作答」表頭橫跨多欄、題組各填空列的左格依序為「（1）」…「（n）」時，答案格是右側的下一格。
+//      只有一個填空即單題，多個即題組；題數與填空數不看「（1）」等標記。
+//      標記只用來判斷版面：題組各填空列的作答欄左格依序為「（1）」…「（n）」、右側另有獨立的
+//      答案格時為「分格版面」（split），答案寫入右格；其餘為「共用版面」（shared），寫入作答欄本身。
+//      版面在匯入時判斷並保存，匯出時沿用（不再依答案內容重新判斷，research D9）。
 //   4. 找不到表頭或題號 → NO_QUESTIONS；某題範圍內沒有作答儲存格 → BLANK_NOT_FOUND（指出題號）。
 
 /** 表頭只在前幾列尋找，避免把正文中的「題號」字樣誤判為表頭。 */
 export const HEADER_SCAN_ROWS = 50;
+
+/** 題目的作答格版面：split＝小題號在左格、答案在右格；shared＝答案寫入作答欄本身。 */
+export type BlankLayout = 'split' | 'shared';
 
 export interface ParsedQuestion {
   number: number;
   /** 填空錨點（A1 表示法），由上到下排序；第 i 個答案寫入第 i 個填空。 */
   blanks: string[];
   blankCount: number;
+  layout: BlankLayout;
 }
 
 export type ParseResult =
@@ -50,13 +56,24 @@ interface Span {
 export interface LocatedQuestion {
   number: number;
   blanks: string[];
+  layout: BlankLayout;
 }
+
+/**
+ * 匯出時提供匯入當下判斷的版面（依題號）。有值時照用、不看答案格內容；
+ * 回 undefined（例如本規則之前匯入的資料）時依文件內容判斷。
+ */
+export type LayoutHint = (question: number) => BlankLayout | undefined;
 
 /**
  * 逐題定位題號與填空錨點，不因單一題找不到填空而整份失敗（匯出重新定位時使用，research D10）。
  * 找不到表頭時回 null。parse() 以此為基礎，再套用匯入的嚴格規則。
  */
-export function locateQuestions(values: string[][], merges: CellMerge[]): LocatedQuestion[] | null {
+export function locateQuestions(
+  values: string[][],
+  merges: CellMerge[],
+  layoutHint: LayoutHint = () => undefined,
+): LocatedQuestion[] | null {
   const text = (row: number, col: number) => normalize(values[row]?.[col]);
   const mergeAt = (row: number, col: number): CellMerge | undefined =>
     merges.find((m) => row >= m.startRow && row < m.endRow && col >= m.startCol && col < m.endCol);
@@ -71,7 +88,7 @@ export function locateQuestions(values: string[][], merges: CellMerge[]): Locate
   const headers = findHeaders(values, text, colSpan);
   if (headers.length === 0) return null;
   for (const header of headers) {
-    const questions = scanQuestions(values, merges, header, text, mergeAt);
+    const questions = scanQuestions(values, merges, header, text, mergeAt, layoutHint);
     if (questions.length > 0) return questions;
   }
   return [];
@@ -84,6 +101,7 @@ function scanQuestions(
   header: Header,
   text: (row: number, col: number) => string,
   mergeAt: (row: number, col: number) => CellMerge | undefined,
+  layoutHint: LayoutHint,
 ): LocatedQuestion[] {
   const { row: headerRow, questionCol, answerCol, answerEnd, textCol } = header;
   /** 第 r 列在「作答」表頭橫跨的欄位中各自獨立的儲存格（合併範圍只算左上角），由左到右。 */
@@ -95,21 +113,41 @@ function scanQuestions(
     }
     return anchors;
   };
+  /** 這些填空列的作答欄左格是否由上到下恰為「(1)」「(2)」…「(n)」（題組才算）。 */
+  const hasLabelSequence = (blankRows: number[]) =>
+    blankRows.length >= 2 &&
+    blankRows.every((r, i) => blankLabelNumber(text(r, answerCol)) === i + 1);
   /**
-   * 實際學習單常把小題號「（1）」放在作答欄左格、答案格在右格（兩格各自獨立）。只有題組
-   * （兩個以上填空）且各填空列的最左格由上到下恰為「(1)」「(2)」…「(n)」、右側都還有一格時，
-   * 才視為分格版面，答案寫入右格；其餘（單題、標記與答案共用同一格、沒有標記）一律寫入作答欄本身。
-   * 匯出只寫右格、不會改動左格的小題號，所以重複匯出時判斷結果不變；不看答案格的內容，
-   * 答案本身是「(1)」也不影響。單題的「(1)」無法和答案區分，因此單題不採用分格判斷。
+   * 依版面決定各填空列的答案欄；結構不符時回 null（呼叫端視為找不到填空格，匯入報錯、匯出整份中止，
+   * 不猜測、不覆蓋小題號）。
+   * - 有 hint（匯出）：照匯入時的判斷；split 要求每列右側都還有獨立的答案格。
+   * - 沒有 hint（匯入，或舊資料）：有小題號序列且每列右側都有獨立答案格 → split；
+   *   有小題號序列但右側的答案區跨列合併（無法一格對一題）→ null；其餘 → shared。
    */
-  const answerColsOf = (blankRows: number[]): number[] => {
+  const resolveLayout = (
+    number: number,
+    blankRows: number[],
+  ): { layout: BlankLayout; cols: number[] } | null => {
     const anchors = blankRows.map(anchorsOf);
-    const split =
-      blankRows.length >= 2 &&
-      anchors.every(
-        (a, i) => a.length >= 2 && blankLabelNumber(text(blankRows[i]!, a[0]!)) === i + 1,
-      );
-    return anchors.map((a) => (split ? a[1]! : answerCol));
+    const rightOk = anchors.every((a) => a.length >= 2);
+    const split = (): { layout: BlankLayout; cols: number[] } | null =>
+      rightOk ? { layout: 'split', cols: anchors.map((a) => a[1]!) } : null;
+    const shared = { layout: 'shared' as const, cols: blankRows.map(() => answerCol) };
+    const hint = layoutHint(number);
+    if (hint === 'split') return split();
+    if (hint === 'shared') return shared;
+    if (!hasLabelSequence(blankRows)) return shared;
+    if (rightOk) return split();
+    // 小題號佔滿整個作答欄（標記與答案共用同一格，例：範本的合併格）→ 共用版面；
+    // 右側另有跨列合併的答案區 → 無法一格對一題。
+    const rightCovered = blankRows.some((r) => {
+      const own = mergeAt(r, answerCol);
+      const next = own ? own.endCol : answerCol + 1;
+      if (next >= answerEnd) return false;
+      const m = mergeAt(r, next);
+      return m !== undefined && m.startRow !== r;
+    });
+    return rightCovered ? null : shared;
   };
   /** 題目欄在這些列中是否有文字（被合併蓋住的儲存格看合併範圍左上角）。 */
   const hasQuestionText = (rows: Span) => {
@@ -130,7 +168,14 @@ function scanQuestions(
         m.startRow >= rows.start &&
         m.startRow < rows.end &&
         (m.endCol - m.startCol > 1 || m.endRow - m.startRow > 1),
-    );
+    ) || hasLabelInRows(rows);
+  /** 分格版面的作答格不合併，改以作答欄的小題號「（1）」辨識（題目文字被清空時仍算一題）。 */
+  const hasLabelInRows = (rows: Span) => {
+    for (let r = rows.start; r < rows.end; r++) {
+      if (blankLabelNumber(text(r, answerCol)) !== null) return true;
+    }
+    return false;
+  };
 
   const questions: LocatedQuestion[] = [];
   let row = headerRow + 1;
@@ -163,10 +208,10 @@ function scanQuestions(
       // 從題目欄延伸過來或從範圍外開始的合併都不算。
       if (!m || (m.startRow === r && m.startCol === answerCol)) blankRows.push(r);
     }
-    const cols = answerColsOf(blankRows);
-    const blanks = blankRows.map((r, i) => toA1(r, cols[i]!));
+    const resolved = resolveLayout(number, blankRows);
+    const blanks = resolved ? blankRows.map((r, i) => toA1(r, resolved.cols[i]!)) : [];
 
-    questions.push({ number, blanks });
+    questions.push({ number, blanks, layout: resolved?.layout ?? 'shared' });
     row = rows.end;
   }
   return questions;
@@ -182,7 +227,7 @@ export function parse(values: string[][], merges: CellMerge[]): ParseResult {
   const located = locateQuestions(values, merges);
   if (!located || located.length === 0) return noQuestions();
   const questions: ParsedQuestion[] = [];
-  for (const { number, blanks } of located) {
+  for (const { number, blanks, layout } of located) {
     if (blanks.length === 0) {
       return {
         ok: false,
@@ -191,7 +236,7 @@ export function parse(values: string[][], merges: CellMerge[]): ParseResult {
         message: `題號 ${number} 找不到作答儲存格，請確認該題的「作答」欄。`,
       };
     }
-    questions.push({ number, blanks, blankCount: blanks.length });
+    questions.push({ number, blanks, blankCount: blanks.length, layout });
   }
   return { ok: true, questions };
 }
@@ -208,7 +253,7 @@ interface Header {
   row: number;
   questionCol: number;
   answerCol: number;
-  /** 「作答」表頭橫跨的欄位結尾（不含）；表頭未合併時為 answerCol + 1。 */
+  /** 「作答」表頭橫跨的欄位結尾（不含）；表頭未合併而右邊緊鄰空的表頭格時多算一欄。 */
   answerEnd: number;
   /** 「題目」欄；表頭沒有此欄時為 undefined。 */
   textCol: number | undefined;
@@ -238,6 +283,16 @@ function findHeaders(
         const span = colSpan(row, col);
         answerCol = span.start;
         answerEnd = span.end;
+        // 「作答」表頭沒有合併、右邊緊鄰的表頭格是空的未合併格時，也把它算進作答範圍，
+        // 讓「小題號＋答案格」兩欄的版面在表頭未合併時同樣能辨識（只有出現小題號序列才會用到）。
+        const next = colSpan(row, span.end);
+        if (
+          span.end - span.start === 1 &&
+          next.end - next.start === 1 &&
+          text(row, span.end) === ''
+        ) {
+          answerEnd = span.end + 1;
+        }
       }
       if (textCol === undefined && value.startsWith('題目')) textCol = colSpan(row, col).start;
     }
