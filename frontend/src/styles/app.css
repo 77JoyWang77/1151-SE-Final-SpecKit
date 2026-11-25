@@ -133,6 +133,26 @@
     border-width: 2px;
   }
 
+  /*
+   * 下拉選單的箭頭（使用者要求）：原生箭頭貼在最右緣，改為自繪並往內移；
+   * 箭頭圖示取自 token（--ui-select-chevron，淺色與深色各一），顏色與 ink-muted 相同。高對比模式改回原生箭頭。
+   */
+  select {
+    appearance: none;
+    padding-right: 2.75rem;
+    background-image: var(--ui-select-chevron);
+    background-position: calc(100% - 1rem) 50%;
+    background-size: 1rem 1rem;
+    background-repeat: no-repeat;
+  }
+  @media (forced-colors: active) {
+    select {
+      appearance: auto;
+      background-image: none;
+      padding-right: 0.75rem;
+    }
+  }
+
   input:hover:not(:disabled),
   select:hover:not(:disabled) {
     border-color: var(--ui-primary);

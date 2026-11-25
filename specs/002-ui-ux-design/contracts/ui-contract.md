@@ -104,6 +104,7 @@
 | 直條圖鍵盤操作（SC-005） | 每根 `li` 的 `tabIndex`：目前那根為 0、其餘 -1（roving tabindex）；`ul` 處理 ←→↑↓、Home、End | `useChartFocus`（`components/chart-axis.ts`）；柱子為空的 `.bar`（`aria-hidden`），`li:hover`／`li:focus-visible` 的 `::before` 顯示 `data-tip`，`::after` 的軸標籤同時保留 |
 | 返回首頁（FR-028） | button「返回首頁」，只在老師端與學生端 | `App.tsx` 工具列左側 `.back-button`；`navigate('/')`，不清除身分 |
 | 直條圖軸標籤（FR-026） | `li[data-axis]`（只是呈現，螢幕閱讀器讀每項的 sr-only 文字） | 間隔由 `components/chart-axis.ts` 依 `<ul>` 寬度計算 |
+| 下拉選單箭頭 | `select` 外觀改為 `appearance: none`，箭頭為 token `--ui-select-chevron`（淺色、深色各一，顏色同 `ink-muted`），距右緣 1rem | 高對比模式（`forced-colors`）改回原生箭頭；選單的角色與名稱不變 |
 | 匯入列 | 「Guided Notes 連結」欄位與「匯入」按鈕同一列 | `.inline-form`：標籤不留下邊距，按鈕與輸入框底邊對齊 |
 
 ## 3. 設計 token（`frontend/src/styles/tokens.css`）
