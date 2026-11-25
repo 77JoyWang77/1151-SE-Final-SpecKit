@@ -11,7 +11,7 @@ import { Toast, useDismissible } from './ui/Toast';
 
 // 老師端監看（T058；FR-019、FR-020；quickstart V9）。
 // 提交狀況來自頁面的同步狀態（GET /state 快照＋SSE submission 事件），不呼叫 GET /submissions；
-// 篩選與排序只在畫面上進行。名次為該題所有提交依有效序號由小到大的位置。
+// 篩選與排序只在畫面上進行。順位為該題所有提交依有效序號由小到大的位置。
 // 結束後以 GET /results 顯示每題勝者（與學生端、匯出共用同一個伺服器計算）。
 // 002 FR-020：老師端常投影給全班看，進行中作答狀況預設收起，老師點開才在自己的畫面顯示；
 // 收起時內容不渲染（不是 CSS 隱藏），投影、螢幕閱讀器與複製貼上都取不到他組狀態（SC-007）。
@@ -83,7 +83,7 @@ export function SubmissionMonitor({
   // 尚未收到本次查詢的回應時顯示載入中（不在 effect 內直接設定狀態）。
   const shown = results?.attempt === attempt ? results : null;
 
-  // 名次：同一題依有效序號由小到大（與修改後換新序號的規則一致）。
+  // 順位：同一題依有效序號由小到大（與修改後換新序號的規則一致）。
   const rankOf = new Map<SubmissionView, number>();
   for (const q of new Set(submissions.map((s) => s.question))) {
     submissions
@@ -265,12 +265,12 @@ export function SubmissionMonitor({
                   <table aria-label="提交狀況">
                     <thead className="sticky top-0">
                       <tr>
-                        {/* 題號、組別、名次不換行並縮到內容寬，答案欄佔其餘空間（長答案在此換行）。 */}
+                        {/* 題號、組別、順位不換行並縮到內容寬，答案欄佔其餘空間（長答案在此換行）。 */}
                         <th className="w-0 whitespace-nowrap">題號</th>
                         {/* 答案欄：表格只在老師展開或結束後渲染，展開即可看各組答案（001 FR-019）。 */}
                         <th className="w-0 whitespace-nowrap">組別</th>
                         <th>答案</th>
-                        <th className="w-0 whitespace-nowrap">名次</th>
+                        <th className="w-0 whitespace-nowrap">順位</th>
                       </tr>
                     </thead>
                     <tbody>
