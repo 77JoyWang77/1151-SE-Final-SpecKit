@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { App } from '../src/App';
 import { Home } from '../src/pages/Home';
 import { StudentBoard } from '../src/pages/StudentBoard';
 import { TeacherConsole } from '../src/pages/TeacherConsole';
@@ -17,6 +18,12 @@ afterEach(cleanup);
 const api = { createSession: vi.fn(), join: vi.fn() } as unknown as ApiClient;
 
 describe('a11y', () => {
+  it('首頁連同配色切換（App 層級）沒有嚴重的無障礙問題（FR-022）', async () => {
+    window.history.replaceState(null, '', '/');
+    const { container } = render(<App api={api} />);
+    await expectNoSeriousA11yIssues(container);
+  });
+
   it('首頁沒有嚴重的無障礙問題', async () => {
     const { container } = render(<Home api={api} onEntered={() => {}} />);
     await expectNoSeriousA11yIssues(container);

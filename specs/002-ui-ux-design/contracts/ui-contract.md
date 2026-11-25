@@ -34,7 +34,7 @@
 ### 2.1 狀態屬性（CSS 與測試共同依賴）
 
 既有的 `role`、`aria-*` 與可存取名稱不得修改或刪除；本功能只**新增**下列屬性。可新增的 ARIA 屬性限於
-`aria-live`（`PhaseBadge`，FR-015）以及 FR-020 切換按鈕的 `aria-expanded`、`aria-controls`。
+`aria-live`（`PhaseBadge`，FR-015）、FR-020 切換按鈕的 `aria-expanded`、`aria-controls`，以及 FR-022 配色按鈕的 `aria-pressed`。
 
 | 屬性 | 所在元素 | 值 | 對應 |
 | --- | --- | --- | --- |
@@ -45,14 +45,16 @@
 | `data-received` | 學生端作答狀態（`ReceivedBadge`） | `true`（即 `received-status` 元素）／`false`（另一個不帶 testid 的元素，文字「尚未送出」） | FR-012 |
 | `data-result` | 老師端與學生端「搶答結果」清單的每一列 | `winner`／`none`（無人作答） | US4 情境 3 |
 | `data-own` | 學生端「每題搶答成功」中勝者為本組的列 | `true` | US5 情境 1 |
+| `data-theme` | `<html>` | `light`／`dark`；尚未切換過時**不存在**（依系統設定） | FR-022；`tokens.css` 依此覆寫配色 |
 
-### 2.2 新增的可見文字與控制項（FR-020）
+### 2.2 新增的可見文字與控制項（FR-020、FR-022）
 
 | 元素 | 角色與名稱 | 出現條件 |
 | --- | --- | --- |
 | 切換按鈕 | button「顯示作答狀況」（`aria-expanded="false"`）／「隱藏作答狀況」（`aria-expanded="true"`），`aria-controls` 指向內容區 | 僅 `IN_PROGRESS` |
 | 說明文字 | 「搶答進行中，作答狀況已隱藏。」 | `IN_PROGRESS` 且未展開 |
 | 作答狀態文字 | 「尚未送出」（`data-received="false"`，不帶 testid、不帶 role） | 學生端進行中、目前選取的題目尚未送出 |
+| 配色切換 | 一個 button「深色模式」（`aria-label`），`aria-pressed="true"` 表示目前為深色；內容只有太陽或月亮圖示（`aria-hidden`），`title` 為「切換為深色」或「切換為淺色」 | 所有畫面右上角（`App` 層級，各頁共用） |
 
 收起時，作答組數清單、題號篩選、排序與「提交狀況」表格**不存在於 DOM**。
 
@@ -74,6 +76,19 @@
 含文字的元素與其祖先**不得**使用 `opacity`（`opacity-*`）、`filter`（例如 `brightness-*`、`grayscale`）或混合模式降低強度；
 需要區分強弱時，改用外框、陰影與 token 底色。原因：token 對比測試（T004）只檢查原始色值，無法檢查透明度合成後的實際對比。
 停用中的控制項（`:disabled`）不在此限。
+
+### 2.5 動畫（FR-023）
+
+- 只允許 FR-023 列出的四種動畫；每個 `transition`／`animation` 的時間 MUST ≤ 200ms，不得使用 `transition: all`。
+- `@media (prefers-reduced-motion: reduce)` MUST 關閉全部 `animation` 與 `transition`。
+- 資料內容（數字、名次、清單項目）的變化不得加動畫；收起作答狀況不得以動畫延後移除內容。
+- 動畫只是呈現：測試與 001 的行為不依賴任何動畫完成。
+
+### 2.6 目前步驟的文字標籤（FR-009）
+
+| 元素 | 內容 | 出現條件 |
+| --- | --- | --- |
+| 「下一步」標籤 | 純文字「下一步」，在該步驟區塊的右上角；不放進 `<h2>`，區塊標題的可存取名稱不變 | 只在 `data-step="current"` 的區塊出現一次 |
 
 ## 3. 設計 token（`frontend/src/styles/tokens.css`）
 

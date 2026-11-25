@@ -19,7 +19,17 @@ import { currentStep } from './current-step';
  * 只改區塊外框、陰影與底色，不改文字顏色、不使用 opacity，以免削弱對比（FR-014）。
  */
 const STEP_CLASS =
-  'data-[step=current]:*:border-l-8 data-[step=current]:*:border-l-primary data-[step=current]:*:shadow-md data-[step=upcoming]:*:border-dashed data-[step=upcoming]:*:bg-canvas data-[step=upcoming]:*:shadow-none';
+  'relative data-[step=current]:[&>section]:border-l-8 data-[step=current]:[&>section]:border-l-primary data-[step=current]:[&>section]:shadow-md data-[step=upcoming]:[&>section]:border-dashed data-[step=upcoming]:[&>section]:bg-canvas data-[step=upcoming]:[&>section]:shadow-none';
+
+/** 目前步驟的文字標籤（FR-009；TypeUI Status signals）：不只靠框線顏色區分，且不放進標題。 */
+function NextStepLabel({ show }: { show: boolean }) {
+  if (!show) return null;
+  return (
+    <span className="absolute top-3 right-4 z-[1] rounded-full bg-primary px-2.5 py-0.5 text-xs font-bold text-on-primary">
+      下一步
+    </span>
+  );
+}
 
 export function TeacherConsole({ api }: { api: ApiClient }) {
   const session = useRestoredSession('TEACHER', api);
@@ -88,6 +98,7 @@ function LiveConsole({
         </div>
       </dl>
       <div data-step={step.import} className={STEP_CLASS}>
+        <NextStepLabel show={step.import === 'current'} />
         <QuestionImport
           api={api}
           identity={identity}
@@ -97,6 +108,7 @@ function LiveConsole({
         />
       </div>
       <div data-step={step.phase} className={STEP_CLASS}>
+        <NextStepLabel show={step.phase === 'current'} />
         <PhaseControl
           api={api}
           identity={identity}
@@ -107,6 +119,7 @@ function LiveConsole({
       </div>
       {/* 提交狀況來自同步狀態（快照＋submission 事件），不呼叫 GET /submissions（T058）。 */}
       <div data-step={step.monitor} className={STEP_CLASS}>
+        <NextStepLabel show={step.monitor === 'current'} />
         <SubmissionMonitor
           api={api}
           identity={identity}
@@ -116,6 +129,7 @@ function LiveConsole({
         />
       </div>
       <div data-step={step.export} className={STEP_CLASS}>
+        <NextStepLabel show={step.export === 'current'} />
         <ResultsExport api={api} identity={identity} phase={state.phase} />
       </div>
     </main>

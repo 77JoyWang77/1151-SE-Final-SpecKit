@@ -29,15 +29,22 @@
   data 屬性是狀態的唯一來源，樣式與測試都看同一個值。
 - **Alternatives considered**: 以條件拼接 className 表示狀態（例如 `phase === 'ENDED' ? 'bg-…' : …`）：狀態散在字串裡，測試無法直接斷言。
 
-## U-D3 淺色／深色：`prefers-color-scheme` 自動切換
+## U-D3 淺色／深色：預設跟隨 `prefers-color-scheme`，可手動切換
 
 - **Decision**: `:root` 設 `color-scheme: light dark`，`tokens.css` 的淺色 `--ui-*` 為預設值，
   `@media (prefers-color-scheme: dark)` 內覆寫同名變數。因為 Tailwind 主題值引用這些變數，`bg-surface` 等 utility 會自動跟著切換，
   元件不需要另寫 `dark:` 變體（Tailwind v4 的 `dark:` 預設也是依 `prefers-color-scheme`，只在個別例外時使用）。`index.html` 加兩個 `<meta name="theme-color">`（分別帶 media 條件）。
-  不提供手動切換（FR-016）。
-- **Rationale**: 符合 clarify 的決定（依系統設定自動切換）；`color-scheme` 讓捲軸、表單控制項的原生外觀也跟著切換。
+  手動切換（FR-022，使用者後續要求）：`<html data-theme="light|dark">` 覆寫系統設定；使用者尚未切換過時沒有此屬性，由系統設定決定。切換按鈕只在淺色與深色之間切換，不提供「跟隨系統」選項（使用者要求，參考單一太陽／月亮圖示按鈕的設計）。
+  `tokens.css` 的深色區塊選擇器為 `@media (prefers-color-scheme: dark) { :root:not([data-theme='light']) {…} }`，
+  另有內容完全相同的 `:root[data-theme='dark'] {…}`；兩個深色區塊必須一致，由 `design-tokens.test.ts` 檢查。
+  選擇存在 `localStorage`（`buzz-in.theme`），`index.html` 以內嵌腳本在樣式載入前套用，避免閃現。
+- **Rationale**: 預設仍依系統設定；`color-scheme` 讓捲軸、表單控制項的原生外觀也跟著切換。
   `<select>` 的背景與文字顏色明確指定，避免 Windows 深色模式下原生下拉選單出現白底白字。
-- **Alternatives considered**: 以 class 切換主題並存在 localStorage：需要新增操作，違反 FR-016／FR-017。
+  手動切換的實際需求：老師電腦為深色設定時，投影可能偏暗，需要能改用淺色（US2 情境 4）。
+- **Alternatives considered**:
+  - 只依系統設定（原方案）：使用者要求能在畫面上切換。
+  - CSS `light-dark()` 函式：可避免重複深色區塊，但只適用顏色值（陰影等仍需另外處理），且會改變對比測試的解析方式；以「重複＋測試保證一致」取代。
+  - 存到伺服器：配色是個人瀏覽偏好，不是活動資料，存到伺服器會改變 API（違反 FR-017）。
 
 ## U-D4 字型：打包進前端的英文字型＋思源黑體，不從網路載入
 
@@ -143,3 +150,20 @@
   `@layer base` 元素基礎樣式、`@layer components` 的少量共用組合）。版面與狀態樣式以 utility 寫在元件上。
 - **Rationale**: 讓 Diagram First 的對應一目了然（plan「元件對應表」），也讓訊息與狀態樣式只有一個實作（FR-001、FR-003）。
 - **Alternatives considered**: 不抽元件、直接在每個 `<p role="alert">` 加 className：重複且容易不一致。
+
+## U-D11 互動動畫與 TypeUI 準則的取捨（FR-023，使用者後續要求）
+
+- **來源**：使用者提供的一組元件／動畫提示詞與 TypeUI UI Foundations 準則。準則本身要求「先診斷、只修確認的問題、沿用既有 token」，與 FR-017 一致；動畫提示詞與原本的「不做動畫」衝突，經使用者決定只開放四種（spec Clarifications、FR-023）。
+- **Decision（動畫）**：全部以 CSS 實作，不新增動畫函式庫：
+  1. 作答狀況展開：內容外層以 `grid-template-rows: 0fr → 1fr` 的 200ms keyframe 由上而下展開，切換按鈕的箭頭旋轉 180°。收起**不做動畫**、立即移除內容，維持 FR-020／SC-007「收起後不在 DOM」。
+  2. 焦點框：`:focus-visible` 當下就是完整的 3px 外框（不淡入），只有 `outline-offset` 由 5px 收斂到 2px（200ms）。
+  3. 配色圖示：太陽與月亮疊在同一位置，以 `opacity`（150ms）交替；按鈕尺寸不變。
+  4. 按下：`:active` 有靜態的按下樣式（次要按鈕淡主色底、主要按鈕內陰影），並 `scale(0.98)`（100ms）；只動 `transform`，版面不跳動。
+  - 全站 `@media (prefers-reduced-motion: reduce)` 關閉所有 `animation` 與 `transition`。
+  - 由測試讀取 `app.css` 與元件的 className，確保所有時間 ≤ 200ms、沒有 `transition: all`、減少動態效果的區塊存在。
+- **Decision（準則，診斷後確認的問題）**：
+  - Action feedback：按鈕原本沒有按下回饋 → 加入上述靜態按下樣式。
+  - Base surface：上一版每張卡片都有陰影，層次變平 → 一般卡片只留細框，陰影只保留給「目前步驟」與固定在頂端的活動資訊。
+  - Status signals：「目前步驟」原本只靠框線顏色與粗細 → 加上文字標籤「下一步」（FR-009）。
+  - 已符合、不改：Tabular numbers、Focus visibility（3px、3:1 以上）、Button targets（44px）、Accent borders、Headings（`text-wrap: balance`）。
+- **Rejected**：數字滾動（作答組數跳動會分散注意力、投影不宜）、卡片懸停陰影（卡片不可點，會誤導）、彈跳與 spring 效果（FR-019）、Tables 範本的搜尋／分頁／刪除與「儲存格不換行」（新功能，且與長答案須換行的 Edge Case 衝突）、Copy confirm（新增複製功能，超出 FR-017）。

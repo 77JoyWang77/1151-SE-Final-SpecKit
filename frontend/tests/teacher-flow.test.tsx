@@ -104,3 +104,21 @@ describe('目前步驟（data-step，data-model §2）', () => {
     expect(screen.getByText('請先匯入題目才能開啟搶答。')).toBeTruthy();
   });
 });
+
+describe('「下一步」標籤（FR-009、ui-contract §2.6）', () => {
+  it.each([
+    ['NOT_STARTED', 0, '匯入題目'],
+    ['NOT_STARTED', 1, '階段控制'],
+    ['IN_PROGRESS', 1, '階段控制'],
+    ['ENDED', 1, '匯出結果'],
+  ] as const)('%s、%i 題：只在目前步驟「%s」出現一次', async (phase, count, current) => {
+    await renderConsole(phase, QUESTIONS.slice(0, count));
+    const labels = screen.getAllByText('下一步');
+    expect(labels).toHaveLength(1);
+    const block = labels[0]!.closest('[data-step]');
+    expect(block?.getAttribute('data-step')).toBe('current');
+    expect(block?.contains(heading(current))).toBe(true);
+    // 標籤不在標題裡：標題的可存取名稱不變。
+    expect(heading(current).textContent).not.toContain('下一步');
+  });
+});

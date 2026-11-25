@@ -27,6 +27,19 @@ enum ResultKind {
   NONE    無人作答
 }
 
+enum ThemeChoice {
+  LIGHT  淺色（太陽圖示）
+  DARK   深色（月亮圖示）
+}
+
+class ThemeToggle {
+  choice : ThemeChoice
+  --
+  所有畫面右上角共用
+  尚未切換過時依系統設定
+  只存在該瀏覽器，不送到伺服器
+}
+
 abstract class StatusIndicator <<呈現規則>> {
   文字標籤 : 必有
   顏色 : 輔助，不可單獨傳達
@@ -76,6 +89,7 @@ PhaseBadge ..> Phase
 FeedbackMessage ..> FeedbackKind
 ReceivedBadge ..> ReceivedState
 ResultRow ..> ResultKind
+ThemeToggle ..> ThemeChoice
 
 note bottom of ReceivedBadge
   不顯示序號、順位或他組資訊

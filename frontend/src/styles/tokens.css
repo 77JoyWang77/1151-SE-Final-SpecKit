@@ -63,8 +63,9 @@
   --ui-tap-min: 2.75rem;
 }
 
+/* 系統為深色、且使用者沒有手動選擇淺色時（002 FR-022）。 */
 @media (prefers-color-scheme: dark) {
-  :root {
+  :root:not([data-theme='light']) {
     --ui-canvas: #0a0e17;
     --ui-surface: #131a26;
     --ui-ink: #f1f5f9;
@@ -112,4 +113,62 @@
     --ui-radius-lg: 1.25rem;
     --ui-tap-min: 2.75rem;
   }
+}
+
+/*
+ * 手動切換（002 FR-022；research U-D3）：<html data-theme="light|dark">；尚未切換過時沒有此屬性，依系統設定。
+ * 手動深色的值必須與上方系統深色區塊完全相同（design-tokens.test.ts 檢查），修改時兩處一起改。
+ */
+:root[data-theme='light'] {
+  color-scheme: light;
+}
+
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --ui-canvas: #0a0e17;
+  --ui-surface: #131a26;
+  --ui-ink: #f1f5f9;
+  --ui-ink-muted: #94a3b8;
+  --ui-line: #5b6678;
+  --ui-line-subtle: #222b3a;
+  --ui-shadow-card: 0 1px 0 rgb(255 255 255 / 0.03) inset, 0 8px 24px rgb(0 0 0 / 0.35);
+
+  --ui-primary: #22d3ee;
+  --ui-primary-2: #a78bfa;
+  --ui-on-primary: #0a0e17;
+  --ui-focus: #67e8f9;
+
+  --ui-phase-not-started-bg: #1e293b;
+  --ui-phase-not-started-fg: #e2e8f0;
+  --ui-phase-in-progress-bg: #053b30;
+  --ui-phase-in-progress-fg: #6ee7b7;
+  --ui-phase-ended-bg: #25215a;
+  --ui-phase-ended-fg: #c7d2fe;
+
+  --ui-msg-success-bg: #062e26;
+  --ui-msg-success-fg: #6ee7b7;
+  --ui-msg-error-bg: #3b1219;
+  --ui-msg-error-fg: #fda4af;
+  --ui-msg-notice-bg: #33260a;
+  --ui-msg-notice-fg: #fcd34d;
+  --ui-msg-busy-bg: #1c1b46;
+  --ui-msg-busy-fg: #c7d2fe;
+
+  --ui-received-bg: #34d399;
+  --ui-received-fg: #022c22;
+  --ui-not-sent-fg: #94a3b8;
+
+  /* 字型（002 research U-D4）：字型檔以 @fontsource 打包進前端（main.tsx 匯入），離線可用，不從網路載入。
+     英文與數字由 DM Sans／Space Grotesk 顯示，中文交給思源黑體；系統字型為後備。 */
+  --ui-font-sans:
+    'DM Sans Variable', 'Noto Sans TC Variable', 'Noto Sans TC', 'Microsoft JhengHei',
+    'PingFang TC', system-ui, sans-serif;
+  --ui-font-heading:
+    'Space Grotesk Variable', 'Noto Sans TC Variable', 'Noto Sans TC', 'Microsoft JhengHei',
+    'PingFang TC', system-ui, sans-serif;
+  --ui-font-mono: ui-monospace, 'Cascadia Mono', Consolas, monospace;
+  --ui-text-display: clamp(2.5rem, 6vw, 5rem);
+  --ui-radius: 0.75rem;
+  --ui-radius-lg: 1.25rem;
+  --ui-tap-min: 2.75rem;
 }

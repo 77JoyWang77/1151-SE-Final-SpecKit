@@ -94,78 +94,97 @@ export function SubmissionMonitor({ api, identity, phase, questions, submissions
           onClick={() => setRevealed((r) => !r)}
         >
           {revealed ? '隱藏作答狀況' : '顯示作答狀況'}
+          {/* 展開狀態的箭頭（FR-023①）；純裝飾，名稱由文字提供。 */}
+          <svg
+            aria-hidden="true"
+            focusable="false"
+            width="16"
+            height="16"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            className={`ms-2 inline-block align-[-2px] transition-transform duration-200 ${revealed ? 'rotate-180' : ''}`}
+          >
+            <path d="m6 9 6 6 6-6" />
+          </svg>
         </button>
       )}
 
       {hidden ? (
         <FeedbackMessage kind="notice">搶答進行中，作答狀況已隱藏。</FeedbackMessage>
       ) : (
-        <div id="monitor-body">
-          <ul aria-label="各題作答組數" className="flex list-none flex-wrap gap-2 ps-0">
-            {questions.map((q) => (
-              <li
-                key={q.number}
-                className="rounded-ui border border-line bg-canvas px-2 py-1 text-sm tabular-nums"
-              >
-                第 {q.number} 題：{countOf(q.number)} 組
-              </li>
-            ))}
-          </ul>
+        // 老師點開時由上而下展開（FR-023①）；已結束自動顯示時不加動畫。
+        <div className={phase === 'IN_PROGRESS' ? 'reveal' : undefined}>
+          <div id="monitor-body">
+            <ul aria-label="各題作答組數" className="flex list-none flex-wrap gap-2 ps-0">
+              {questions.map((q) => (
+                <li
+                  key={q.number}
+                  className="rounded-ui border border-line bg-canvas px-2 py-1 text-sm tabular-nums"
+                >
+                  第 {q.number} 題：{countOf(q.number)} 組
+                </li>
+              ))}
+            </ul>
 
-          <div className="grid gap-x-4 sm:grid-cols-2">
-            <label>
-              題號
-              <select
-                value={question}
-                onChange={(e) =>
-                  setQuestion(e.target.value === 'all' ? 'all' : Number(e.target.value))
-                }
-              >
-                <option value="all">全部題目</option>
-                {questions.map((q) => (
-                  <option key={q.number} value={q.number}>
-                    第 {q.number} 題
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label>
-              排序
-              <select value={order} onChange={(e) => setOrder(e.target.value as Order)}>
-                <option value="asc">先送出在前</option>
-                <option value="desc">後送出在前</option>
-              </select>
-            </label>
-          </div>
-
-          {submissions.length === 0 ? (
-            <EmptyState>目前還沒有任何提交。</EmptyState>
-          ) : visible.length === 0 ? (
-            <EmptyState>第 {question} 題目前還沒有任何提交。</EmptyState>
-          ) : (
-            <div className="table-scroll max-h-[70vh] overflow-y-auto">
-              <table aria-label="提交狀況">
-                <thead className="sticky top-0">
-                  <tr>
-                    <th>題號</th>
-                    <th>組別</th>
-                    <th>答案</th>
-                    <th>名次</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {visible.map((s) => (
-                    <tr key={`${s.question}-${s.groupNumber}`}>
-                      <td>{s.question}</td>
-                      <td>第 {s.groupNumber} 組</td>
-                      <td>{formatAnswers(s.answers)}</td>
-                      <td>{rankOf.get(s)}</td>
-                    </tr>
+            <div className="grid gap-x-4 sm:grid-cols-2">
+              <label>
+                題號
+                <select
+                  value={question}
+                  onChange={(e) =>
+                    setQuestion(e.target.value === 'all' ? 'all' : Number(e.target.value))
+                  }
+                >
+                  <option value="all">全部題目</option>
+                  {questions.map((q) => (
+                    <option key={q.number} value={q.number}>
+                      第 {q.number} 題
+                    </option>
                   ))}
-                </tbody>
-              </table>
+                </select>
+              </label>
+              <label>
+                排序
+                <select value={order} onChange={(e) => setOrder(e.target.value as Order)}>
+                  <option value="asc">先送出在前</option>
+                  <option value="desc">後送出在前</option>
+                </select>
+              </label>
             </div>
-          )}
+
+            {submissions.length === 0 ? (
+              <EmptyState>目前還沒有任何提交。</EmptyState>
+            ) : visible.length === 0 ? (
+              <EmptyState>第 {question} 題目前還沒有任何提交。</EmptyState>
+            ) : (
+              <div className="table-scroll max-h-[70vh] overflow-y-auto">
+                <table aria-label="提交狀況">
+                  <thead className="sticky top-0">
+                    <tr>
+                      <th>題號</th>
+                      <th>組別</th>
+                      <th>答案</th>
+                      <th>名次</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {visible.map((s) => (
+                      <tr key={`${s.question}-${s.groupNumber}`}>
+                        <td>{s.question}</td>
+                        <td>第 {s.groupNumber} 組</td>
+                        <td>{formatAnswers(s.answers)}</td>
+                        <td>{rankOf.get(s)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
         </div>
       )}
 
