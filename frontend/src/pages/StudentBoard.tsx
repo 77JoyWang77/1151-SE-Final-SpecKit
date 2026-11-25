@@ -104,18 +104,17 @@ function LiveBoard({
           本組已送出 {submittedCount} / {state.questions.length} 題
         </p>
       )}
-      {/* 結束後不再顯示作答表單：本組的答案與順位改由下方結果區塊呈現（使用者要求）。 */}
-      {state.phase !== 'ENDED' && (
-        <BuzzInForm
-          api={api}
-          identity={identity}
-          phase={state.phase}
-          questions={state.questions}
-          mySubmissions={state.mySubmissions ?? []}
-          syncVersion={state.version}
-          onAccepted={handleAccepted}
-        />
-      )}
+      {/* 結束後不再顯示作答表單（本組的答案與排名改由下方結果區塊呈現，使用者要求）；元件仍保持掛載，
+          結束前送出的請求若被拒絕，錯誤訊息照樣顯示（BuzzInForm 內處理）。 */}
+      <BuzzInForm
+        api={api}
+        identity={identity}
+        phase={state.phase}
+        questions={state.questions}
+        mySubmissions={state.mySubmissions ?? []}
+        syncVersion={state.version}
+        onAccepted={handleAccepted}
+      />
       {state.phase === 'ENDED' && <StudentResults api={api} identity={identity} />}
     </>
   );

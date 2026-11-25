@@ -304,11 +304,19 @@
    * 浮動訊息（FR-024）：右下角浮現，可按 × 關閉；只用 transform 浮入，不淡入（不動 opacity，維持對比）。
    * 手機寬度時左右各留 1rem，不超出畫面。
    */
-  .toast {
+  /* 浮動訊息的共用容器（Toast.tsx）：多則訊息由上而下排列，不互相遮住。 */
+  .toast-stack {
     position: fixed;
     right: 1rem;
     bottom: 1rem;
     z-index: 50;
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+    pointer-events: none;
+  }
+  .toast {
+    pointer-events: auto;
     display: flex;
     align-items: center;
     gap: 0.5rem;
@@ -377,6 +385,27 @@
   .hint-wrap:hover > .hover-tip,
   .hint-wrap:focus-within > .hover-tip {
     visibility: visible;
+  }
+  /*
+   * 觸控裝置沒有 hover，點按鈕的同一下就會送出，看不到提示（自我審查）：改為按鈕上方一行固定顯示，
+   * 「同組成員剛更新…」這類覆蓋警告在手機上也一定看得到。
+   */
+  @media (hover: none) {
+    .hover-tip {
+      position: static;
+      display: block;
+      width: auto;
+      max-width: none;
+      margin-bottom: 0.5rem;
+      padding: 0;
+      background-color: transparent;
+      color: var(--ui-ink-muted);
+      visibility: visible;
+    }
+    .hint-wrap {
+      display: flex;
+      flex-direction: column-reverse;
+    }
   }
 
   /* 返回首頁（FR-028）：低調的文字按鈕，不加框線，和右側的配色切換同一列。 */

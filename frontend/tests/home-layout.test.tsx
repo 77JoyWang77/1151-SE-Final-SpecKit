@@ -97,19 +97,19 @@ describe('訊息元件（FR-003、FR-017）', () => {
     expect(el.getAttribute('data-kind')).toBe('notice');
   });
 
-  it('各表單的錯誤以 role=alert、data-kind=error 呈現，且位於該表單內', async () => {
+  it('各表單的錯誤以 role=alert、data-kind=error 呈現，並放在右下角的浮動訊息區（FR-024）', async () => {
     renderHome();
     fireEvent.click(screen.getByRole('button', { name: '建立活動' }));
     const createAlert = await screen.findByRole('alert');
     expect(createAlert.getAttribute('data-kind')).toBe('error');
-    expect(createAlert.closest('form')).toBe(sectionOf('老師：建立活動').querySelector('form'));
+    expect(createAlert.closest('#toast-stack')).not.toBeNull();
 
     cleanup();
     renderHome();
     fireEvent.click(screen.getByRole('button', { name: '老師重新登入' }));
     const loginAlert = await screen.findByRole('alert');
     expect(loginAlert.getAttribute('data-kind')).toBe('error');
-    expect(loginAlert.closest('form')).toBe(sectionOf('老師：重新登入').querySelector('form'));
+    expect(loginAlert.closest('#toast-stack')).not.toBeNull();
 
     cleanup();
     const api = fakeApi({
@@ -122,8 +122,6 @@ describe('訊息元件（FR-003、FR-017）', () => {
     fireEvent.click(screen.getByRole('button', { name: '加入活動' }));
     await waitFor(() => expect(screen.getByRole('alert').textContent).toBe('找不到活動'));
     expect(screen.getByRole('alert').getAttribute('data-kind')).toBe('error');
-    expect(screen.getByRole('alert').closest('form')).toBe(
-      sectionOf('學生：加入活動').querySelector('form'),
-    );
+    expect(screen.getByRole('alert').closest('#toast-stack')).not.toBeNull();
   });
 });

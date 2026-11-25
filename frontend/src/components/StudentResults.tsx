@@ -133,7 +133,7 @@ function ResultsBody({ data, identity }: { data: ResultsResponse; identity: Iden
 
   return (
     <>
-      {/* 以下拉選單選題查看（使用者要求）；選項已寫出搶到的組別。本組只以顏色區分（data-own），不另加文字以免換行。 */}
+      {/* 以下拉選單選題查看（使用者要求）；選項已寫出搶到的組別。本組以底色（data-own）加上「（本組）」文字標示。 */}
       <div className="result-picker">
         <label>
           選擇題目查看結果
@@ -158,6 +158,8 @@ function ResultsBody({ data, identity }: { data: ResultsResponse; identity: Iden
           >
             <span className="result-who">
               {current.winner ? `第 ${current.winner.groupNumber} 組搶答成功` : '無人作答'}
+              {/* 本組不只用顏色區分（FR-002、FR-013，自我審查）：加上文字。 */}
+              {current.winner?.groupNumber === identity.groupNumber && '（本組）'}
             </span>
             {current.winner && (
               <span className="result-detail-answer">

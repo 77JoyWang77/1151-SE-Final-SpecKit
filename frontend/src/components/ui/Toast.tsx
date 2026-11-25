@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import type { FeedbackKind } from './FeedbackMessage';
 
 // 浮動訊息（002 FR-024）：「匯入中」「已匯入 N 題」這類操作進度與完成訊息，
@@ -6,6 +7,21 @@ import type { FeedbackKind } from './FeedbackMessage';
 // 錯誤（kind="error"、role="alert"）也用這個元件，但不自動消失，要按 × 才關閉（FR-024）。
 // role 沿用 FeedbackMessage 的規則：原本是 status 的才傳入，文字放在帶 role 的元素內，
 // 讓螢幕閱讀器與 001 測試讀到的內容不變。
+
+/**
+ * 所有浮動訊息共用的容器（右下角，由上而下排列）：同時有多則訊息時依序疊放、不互相遮住；
+ * 放在 <body> 下，也不受頁面中 sticky 區塊的堆疊層級影響。
+ */
+function stackRoot(): HTMLElement {
+  let el = document.getElementById('toast-stack');
+  if (!el) {
+    el = document.createElement('div');
+    el.id = 'toast-stack';
+    el.className = 'toast-stack';
+    document.body.append(el);
+  }
+  return el;
+}
 
 /** 完成訊息自動消失前的停留時間。 */
 export const TOAST_HIDE_MS = 5000;
@@ -30,7 +46,7 @@ export function Toast({
     return () => clearTimeout(timer);
   }, [autoHide, onClose]);
 
-  return (
+  return createPortal(
     <div className="toast" data-kind={kind}>
       <p role={role} data-kind={kind}>
         {children}
@@ -40,7 +56,8 @@ export function Toast({
           <path d="M4 4l8 8M12 4l-8 8" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" />
         </svg>
       </button>
-    </div>
+    </div>,
+    stackRoot(),
   );
 }
 

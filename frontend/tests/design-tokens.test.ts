@@ -182,3 +182,19 @@ describe('index.html 的配色內嵌腳本', () => {
     expect(run(null, true)).toBeNull();
   });
 });
+
+describe('index.html 的 theme-color（T002）', () => {
+  it('兩個 theme-color 與 --ui-canvas 的淺色、深色值一致', () => {
+    const html = readFileSync(join(process.cwd(), 'index.html'), 'utf8');
+    const { light, dark } = load();
+    const meta = (scheme: string) =>
+      html
+        .split('<meta')
+        .find(
+          (tag) => tag.includes('theme-color') && tag.includes(`(prefers-color-scheme: ${scheme})`),
+        )
+        ?.match(/content="(#[0-9a-f]{6})"/)?.[1];
+    expect(meta('light')).toBe(light.get('canvas'));
+    expect(meta('dark')).toBe(dark.get('canvas'));
+  });
+});

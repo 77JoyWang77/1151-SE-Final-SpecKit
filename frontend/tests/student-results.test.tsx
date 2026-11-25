@@ -132,6 +132,16 @@ describe('已結束：每題勝者（FR-022）', () => {
     ]);
   });
 
+  it('選題查看：本組搶到的題目除了底色，也以「（本組）」文字標示（FR-002、FR-013）', async () => {
+    await renderBoard();
+    const select = (await screen.findByLabelText('選擇題目查看結果')) as HTMLSelectElement;
+    const detail = () => document.querySelector('.result-detail')!;
+    expect(detail().textContent).not.toContain('（本組）');
+    fireEvent.change(select, { target: { value: '2' } });
+    expect(detail().getAttribute('data-own')).toBe('true');
+    expect(detail().textContent).toContain('第 2 組搶答成功（本組）');
+  });
+
   it('進行中途收到 phase=ENDED：先顯示載入，之後自動出現結果，不需重新整理', async () => {
     let release!: (r: ResultsResponse) => void;
     const getResults = vi.fn(() => new Promise<ResultsResponse>((r) => (release = r)));

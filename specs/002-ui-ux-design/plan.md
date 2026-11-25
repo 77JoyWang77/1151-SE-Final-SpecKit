@@ -23,7 +23,7 @@
 
 **Storage**: N/A（不新增或改變資料；作答狀況的顯示切換只存在於元件記憶體，見 [data-model.md](data-model.md) §3）
 
-**Testing**: Vitest＋Testing Library（jsdom，沿用 001）；新增對比 token 測試、axe 結構檢查、`currentStep` 與作答狀況收起的測試
+**Testing**: Vitest＋Testing Library（jsdom，沿用 001）；新增對比 token 測試、axe 結構檢查、`visibleSteps` 與作答狀況收起的測試
 
 **Target Platform**: Chrome、Edge、Firefox、Safari 最新兩版；360px 手機到 1920×1080 投影；淺色與深色系統設定
 
@@ -60,14 +60,14 @@
 
 | 圖表元素 | 程式位置 | 子功能 |
 | --- | --- | --- |
-| 首頁 → 老師區（建立活動、老師重新登入） | `frontend/src/pages/Home.tsx`（兩個老師 `<section>` 包在老師區，`home-grid` 版面） | U2 |
+| 首頁 → 我是學生／我是老師（建立新活動、重新登入） | `frontend/src/pages/Home.tsx`（`components/ui/Tabs.tsx` 的身分分頁與老師分頁） | U2 |
 | 首頁 → 學生區（加入活動） | `frontend/src/pages/Home.tsx`（學生 `<section>`） | U2 |
 | 老師端 → 活動資訊（大字代碼＋階段） | `frontend/src/pages/TeacherConsole.tsx` 的 `session-info` 區、`PhaseBadge` | U3 |
 | 老師端 → 匯入題目與題號清單 | `frontend/src/components/QuestionImport.tsx` | U3 |
 | 老師端 → 開始／結束搶答 | `frontend/src/components/PhaseControl.tsx` | U3 |
 | 老師端 → 作答狀況（進行中預設收起） | `frontend/src/components/SubmissionMonitor.tsx`（`revealed` 切換，U-D7） | U3 |
 | 老師端 → 結果與匯出 | `SubmissionMonitor.tsx` 的搶答結果區、`frontend/src/components/ResultsExport.tsx` | U3 |
-| 老師端流程順序 1–4 | `TeacherConsole.tsx` 的區塊順序＋`frontend/src/pages/current-step.ts`（`data-step`） | U3 |
+| 老師端依階段顯示的區塊 | `TeacherConsole.tsx`＋`frontend/src/pages/current-step.ts`（`visibleSteps`） | U3 |
 | 學生端 → 組別與階段 | `frontend/src/pages/StudentBoard.tsx` 的 `session-info` 區、`PhaseBadge` | U4 |
 | 學生端 → 作答表單 | `frontend/src/components/BuzzInForm.tsx` | U4 |
 | 學生端 → 已收到／尚未送出 | `BuzzInForm.tsx` 內的 `ReceivedBadge` | U4 |
@@ -97,11 +97,11 @@
 
 | 圖表步驟 | 程式位置 |
 | --- | --- |
-| 首頁老師區與學生區明顯分開、「建立活動」為主要按鈕 | `Home.tsx`（`home-grid` 與主要按鈕樣式） |
+| 首頁以身分分頁區分老師與學生、「建立活動」為主要按鈕 | `Home.tsx`（`Tabs` 與主要按鈕樣式） |
 | 錯誤樣式、顯示在表單旁 | `FeedbackMessage`（取代各處 `<p role="alert">`，位置不變） |
-| 尚未匯入：匯入區塊為最顯眼的下一步；「開啟搶答」停用並說明 | `currentStep` → `data-step="current"`；停用說明沿用 `PhaseControl` 既有文字 |
+| 尚未匯入：只顯示活動資訊與匯入區塊；「開啟搶答」停用 | `visibleSteps('NOT_STARTED')`；停用原因只給螢幕閱讀器（`PhaseControl`） |
 | 匯入中「處理中」、成功顯示題數與題號清單 | `QuestionImport.tsx` 的既有狀態＋`FeedbackMessage kind="busy"／"success"` |
-| 「開啟搶答」成為最顯眼的下一步 | `currentStep` 回傳階段控制 |
+| 匯入後「開啟搶答」可按 | `PhaseControl`（活動資訊卡片內，`variant="inline"`） |
 | 階段標示文字與顏色同時改變 | `PhaseBadge`（`data-phase`） |
 | 作答狀況預設收起 | `SubmissionMonitor` 的 `revealed`（U-D7） |
 
@@ -148,14 +148,14 @@ frontend/
 │   │   │   └── EmptyState.tsx
 │   │   └── （既有元件：只加屬性、className 與改用 ui/ 元件，文字不變）
 │   └── pages/
-│       ├── current-step.ts       # 純函式 currentStep(phase, questionCount)（U-D6）
+│       ├── current-step.ts       # 純函式 visibleSteps(phase)（FR-009）
 │       └── （Home、TeacherConsole、StudentBoard：版面與區塊順序）
 └── tests/
     ├── design-tokens.test.ts     # 兩種配色的對比（U-D9）
     ├── helpers/axe.ts            # axe 檢查工具（U-D9）
     ├── a11y.test.tsx             # axe 結構檢查（U-D9）
     ├── ui-status.test.tsx        # 四個狀態元件（U-D10）
-    ├── teacher-flow.test.tsx     # 老師端區塊順序與 data-step（U-D6）
+    ├── teacher-flow.test.tsx     # 老師端依階段顯示的區塊（FR-009）
     ├── current-step.test.ts
     └── teacher-monitor.test.tsx  # 新增收起／展開案例；既有進行中案例加一步展開
 
@@ -183,7 +183,7 @@ backend/                          # 不變
 | 1 | `feat/ui-foundation` | U1：安裝 Tailwind 與 `axe-core`、`vite.config.ts`、`styles/*`、`components/ui/*`、`index.html`、`design-tokens` 與 `a11y` 測試 | — |
 | 2 | `feat/monitor-collapse` | FR-020：`SubmissionMonitor` 收起／展開、`teacher-monitor` 測試、001 quickstart V9 註記 | 可與 1 平行（不依賴樣式） |
 | 3 | `feat/ui-home` | U2：首頁版面 | 1 |
-| 3 | `feat/ui-teacher-console` | U3：區塊順序、`currentStep`、`session-info`、各區樣式 | 1、2 |
+| 3 | `feat/ui-teacher-console` | U3：依階段顯示的區塊（`visibleSteps`）、`session-info`、各區樣式 | 1、2 |
 | 3 | `feat/ui-student-board` | U4：學生端版面、`ReceivedBadge` | 1 |
 | 4 | — | 人工驗證 Q1–Q9、Diagram First 比對、web-design-guidelines 審查 | 全部 |
 

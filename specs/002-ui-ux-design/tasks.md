@@ -371,6 +371,7 @@
 - [X] T077 訊息與答案（FR-003、FR-024、FR-027）：所有錯誤改為浮動訊息（不自動消失、`useDismissible`）；`FeedbackMessage` 改為一行小字；`components/ui/AnswerBlanks.tsx` 統一老師端與學生端答案（題組每個小題一行、前面標「(n)」）；建立活動的「老師密碼」改名「活動密碼」；老師端結束後搶答結果表格顯示答案欄；新增 `answer-blanks.test.tsx` 與 `teacher-monitor.test.tsx` 答案欄測試
 - [X] T078 PR #70 審查與返回鍵：進行中展開後搶答結果表格顯示答案欄（001 FR-019）；改名的標籤列入 FR-017 例外與 `ui-contract.md` §1.2（AGENTS.md 同步）；直條圖 roving tabindex＋焦點提示（SC-005）；老師端、學生端「返回首頁」（FR-028，`back-button.test.tsx`）
 - [X] T079 用語與數字：畫面上「名次／順位」統一為「排名」，學生端排名只顯示數字；需要對齊的數字改用 Inter 等寬數字（`--ui-font-num`）；題組小題號固定寬度
+- [X] T080 自我審查（PR #70）：結束後最後一刻送出的拒絕仍顯示錯誤（`BuzzInForm` 保持掛載，`buzz-in-late-error.test.tsx`）；觸控裝置固定顯示送出按鈕的提示（`@media (hover: none)`）；浮動訊息共用右下角容器、可同時多則（portal `#toast-stack`）；學生端本組加「（本組）」文字；`index.html` theme-color 與 canvas 一致並加測試；改名列入 FR-017 例外 b；plan、quickstart、data-model、ui-contract 移除 `data-step`／`currentStep`／`home-grid`／`.win-bars` 的過時描述；`ui-component.puml` 依實際區塊順序更新
 
 ---
 

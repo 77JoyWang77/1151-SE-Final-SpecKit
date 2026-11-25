@@ -145,6 +145,16 @@ export function BuzzInForm({
     }
   }
 
+  // 結束後不顯示作答表單（使用者要求），但元件保持掛載：最後一刻送出的回應若在結束後才回來
+  // （例如伺服器以已結束拒絕），錯誤仍會以浮動訊息顯示，學生不會誤以為已送出。
+  if (locked) {
+    return error ? (
+      <Toast kind="error" role="alert" onClose={() => setError(null)}>
+        {error}
+      </Toast>
+    ) : null;
+  }
+
   return (
     <section aria-labelledby="buzz-heading" className="card">
       <h2 id="buzz-heading">{locked ? '本組送出的答案' : '搶答'}</h2>
