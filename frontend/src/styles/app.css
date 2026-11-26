@@ -270,7 +270,9 @@
     margin: -0.375rem;
   }
 
+  /* position：讓表格內絕對定位的 sr-only 文字以捲動區為基準而被裁切，否則會把整頁撐出空白（FR-010）。 */
   .table-scroll {
+    position: relative;
     overflow-x: auto;
   }
 
@@ -449,6 +451,13 @@
       position: sticky;
       top: 0;
       z-index: 10;
+    }
+    /*
+     * 捲動到焦點時避開固定的活動資訊區（最高約 202px），Shift+Tab 往回走時焦點才看得到（FR-013）。
+     * 只加在它之後的元素上：用整頁的 scroll-padding 會讓焦點移到區塊內的按鈕時頁面自行往上跳。
+     */
+    .session-info ~ * :is(button, input, select, [tabindex], .table-scroll) {
+      scroll-margin-top: 13.5rem;
     }
   }
 
