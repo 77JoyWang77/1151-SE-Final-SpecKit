@@ -192,6 +192,7 @@
   - 標題「老師端」不變（FR-002、FR-008、FR-015、research U-D6）。
 - [X] T028 [P] [US2] 在 `frontend/tests/a11y.test.tsx` 加入老師端 `IN_PROGRESS`（作答狀況收起）案例，斷言沒有 serious／critical 問題
 - [ ] T029 [US2] 依 quickstart Q2 在 1920×1080 全螢幕下、淺色與深色各檢查一次活動代碼與階段的大小與對比；不足時只調整 `frontend/src/styles/tokens.css` 的 `--ui-text-display` 或階段色值（T004 須仍通過），並把結果記錄於 PR「驗證」段落（SC-002）
+  - **部分完成**（2026-11-28）：已在 1920×1080 瀏覽器量測淺色與深色的尺寸與對比（PR #74）。**未做 Q2 遠距實測**（考量截止時間）。SC-002 **未經驗證**；階段標示僅 14px（FR-008 規定與學生端同尺寸），約 8 公尺外有讀不清楚的疑慮。
 
 **Checkpoint**: 投影情境安全且可讀；`feat/monitor-collapse` 可先開 PR。
 
@@ -292,6 +293,11 @@
 - [X] T047 [P] 搜尋 `frontend/src` 中是否有任意色碼或內建調色盤 utility（例如 `rg "\[#|bg-(red|green|blue|gray|slate)-[0-9]" frontend/src`），全部改為 `--ui-*` 主題 utility（ui-contract §3）
 - [X] T048 執行 `npm --prefix backend test`、`npm --prefix frontend test`、`npm --prefix frontend run lint`、`npm --prefix frontend run build`，全部通過（SC-006）
 - [ ] T049 依 `specs/002-ui-ux-design/quickstart.md` 完成手動情境 Q1–Q9（Q1 與 001 T073 共用同一份紀錄、Q2 需 3 位觀察者、Q6 兩種配色各跑一次 Lighthouse 或 axe DevTools），結果記錄於最後一個 PR 的「驗證」段落。對應：Q1→SC-001、Q2→SC-002、Q3→SC-007／FR-020、Q4→SC-003／FR-011／FR-021、Q5→SC-004、Q6→SC-005／FR-014／FR-016、Q7→SC-005／FR-013、Q8→FR-010 與 Edge Cases、Q9→SC-006
+  - **部分完成**（2026-11-28）。考量截止時間，不進行外部受測者測試。
+    - 未執行：Q1（SC-001）、Q2（SC-002）、Q5（SC-004），這三項成功標準**未經驗證**。
+    - 通過：Q3（瀏覽器檢查，PR #74）。
+    - 部分：Q4 只量測 360×740 的版面與控制項高度，未在該寬度以介面走完整流程（PR #74）；Q6 以瀏覽器內的 axe-core 掃描 26 次無違規，未用 Lighthouse 或 axe DevTools，且在 PR #75 的樣式修正前執行；Q7 鍵盤操作未實際完成成功匯入、匯出與下載 CSV；Q8 檢查長答案、長連結錯誤、50 題與模擬 200% 縮放，其中老師端 200% 只測進行中（PR #74、#75）。Q7、Q8 發現的兩個缺陷已於 PR #75 修正。
+    - 部分：Q9 於套用 002 的版本重跑 001 V1–V20（PR #76）：V2、V3、V4、V10、V11、V13、V17 為真實 Google Sheets 的畫面操作，V9、V14 以瀏覽器檢查；其餘以腳本對 API／SSE 驗證，未逐一做畫面操作。
 - [X] T050 [P] 於 issue #8 告知 OpenSpec 組：002 為外觀調整，不屬功能一致性範圍；唯一新增操作為 FR-020「作答狀況預設收起」（投影時不揭露他組狀態），供對方參考
 - [X] T051 [P] 另開 docs PR 更新根目錄 `AGENTS.md`：Project Context 補上 `specs/002-ui-ux-design/`，技術棧加入 Tailwind CSS v4；更新 `README.md` 的技術棧說明（若有列出）
 
