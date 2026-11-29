@@ -3,12 +3,15 @@
 老師把課堂用的「填空式學習單」（Guided Notes，線上 Google Sheets）匯入成搶答題目，學生以組別為單位搶答；
 活動結束後，系統把每題搶答成功的答案寫回原本的 Guided Notes，也可以下載結果 CSV。
 
-- **老師**：建立活動（設定老師密碼與組數）、匯入 Guided Notes、開啟／結束搶答、即時監看各組作答、
+- **老師**：建立活動（設定活動密碼與組別數量）、匯入 Guided Notes、開啟／結束搶答、即時監看各組作答、
   結束後查看結果、匯出到 Google Sheets、下載 CSV。
 - **學生**：以活動代碼與組別編號加入、搶答並可在結束前修改答案、結束後查看結果。
-- 題目位置由表頭文字**動態解析**，不寫死任何儲存格；支援「一個題號多個填空」的題組版面。
+- 題目位置由表頭文字**動態解析**，不寫死任何儲存格；支援「一個題號多個填空」的題組版面，
+  也支援小題號「（1）」與答案格分開兩欄的學習單（匯出只寫答案格，不覆蓋小題號）。
 - 搶答順序只由伺服器決定；結束前學生看不到他組的答案或順位。
+- 老師端的作答狀況在搶答進行中預設收起，投影時全班看不到他組狀況，老師點開才在自己的畫面顯示。
 - 所有視窗透過 SSE 即時同步；伺服器重啟後資料與階段都會恢復（SQLite）。
+- 介面支援淺色／深色切換、手機寬度、鍵盤操作與足夠的文字對比（002）。
 
 本專案以 [Spec Kit](https://github.com/github/spec-kit) 與 Diagram First Development 開發，
 規格、計畫與任務在 [`specs/001-classroom-buzz-in/`](specs/001-classroom-buzz-in/)（系統功能）與 [`specs/002-ui-ux-design/`](specs/002-ui-ux-design/)（介面與使用體驗）。
@@ -18,9 +21,9 @@
 | 部分 | 使用 |
 | --- | --- |
 | 後端 | Node.js 24、TypeScript、Fastify、SQLite（better-sqlite3）、SSE |
-| 前端 | React、Vite、TypeScript；樣式為 Tailwind CSS v4（002，實作中） |
+| 前端 | React 19、Vite、TypeScript；樣式為 Tailwind CSS v4，設計 token 在 `frontend/src/styles/tokens.css`；字型以 `@fontsource` 打包，不連外網 |
 | Google Sheets | googleapis（service account，`spreadsheets.get` 讀取、`values.batchUpdate` 以 `RAW` 寫入） |
-| 測試 | Vitest、Testing Library |
+| 測試 | Vitest、Testing Library、axe-core（無障礙檢查） |
 
 系統只在本機執行（伺服器綁定 `127.0.0.1`），以多個瀏覽器視窗模擬老師與學生。
 
@@ -64,13 +67,15 @@ npm --prefix backend start       # API 與畫面都在 http://localhost:3000
 
 ### 使用流程
 
-1. 老師在首頁「建立活動」，設定老師密碼（6–64 字元）與組數（1–100），取得 6 碼活動代碼。
+1. 老師在首頁選「我是老師 → 建立新活動」，設定活動密碼（6–64 字元）與組別數量（1–100），取得 6 碼活動代碼。
 2. 老師貼上 Guided Notes 的 Google Sheets 連結並匯入，畫面列出題號與各題填空數量。
-3. 學生在另一個視窗以活動代碼與組別編號加入。
-4. 老師按「開啟搶答」；學生選題、填完該題所有填空後送出，結束前可修改。
-5. 老師按「結束搶答」後，可查看各題勝者、「匯出至 Guided Notes」或「下載 CSV」。
+3. 學生在另一個視窗選「我是學生」，以活動代碼與組別編號加入。
+4. 老師按「開啟搶答」；學生選題、填完該題所有填空後送出，結束前可修改（以最後一次送出為準）。
+   老師要查看作答狀況時按「顯示作答狀況」（投影時保持收起）。
+5. 老師按「結束搶答」後，可查看各組成績、各題搶到的組別與答案，並「匯出至 Guided Notes」或「下載 CSV」。
 
-老師關閉分頁後可用活動代碼與密碼「重新登入」；學生以同一組別重新加入即可，既有答案不受影響。
+老師關閉分頁後可在「我是老師 → 重新登入」以活動代碼與活動密碼回到老師端；學生以同一組別重新加入即可，既有答案不受影響。
+老師端與學生端左上角的「返回首頁」只切換頁面、不登出；每個畫面右上角可切換淺色／深色。
 
 ## 設定 Google 授權
 
@@ -118,7 +123,8 @@ npm --prefix backend run test:load   # 負載測試：100 組同時搶同一題�
 npm --prefix frontend test           # 前端測試
 ```
 
-手動驗證情境（多視窗、重啟恢復、匯出等）見 [`quickstart.md`](specs/001-classroom-buzz-in/quickstart.md)。
+手動驗證情境：系統功能（多視窗、重啟恢復、匯出等）見 [`001 quickstart.md`](specs/001-classroom-buzz-in/quickstart.md)，
+介面（投影、手機寬度、配色與無障礙等）見 [`002 quickstart.md`](specs/002-ui-ux-design/quickstart.md)。
 
 ## 專案結構
 
@@ -140,17 +146,21 @@ frontend/
 ├── src/
 │   ├── api/                 # API client、SSE 同步、即時狀態、身分恢復
 │   ├── pages/               # Home、TeacherConsole、StudentBoard
-│   └── components/          # 匯入、階段控制、監看、匯出、學生作答與結果等區塊
+│   ├── components/          # 匯入、階段控制、監看（圖表）、匯出、學生作答與結果等區塊
+│   │   └── ui/              # 共用元件：階段標示、浮動訊息、答案呈現、分頁、配色切換等
+│   ├── styles/              # tokens.css（設計 token）、app.css（Tailwind 與元件樣式）
+│   └── theme.ts             # 淺色／深色偏好（只存在瀏覽器）
 └── tests/
 
 diagrams/                    # PlantUML 圖表（.puml）與產生的 PNG
-specs/001-classroom-buzz-in/ # spec、plan、research、data-model、contracts、quickstart、tasks
+specs/001-classroom-buzz-in/ # 系統功能：spec、plan、research、data-model、contracts、quickstart、tasks
+specs/002-ui-ux-design/      # 介面與使用體驗：spec、plan、research、data-model、ui-contract、quickstart、tasks
 docs/requirements.md         # 課程需求摘要
 ```
 
 ## 開發流程
 
-- 規格先行：修改需求或行為前，先更新 `specs/001-classroom-buzz-in/` 的 spec、contract、data model 與 tasks。
+- 規格先行：修改需求或行為前，先更新所屬 feature（`specs/001-classroom-buzz-in/` 或 `specs/002-ui-ux-design/`）的 spec、contract、data model 與 tasks。
 - Diagram First：程式結構或互動流程與 `diagrams/*.puml` 不一致時，在同一個 PR 更新圖表並重新產生 PNG：
   `java -jar plantuml.jar -charset UTF-8 -tpng diagrams/*.puml`
 - 不直接修改 `main`；每個 PR 聚焦單一子功能或單一文件變更，連結對應的 issue 與任務。
